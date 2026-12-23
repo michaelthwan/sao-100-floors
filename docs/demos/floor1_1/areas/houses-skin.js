@@ -1,6 +1,6 @@
 // 房屋的材質。每塊的位置、尺寸、門窗和顏色都放在資料貼圖，頂點著色器按編號讀取。
 import * as THREE from 'three';
-import { COLS, MARGIN } from './houses-plan.js';
+import { COLS, MARGIN } from './houses-plan.js?v=2';
 
 const WIDE = 1024;
 export function table(count, texels, write) {

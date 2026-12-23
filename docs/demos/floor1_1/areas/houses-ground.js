@@ -1,6 +1,6 @@
 // 房屋之間的地面。一塊平面，由距離圖決定街道、巷道、小院和綠地，不分層，遠看不會閃爍。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js';
+import { noiseGLSL } from './houses-skin.js?v=2';
 
 const SIDE = 2048, SPAN = 1000;
 // R：到房屋的距離 0..6 公尺。G：到街道邊緣 -8..8 公尺。B：街道方向。A：到綠地邊緣 -8..8 公尺。
@@ -43,7 +43,7 @@ export function ground(town, plan, high) {
   const { sin, cos, acos, asin, PI } = Math, R = town.radius - 5, N = town.aveN + 1, S = town.aveS + 1, P = town.plaza + 2, [palaceZ, palaceW] = town.palace, W = palaceW + 8, Z = palaceZ + palaceW + 10;
   const right = [], arc = (r, a, b, n) => Array.from({ length:n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [r * sin(t), -r * cos(t)]; });
   const [, ne, se] = town.garden;
-  right.push(...arc(R, PI, asin(N / R), 90), [N, ne[1]], ne, se, [S, se[1]], ...arc(P, asin(S / P), PI - asin(W / P), 40), [W, Z], [0, Z]);
+  right.push(...arc(R, PI, asin(N / R), 90), [N, ne[1]], ne, se, [S, se[1]], ...arc(P, asin(S / P), acos((4 - town.plaza) / P), 48), [W, town.plaza - 4], [W, Z], [0, Z]);
   const pos = [], normal = [], index = [];
   for (const side of [1, -1]) {
     const pts = right.map(([x, z]) => new THREE.Vector2(side > 0 ? x : -x, z)), start = pos.length / 3;

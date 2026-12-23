@@ -1,6 +1,6 @@
 // 黑鐵宮四周的前庭：石板、草坪、樹籬、矮牆和樹。
 import * as THREE from 'three';
-import { at } from './palace-tools.js?v=1';
+import { at } from './palace-tools.js?v=2';
 import { treeLibrary } from '../../floor-001/vegetation/trees.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 

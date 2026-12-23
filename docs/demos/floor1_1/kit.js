@@ -1,4 +1,4 @@
-// 六區共用的座標、材質和建模工具。單位為公尺，北為 Z 負向。
+// 各區共用的座標、材質和建模工具。單位為公尺，北為 Z 負向。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masonry, roundHead } from '../floor-001/architecture.js';

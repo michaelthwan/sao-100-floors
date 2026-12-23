@@ -504,7 +504,8 @@ export async function build(kit) {
         float road=1e4;
         ${ends.map(e => `road=min(road,line(vec2(${e[0]},${e[1]}),vec2(${e[2]},${e[3]}))+${e[4]});`).join('')}
         float edge=smoothstep(5.2,6.6,road+1.6*(noise(plot*.7)-.5));
-        float blade=noise(plot*mat2(5.,3.,-3.,5.))*.5+noise(plot*mat2(9.,-13.,13.,9.))*.5, clump=noise(plot*.9)*.6+noise(plot*2.3)*.4;
+        vec2 bent=plot+.13*vec2(noise(plot*5.1),noise(plot.yx*5.7+7.));
+        float blade=noise(bent*mat2(5.,3.,-3.,5.))*.36+noise(bent*mat2(9.,-13.,13.,9.))*.32+noise(bent*mat2(21.,8.,-8.,21.))*.32, clump=noise(plot*.9)*.6+noise(plot*2.3)*.4;
         float fine=1.-smoothstep(.02,.16,px), mid=1.-smoothstep(.1,.9,px);
         vec3 grass=mix(vec3(1.),mix(vec3(.76,.86,.64),vec3(1.),smoothstep(.2,.75,blade)),fine*.8);
         grass*=mix(vec3(1.),mix(vec3(.80,.90,.70),vec3(1.),smoothstep(.25,.7,clump)),mid*.8);

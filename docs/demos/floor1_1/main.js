@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { AREAS, buildWorld } from './world.js?v=2';
-import { createKit } from './kit.js?v=1';
+import { AREAS, buildWorld } from './world.js?v=3';
+import { createKit } from './kit.js?v=2';
 import { hang } from './sky.js?v=1';
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -67,7 +67,7 @@ scene.add(names);
 // ---- 操作
 const toggles = {
   names(on) { names.visible = on; }, ceiling(on) { world.ceiling.visible = on; },
-  detail(on) { world.dress(on); dirty = true; }, perf(on) { $('stats').hidden = !on; }, fly:setFlying,
+  perf(on) { $('stats').hidden = !on; }, fly:setFlying,
 };
 for (const [id, run] of Object.entries(toggles)) $(id).onclick = () => {
   const on = $(id).getAttribute('aria-pressed') !== 'true';
@@ -112,7 +112,7 @@ map.onclick = e => {
   dialog.close();
 };
 
-// ---- 六區。每區的檔案匯出 build(kit)，傳回 { group, update? }。未完成或出錯時保留方塊。
+// ---- 七區。每區的檔案匯出 build(kit)，傳回 { group, update? }。未完成或出錯時保留方塊。
 // ?off=houses,gate 保留指定區的方塊；?only=gate 只載入指定區。
 const query = new URLSearchParams(location.search), wants = name => (query.get(name) ?? '').split(',').filter(Boolean);
 const kit = createKit({ plan, renderer, scene, camera, sun, aim }), areas = {};
@@ -134,9 +134,11 @@ $('blocks').onclick = () => {
 };
 const ready = Promise.all(chosen.map(async name => {
   try {
-    const module = await import(`./areas/${name}.js?v=1`), made = await module.build(kit);
+    const module = await import(`./areas/${name}.js?v=2`), made = await module.build(kit);
     if (!made?.group) return;
     made.group.name = name;
+    // 先在背景編譯著色器，加入場景時才不會停頓
+    await renderer.compileAsync(made.group, camera, scene);
     scene.add(made.group);
     areas[name] = made;
     swap();

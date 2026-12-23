@@ -1,9 +1,9 @@
 // 水池花園。範圍取自 layout.json 的 garden、walk、water、isles、shore、mansion。
 import * as THREE from 'three';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { createPlanting } from './garden-trees.js';
-import { createPool, LEVEL } from './garden-water.js';
-import { buildMansion } from './garden-mansion.js';
+import { createPlanting } from './garden-trees.js?v=2';
+import { createPool, LEVEL } from './garden-water.js?v=2';
+import { buildMansion } from './garden-mansion.js?v=2';
 
 const { sin, cos, PI, hypot, abs, sign, min, max, round, atan2, sqrt } = Math;
 const WALK = .06, LAWN = .16, ISLE = .5, DECK = .6;       // 各層地面高度，水面為 -0.28

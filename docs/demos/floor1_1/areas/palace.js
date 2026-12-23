@@ -1,7 +1,7 @@
 // 黑鐵宮外觀和前庭。北面（Z 負向）朝向廣場。
 import * as THREE from 'three';
-import { archLine, at, sculptor, plated, leafy, side, steady } from './palace-tools.js?v=1';
-import { buildCourt } from './palace-court.js?v=1';
+import { archLine, at, sculptor, plated, leafy, side, steady } from './palace-tools.js?v=2';
+import { buildCourt } from './palace-court.js?v=2';
 
 const { sin, cos, abs, sqrt, PI } = Math;
 

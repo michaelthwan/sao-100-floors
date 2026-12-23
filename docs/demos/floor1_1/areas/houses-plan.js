@@ -263,6 +263,8 @@ export function planTown(town, randomizer) {
   for (let gx = -R; gx < R; gx += 4.2) for (let gz = -R; gz < R; gz += 4.2) {
     const x = gx + (random() - .5) * 2.4, z = gz + (random() - .5) * 2.4;
     if (hypot(x, z) > R - 13 || foreign(x, z, 3) || cover(x, z, 1.5) || toStreet(x, z) < 1.6 || green(x, z) < 1) continue;
+    // 教堂正門前留空
+    if (abs(z - town.church[1]) < 5.5 && x > town.church[0] - 38 && x < town.church[0] - 18) continue;
     const roomy = !cover(x, z, 2.7), k = random(), turn = random() * 6.3;
     if (roomy && k < .4) { const s = .85 + random() * .4; scatter('tree', x, 0, z, turn, s, s * (.9 + random() * .3), s, [0x6fae4e, 0x5c9a47, 0x86b954][floor(random() * 3)]); yards++; }
     else if (roomy && k < .415) scatter('well', x, 0, z, turn);

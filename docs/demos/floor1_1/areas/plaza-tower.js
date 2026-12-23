@@ -1,6 +1,6 @@
 // 中央鐘塔（高 47 公尺）和塔腳的轉移門。北面朝大路。
 import * as THREE from 'three';
-import { at, lathe, moulding, pierced, voussoirs, square, slab, collector } from './plaza-tools.js?v=1';
+import { at, lathe, moulding, pierced, voussoirs, square, slab, collector } from './plaza-tools.js?v=2';
 
 const { sin, cos, PI } = Math;
 export const DAIS = { r:13.3, h:.45, seal:{ x:0, z:-8.35, r:4.2, top:.8 } };

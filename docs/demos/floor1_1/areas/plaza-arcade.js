@@ -1,6 +1,6 @@
 // 迴廊的一格，和開口兩側的端牆。局部 +Z 朝外，-Z 朝廣場。
 import * as THREE from 'three';
-import { collector, at, lathe, moulding, pierced, voussoirs, square, slab } from './plaza-tools.js?v=1';
+import { collector, at, lathe, moulding, pierced, voussoirs, square, slab } from './plaza-tools.js?v=2';
 
 const { sin, cos, PI, sqrt } = Math;
 export const STEP = .32, SPRING = 9.55;

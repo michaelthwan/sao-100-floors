@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// 起點之鎮分成六區。每區有自己的方塊替身，正式模型載入後才換走。
-export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street'];
+// 起點之鎮分成七區。每區有自己的方塊替身，正式模型載入後才換走。
+export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks'];
 
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;
@@ -203,10 +203,11 @@ export function buildWorld(plan) {
   area('garden');
   const [mx, mz, mw, md] = town.mansion;
   box(solid, TX + mx, TZ + mz, mw, 6.5, md, '#f3f1ea'); box(solid, TX + mx, TZ + mz, mw + 1, 2.2, md + 1, '#e2773f', 6.5);
-  area('land');
+  area('parks');
   const [cx, cz] = town.church;
   box(solid, TX + cx, TZ + cz, 38, 12, 12, '#eceae4'); box(solid, TX + cx + 9, TZ + cz, 10, 12, 26, '#eceae4'); box(solid, TX + cx + 9, TZ + cz, 7, 26, 7, '#dddad2'); drum(solid, TX + cx + 9, TZ + cz, 5, 10, '#c96f45', 26, .1, 4);
 
+  area('land');
   // 達爾哈里地壘。三個通道：洞窟、山谷、遺跡
   function cliff(x0, x1, y0 = 0) {
     for (let x = x0; x < x1; x += 48) {
@@ -237,7 +238,8 @@ export function buildWorld(plan) {
   box(solid, lx, lz + 150, 34, 30, 14, '#7d8791'); box(solid, lx, lz + 157.4, 16, 21, 1, '#22292f');
   // 樓層外緣與支柱
   for (let i = 0; i < 96; i++) { const t = i / 96 * PI * 2; box(solid, sin(t) * (plan.radius + 40), -cos(t) * (plan.radius + 40), 105, 5, 80, '#b3bbc3', -1, t); }
-  for (let i = 0; i < 6; i++) { const t = rad(i * 60 + 30); box(solid, sin(t) * (plan.radius + 60), -cos(t) * (plan.radius + 60), 60, top + 6, 40, '#a5afb8', 0, t); }
+  for (let i = 0; i < 6; i++) { const t = rad(i * 60 + 30); const x = sin(t) * (plan.radius + 60), z = -cos(t) * (plan.radius + 60);
+    drum(solid, x, z, 21, top + 6, '#a5afb8', 0, 21, 12); drum(solid, x, z, 34, 12, '#98a3ad', 0, 22, 12); drum(solid, x, z, 22, 5, '#b4bdc5', top + 1, 26, 12); for (const y of [32, 58]) drum(solid, x, z, 22.5, 2.4, '#8d98a3', y, 22.5, 12); }
 
   // ---- 房屋
   const houses = town.houses.map(h => ({ x:TX + h[0], z:TZ + h[1], w:h[2], d:h[3], turn:-rad(h[4]), h:h[5], y:0, roof:h[6], town:true }));
@@ -286,16 +288,7 @@ export function buildWorld(plan) {
     return new THREE.ExtrudeGeometry(s, { depth:1.06, bevelEnabled:false }).translate(0, .8, -.53).rotateY(PI / 2);
   };
   const body = pitched => [[cube(1, pitched ? .8 : .94, 1, 0, pitched ? .4 : .47, 0), 0, 0], [pitched ? gable() : cube(1.05, .08, 1.05, 0, .96, 0), 1, 0]];
-  // 每棟約 300 個三角形，只用來量度成品的負擔
-  const dressed = pitched => {
-    const list = body(pitched);
-    for (const side of [1, -1]) for (let f = 0; f < 2; f++) for (let i = 0; i < 3; i++) {
-      const y = .22 + f * .34, u = -.32 + i * .32;
-      list.push([cube(.13, .17, .03, u, y, side * .505), 0, 1], [cube(.17, .025, .06, u, y - .1, side * .51), 0, 0]);
-    }
-    return painted(list);
-  };
-  const shapes = { plain:[painted(body(false)), painted(body(true))], rich:[dressed(false), dressed(true)] };
+  const shapes = [painted(body(false)), painted(body(true))];
   const paint = new THREE.MeshLambertMaterial({ vertexColors:true });
   paint.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
@@ -320,9 +313,8 @@ export function buildWorld(plan) {
       return mesh;
     });
   }
-  const blocks = cells(houses, CELL, h => (h.town ? 't' : 'v') + (h.roof > 3 ? 1 : 0), list => {
-    const pitched = list[0].roof > 3 ? 1 : 0, mesh = new THREE.InstancedMesh(shapes.plain[pitched], paint, list.length);
-    mesh.userData.pitched = pitched;
+  cells(houses, CELL, h => (h.town ? 't' : 'v') + (h.roof > 3 ? 1 : 0), list => {
+    const pitched = list[0].roof > 3 ? 1 : 0, mesh = new THREE.InstancedMesh(shapes[pitched], paint, list.length);
     list.forEach((h, i) => {
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(h.x, h.y, h.z), turn.setFromAxisAngle(up, h.turn), new THREE.Vector3(h.w, h.h, h.d)));
       mesh.setColorAt(i, tint.set(ROOFS[h.roof]));
@@ -332,7 +324,7 @@ export function buildWorld(plan) {
 
   // ---- 樹
   const trees = town.trees.map(([x, z, r]) => ({ x:TX + x, z:TZ + z, r, pine:0,
-    area:Math.abs(x) < 85 && z > poolN - 10 && z < poolS + 3 ? 'garden' : Math.abs(x) < aveS + 5 && z > poolS && z < 0 ? 'street' : 'land' }));
+    area:Math.abs(x) < 85 && z > poolN - 10 && z < poolS + 3 ? 'garden' : Math.abs(x) < aveS + 5 && z > poolS && z < 0 ? 'street' : 'parks' }));
   const line = Object.values(roads).flat(), wet = plan.river;
   const busy = (x, z) => hypot(x, z) > plan.radius - 25 || hypot(x - TX, z - TZ) < R + 50 || Math.abs(z - horst.z) < 85
     || hypot(x - lx, z - lz) < 170 || hypot(x - tx, z - tz) < 130 || hypot(x - hx, z - hz) < 108 || hypot(x - places.medai[0], z - places.medai[1]) < 75 || hypot(x - rx, z - rz) < 90
@@ -347,12 +339,12 @@ export function buildWorld(plan) {
   }
   const leaf = pine => {
     const c = collector();
-    if (pine) { drum(c, 0, 0, .13, .7, '#6b5238', 0, .1, 5); drum(c, 0, 0, .8, 2.9, '#3f7350', .5, .01, 7); }
-    else { drum(c, 0, 0, .16, 1.1, '#77593a', 0, .12, 5); c.add(new THREE.IcosahedronGeometry(1, 1), '#5c9a4e', at(0, 1.7, 0)); }
+    if (pine) { drum(c, 0, 0, .13, .7, '#6b5238', 0, .1, 4); drum(c, 0, 0, .8, 2.9, '#3f7350', .5, .01, 6); }
+    else { drum(c, 0, 0, .16, 1.1, '#77593a', 0, .12, 4); c.add(new THREE.SphereGeometry(1, 6, 4), '#5c9a4e', at(0, 1.7, 0)); }
     return c.geometry();
   };
   const leaves = [leaf(false), leaf(true)], bark = new THREE.MeshLambertMaterial({ vertexColors:true });
-  cells(trees, 500, t => t.pine + (t.area ?? 'land'), list => {
+  cells(trees, 1000, t => t.pine + (t.area ?? 'land'), list => {
     const mesh = new THREE.InstancedMesh(leaves[list[0].pine], bark, list.length);
     list.forEach((t, i) => mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, 0, t.z), turn.setFromAxisAngle(up, i), new THREE.Vector3(t.r, t.r, t.r))));
     return mesh;
@@ -375,6 +367,5 @@ export function buildWorld(plan) {
   const height = (x, z) => ((x - tx + 34) / 64) ** 2 + ((z - tz) / 100) ** 2 < 1 || ((x - tx - 72) / 34) ** 2 + ((z - tz) / 92) ** 2 < 1 || Math.abs(x - tx - 34) < 8 && Math.abs(z - tz) < 1.5 ? DECK : 0;
   return {
     scene, stand, ceiling, height, houses:houses.length, trees:trees.length,
-    dress(on) { for (const b of blocks) b.geometry = shapes[on ? 'rich' : 'plain'][b.userData.pitched]; },
   };
 }

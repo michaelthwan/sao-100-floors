@@ -1,10 +1,10 @@
 // 轉移門廣場：兩段弧形迴廊、放射鋪地、中央鐘塔和塔腳的轉移門。
 // 角度 0 為北，90 為東。迴廊以「一格」為單位重複，近處用細模，遠處用簡模。
 import * as THREE from 'three';
-import { stoneMaterial, floorMaterial, sealMaterial } from './plaza-materials.js?v=1';
-import { collector, slab } from './plaza-tools.js?v=1';
-import { buildBay, buildEnd, SPRING, STEP } from './plaza-arcade.js?v=1';
-import { buildTower, DAIS } from './plaza-tower.js?v=1';
+import { stoneMaterial, floorMaterial, sealMaterial } from './plaza-materials.js?v=2';
+import { collector, slab } from './plaza-tools.js?v=2';
+import { buildBay, buildEnd, SPRING, STEP } from './plaza-arcade.js?v=2';
+import { buildTower, DAIS } from './plaza-tower.js?v=2';
 
 const { sin, cos, PI, asin, hypot } = Math;
 const BAYS = 30;          // 每側的格數

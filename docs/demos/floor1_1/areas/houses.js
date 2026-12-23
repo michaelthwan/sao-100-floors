@@ -1,10 +1,10 @@
 // 起點之鎮的 3,374 棟房屋和屋間地面。
 // 每棟的資料只算一次。每幀按鏡頭挑出要畫的編號，形狀由著色器展開，移動再快也不必重建幾何。
 import * as THREE from 'three';
-import { KINDS, NEAR, planTown } from './houses-plan.js';
-import { PARTS, PLAIN, flatHouse, gableHouse } from './houses-shapes.js';
-import { bodyDepth, bodySkin, partDepth, partSkin, partTable, volumeTable } from './houses-skin.js';
-import { ground } from './houses-ground.js';
+import { KINDS, NEAR, planTown } from './houses-plan.js?v=2';
+import { PARTS, PLAIN, flatHouse, gableHouse } from './houses-shapes.js?v=2';
+import { bodyDepth, bodySkin, partDepth, partSkin, partTable, volumeTable } from './houses-skin.js?v=2';
+import { ground } from './houses-ground.js?v=2';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 
 const MIDDLE = 430, CAST = new Set(['awning', 'tree', 'dormer', 'chimney', 'pergola', 'laundry', 'balcony', 'shop', 'well', 'crates', 'pots', 'hood']);

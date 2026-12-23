@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { treeGeometry } from '../../floor-001/vegetation/trees.js';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { buildProps } from './street-props.js';
-import { buildPeople } from './street-people.js';
+import { buildProps } from './street-props.js?v=2';
+import { buildPeople } from './street-people.js?v=2';
 
 const { sin, cos, PI } = Math;
 const FLOOR = .02, LAWN = .10;
