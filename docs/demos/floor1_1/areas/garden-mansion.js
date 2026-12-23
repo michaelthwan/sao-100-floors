@@ -6,8 +6,11 @@ const W = 6.45, D = 4, F = .45, MID = 3.45, TOP = 6.5;      // 半寬、半深�
 const BAY = 1.72, COLUMNS = Array.from({ length:8 }, (_, i) => (i - 3.5) * BAY);
 const BAYS = Array.from({ length:7 }, (_, i) => (i - 3) * BAY);
 
-export function buildMansion(kit, mats, set, x0, y0, z0, cut, dressed) {
+export function buildMansion(kit, P, mats, set, x0, y0, z0, cut, dressed) {
   const { plaster, block, trim, tileOrange, glass, ironDark, wood } = mats;
+  // 入夜約五成半的窗亮燈，有明有暗，部分拉上半邊窗簾
+  const lit = level => P.paint('#2c3f4d', .18, .3, level), PANES = [glass, lit(.7), lit(2.6), glass, lit(1.7), lit(2.2), glass, lit(1.2), glass], CURTAIN = P.paint('#d8b98c', .9, 0, .55);
+  let count = 0;
   // 正面朝 +Z 建模，再轉到所屬的一面。u 為橫向，out 為離中心的距離。
   const put = (mat, geo, u, y, out, yaw = 0) => set.add(mat, geo.translate(u, y, out), x0, y0, z0, 0, yaw);
   const slab = (mat, u, y, out, w, h, d, yaw = 0, rz = 0) => put(mat, new THREE.BoxGeometry(w, h, d).rotateZ(rz), u, y, out, yaw);
@@ -45,18 +48,20 @@ export function buildMansion(kit, mats, set, x0, y0, z0, cut, dressed) {
     for (const o of openings) window_(yaw, reach, y, o);
   }
   function window_(yaw, reach, y, { u, y:sill, w, h, arch, door, rail }) {
+    const n = count++ * 5 % 9, pane = door || arch ? PANES[2] : PANES[n];
     const b = y + sill, back = reach - .2;
     if (arch) {
       // 拱頂門窗
       const s = new THREE.Shape(), r = w / 2 + .02, spring = h - w / 2;
       s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, spring); s.absarc(0, spring, r, 0, PI, false); s.closePath();
-      put(glass, new THREE.ShapeGeometry(s, 7), u, b, back, yaw);
+      put(pane, new THREE.ShapeGeometry(s, 7), u, b, back, yaw);
       put(plaster, new THREE.TorusGeometry(w / 2 - .02, .045, 4, 10, PI), u, b + spring, back + .03, yaw);
       put(plaster, new THREE.TorusGeometry(w / 2 + .09, .07, 4, 10, PI), u, b + spring, reach, yaw);
       slab(plaster, u, b + spring, back + .03, w, .07, .08, yaw);
       for (const q of [-1, 1]) slab(plaster, u + q * (w / 2 + .09), b + spring / 2, reach, .14, spring, .14, yaw);
     } else {
-      slab(glass, u, b + h / 2, back - .02, w + .04, h + .04, .04, yaw);
+      slab(pane, u, b + h / 2, back - .02, w + .04, h + .04, .04, yaw);
+      if (n % 3 === 1 && !door) slab(CURTAIN, u + (n > 4 ? 1 : -1) * w * .29, b + h / 2, back + .004, w * .4, h, .02, yaw);
       slab(plaster, u, b + h - .035, back + .03, w, .07, .08, yaw);
       for (const q of [-1, 1]) slab(trim, u + q * (w / 2 + .07), b + h / 2, reach + .02, .14, h, .1, yaw);
       slab(trim, u, b + h + .1, reach + .04, w + .42, .2, .16, yaw);
@@ -172,7 +177,7 @@ export function buildMansion(kit, mats, set, x0, y0, z0, cut, dressed) {
   function dormer(u, yaw, reach) {
     const y = roofAt(D - .55) - .12, h = .68;
     slab(plaster, u, y + h / 2, reach - .75, .74, h, 1.5, yaw);
-    slab(glass, u, y + h * .52, reach + .005, .42, .42, .03, yaw);
+    slab(PANES[Math.round(u + 9) % 3], u, y + h * .52, reach + .005, .42, .42, .03, yaw);
     slab(plaster, u, y + h * .52, reach + .02, .04, .42, .03, yaw);
     slab(plaster, u, y + .1, reach + .03, .6, .05, .1, yaw);
     put(plaster, new THREE.ExtrudeGeometry(new THREE.Shape([[-.37, 0], [.37, 0], [0, .27]].map(p => new THREE.Vector2(...p))), { depth:1.4, bevelEnabled:false }), u, y + h, reach - 1.4, yaw);

@@ -1,6 +1,8 @@
 // 北門、整圈城牆、西北門、東北門、護城河和三座石橋。
 // 先在「正北」建模，再繞廣場轉到所屬方位。角度為地圖順時針度數。
 import { createWaterMaterial } from '../../../shared/water/water-material.js';
+import { steady } from './palace-tools.js?v=4';
+import { gateSolids } from './gate-solids.js?v=2';
 
 const { sin, cos, PI, sqrt, hypot, round, abs, atan2 } = Math;
 const rad = d => d * PI / 180, deg = r => r * 180 / PI;
@@ -25,15 +27,15 @@ export async function build(kit) {
   const paving = mats.paving();
 
   // ---- 材質。石作共用一個材質：頂點色分石種，uv.x 為青苔量
-  const stone = ashlar('#ffffff', 1.5, .7);
-  stone.vertexColors = true;
-  const before = stone.onBeforeCompile, key = stone.customProgramCacheKey();
-  stone.customProgramCacheKey = () => key + 'gate';
-  stone.onBeforeCompile = (shader, renderer) => {
-    before.call(stone, shader, renderer);
+  const bare = ashlar('#ffffff', 1.5, .7);
+  bare.vertexColors = true;
+  const before = bare.onBeforeCompile, key = bare.customProgramCacheKey();
+  bare.customProgramCacheKey = () => key + 'gate';
+  bare.onBeforeCompile = (shader, renderer) => {
+    before.call(bare, shader, renderer);
     shader.vertexShader = 'varying vec2 mark;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmark=uv;');
     // 世界座標約一千公尺，用螢幕導數求方位會抖動成雜點。改用頂點帶來的方位角 uv.y。
-    shader.fragmentShader = 'varying vec2 mark;\n' + level(shader.fragmentShader)
+    shader.fragmentShader = 'varying vec2 mark; uniform vec3 uDaylight, uHalls[6]; uniform float uLamp, uGates[3];\n' + level(shader.fragmentShader)
       .replace('normalize(cross(dFdx(fabAt),dFdy(fabAt)))', 'vec3(sin(mark.y),0.,cos(mark.y))*sqrt(max(0.,1.-pow(normalize(fabUp).y,2.)))+vec3(0.,normalize(fabUp).y,0.)')
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
@@ -50,10 +52,34 @@ export async function build(kit) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.58,.36)*level,wet*.75);
       }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // 地面反光，令背光面不致變成泥色
-      totalEmissiveRadiance+=diffuseColor.rgb*vec3(.085,.09,.10);`);
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(.085,.09,.10)*uDaylight;
+      // 共用燈光圖只照到近地面。牆頂走道和塔內通道的燈按已知位置直接計算
+      if(uLamp>.01&&fabAt.y>29.5&&fabAt.y<37.){
+        vec2 q=fabAt.xz-vec2(${TX.toFixed(1)},${TZ.toFixed(1)});
+        float turn=degrees(atan(q.x,-q.y)), slot=radians(floor(turn/3.)*3.+1.5), warm=0.;
+        vec3 up=normalize(fabUp), at=vec3(q.x,fabAt.y,q.y), way;
+        way=vec3(494.17*sin(slot),32.2,-494.17*cos(slot))-at;
+        float open=1.;
+        for(int i=0;i<3;i++){float gap=mod(turn-uGates[i]+540.,360.)-180.;open*=smoothstep(4.2,5.2,abs(gap));}
+        warm+=open*max(dot(normalize(way),up)*.8+.2,0.)/(1.+.11*dot(way,way));
+        for(int i=0;i<6;i++){way=uHalls[i]-at;warm+=max(dot(normalize(way),up)*.5+.1,0.)/(1.+.16*dot(way,way));}
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.47,.17)*warm*uLamp*2.2;
+      }`);
+    Object.assign(shader.uniforms, { uDaylight:kit.daylight, uLamp:kit.lamp, uHalls:{ value:halls }, uGates:{ value:town.gates } });
   };
+  const stone = steady(bare);
+  const halls = [];   // 塔內通道的燈，鎮座標
   const block = cutStone('#e3d8bf');
-  const mixed = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86, side:THREE.DoubleSide });
+  // 雜項材質：頂點色分物料，uv.x 為入夜後的發光量。火光輕微搖動
+  const mixed = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86, side:THREE.DoubleSide }), clock = { value:0 };
+  mixed.customProgramCacheKey = () => 'gate-mixed';
+  mixed.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { uLamp:kit.lamp, uClock:clock });
+    shader.vertexShader = 'varying float glow, phase;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nglow=uv.x; phase=floor(position.x*.5)+floor(position.z*.5)*1.7;');
+    shader.fragmentShader = 'varying float glow, phase; uniform float uLamp, uClock;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance+=vec3(1.,.43,.13)*glow*uLamp*(1.+.09*sin(uClock*7.1+phase)+.06*sin(uClock*11.7+phase*2.3));`);
+  };
+  const lucky = kit.randomizer(77), lampSpots = [];
 
   // ---- 收集零件，每種材質合成一個網格
   const parts = new Map(), tint = new THREE.Color(), place = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
@@ -65,6 +91,7 @@ export async function build(kit) {
       for (let i = 0; i < n; i++) tint.toArray(c, i * 3);
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      if (moss && mat === mixed) for (let i = 0; i < n; i++) g.attributes.uv.setX(i, moss);
     }
     else if (mat !== block) g.deleteAttribute('uv');
     g.applyMatrix4(place);
@@ -126,10 +153,13 @@ export async function build(kit) {
     return g;
   }
   // 圓身。每段輪廓獨立計算法線：環向平滑，線腳保持分明
-  function lathe(mat, x, z, profile, sides) {
+  // gap 為 [y0, y1, 半角]：在東西兩側留門洞
+  function lathe(mat, x, z, profile, sides, gap) {
     for (let i = 1; i < profile.length; i++) {
-      const [r0, y0] = profile[i - 1], [r1, y1, hex = SHAFT] = profile[i];
-      put(mat, new THREE.LatheGeometry([new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y1)], sides).translate(x, 0, z), hex);
+      const [r0, y0] = profile[i - 1], [r1, y1, hex = SHAFT] = profile[i], points = [new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y1)];
+      const split = gap && y0 >= gap[0] - .01 && y1 <= gap[1] + .01;
+      for (const [from, turn] of split ? [[PI / 2 + gap[2], PI - 2 * gap[2]], [PI * 1.5 + gap[2], PI - 2 * gap[2]]] : [[0, PI * 2]])
+        put(mat, new THREE.LatheGeometry(points, split ? sides / 2 : sides, from, turn).translate(x, 0, z), hex);
     }
   }
   // 沿城牆掃出的斷面。輪廓由外側底部向上，再到內側底部
@@ -167,19 +197,20 @@ export async function build(kit) {
   function window_(x, y, z, ry, w, h, bars = true) {
     const r = w / 2, turn = g => g.rotateY(ry).translate(x, y, z);
     put(stone, turn(open(extrude(band(r, r + .38, h - r, 7), -.35, .42), (a, b, c) => c < -.9)), PALE);
-    put(mixed, turn(new THREE.ShapeGeometry(shape([[-r, 0], [r, 0], ...arc(r, h - r, 7)])).translate(0, 0, .07)), HOLE);
+    put(mixed, turn(new THREE.ShapeGeometry(shape([[-r, 0], [r, 0], ...arc(r, h - r, 7)])).translate(0, 0, .07)), HOLE, lucky() < .55 ? .5 + 1.1 * lucky() : 0);
     put(stone, turn(open(new THREE.BoxGeometry(w + 1.1, .32, 1).toNonIndexed(), (a, b, c) => c < -.9).translate(0, -.14, .1)), PALE);
     if (bars) { put(mixed, turn(new THREE.BoxGeometry(.09, h, .09).translate(0, h / 2, .18)), IRON); put(mixed, turn(new THREE.BoxGeometry(w, .09, .09).translate(0, h * .5, .18)), IRON); }
   }
 
   // ---- 圓塔
   function tower(x, rich) {
-    const z = -sqrt(R * R - x * x), sides = rich ? 40 : 20, n = rich ? 26 : 16;
+    const z = -sqrt(R * R - x * x), sides = rich ? 36 : 20, n = rich ? 24 : 16;
     lathe(stone, x, z, [[12.3, BED], [11.9, 1.1, DARK], [11.5, 1.5, PALE], [10.35, 6.4, WALL], [10.35, 6.9, PALE], [10, 7.1, PALE], [9.95, 18.6], [10.3, 18.8, PALE], [10.3, 19.4, PALE], [9.95, 19.6, PALE], [9.9, 29.4],
-      [9.9, 30.9], [11.1, 30.9, DARK], [11.1, 31.5, PALE], [10.8, 31.7, PALE], [10.75, 36.2], [11.2, 36.4, PALE], [11.5, 36.9, PALE], [11.5, 37.1, PALE]], sides);
-    for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2; bracket(x + 9.8 * sin(a), 29.5, z + 9.8 * cos(a), a, .62, 1.42, 1.2); }
+      [9.9, 30.2], [9.9, 30.9], [11.1, 30.9, DARK], [11.1, 31.5, PALE], [10.8, 31.7, PALE], [10.79, 33.2], [10.75, 36.2], [11.2, 36.4, PALE], [11.5, 36.9, PALE], [11.5, 37.1, PALE]], sides, [30.2, 33.2, .125]);
+    corridor(x, z);
+    for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2; if (abs(cos(a)) > .17) bracket(x + 9.8 * sin(a), 29.5, z + 9.8 * cos(a), a, .62, 1.42, 1.2); }
     const lights = rich ? 10 : 6;
-    for (let i = 0; i < lights; i++) { const a = PI + (i + .5) / lights * PI * 2; window_(x + 10.79 * sin(a), 32.4, z + 10.79 * cos(a), a, 1.35, 2.8, rich); }
+    for (let i = 0; i < lights; i++) { const a = PI + (i + .5) / lights * PI * 2; if (abs(cos(a)) > .1) window_(x + 10.79 * sin(a), 32.4, z + 10.79 * cos(a), a, 1.35, 2.8, rich); }
     // 射孔只朝外和朝城內，避開兩側城牆
     for (const [a, y] of rich ? [[PI, 11], [PI, 23], [PI + .75, 14.5], [PI - .75, 14.5], [0, 10], [0, 22.5], [.6, 14], [-.6, 14]] : [[PI, 12], [PI, 23], [0, 12]]) window_(x + 9.96 * sin(a), y, z + 9.96 * cos(a), a, .8, 2.7, false);
     // 瓦頂略向外翹，下方有深色簷底
@@ -189,6 +220,21 @@ export async function build(kit) {
     put(mixed, new THREE.CylinderGeometry(.09, .16, 4, 6).translate(x, 60, z), IRON);
     put(mixed, new THREE.SphereGeometry(.52, 10, 7).translate(x, 58.5, z), BRASS);
     put(mixed, new THREE.SphereGeometry(.24, 8, 6).translate(x, 62, z), BRASS);
+  }
+
+  // 塔內通道，連接城牆走道和門樓頂。淨寬 2.4、淨高約 3 公尺
+  function corridor(x, z) {
+    const y = H + .25;
+    box(stone, PALE, x, y - .25, z, 21.6, .5, 2.7);
+    box(stone, SHAFT, x, 33.6, z, 21.4, .5, 3);
+    for (const s of [-1, 1]) box(stone, WALL, x, y + 1.57, z + s * 1.38, 21.4, 3.24, .36);
+    for (const s of [-1, 1]) {
+      for (const q of [-1, 1]) box(stone, PALE, x + s * 10.75, y + 1.57, z + q * 1.5, .9, 3.24, .62);
+      box(stone, PALE, x + s * 10.8, 33.65, z, 1.1, .6, 4);
+    }
+    lantern(x, 32.3, z, 0, false);
+    halls.push(new THREE.Vector3(x, 32.6, z).applyMatrix4(place));
+    box(mixed, IRON, x, 33.15, z, .06, .5, .06);
   }
 
   // ---- 城門。局部座標：橋在 -Z，城內在 +Z
@@ -255,6 +301,21 @@ export async function build(kit) {
     // 城內門腳的石階，補滿路面和房屋區之間的空隙
     for (const s of [-1, 1]) box(stone, PALE, s * 11.55, .05, -489.4, 4.7, .14, 3.1);
     passage(rich);
+    for (const s of [-1, 1]) { torch(s * 13.1, 5.4, -509.3, -1); torch(s * 12.3, 5.2, -489, 1); }
+  }
+  // 牆上的火盆
+  function torch(x, y, z, out) {
+    box(mixed, IRON, x, y - .5, z + out * .3, .14, .14, .8);
+    box(mixed, IRON, x, y - .7, z + out * .06, .34, 1.1, .12);
+    put(mixed, new THREE.CylinderGeometry(.42, .16, .6, 8).translate(x, y - .1, z + out * .68), IRON);
+    for (const [dx, h, w, g] of [[0, 1.15, .27, 5], [.14, .75, .17, 3.4], [-.13, .85, .18, 3.8]])
+      put(mixed, new THREE.SphereGeometry(w, 6, 4).scale(1, h / w / 2, 1).translate(x + dx, y + .2 + h / 2 - .1, z + out * (.68 + dx)), '#ff9a3c', g);
+    shine(x, y + .5, z + out * .9, 17, 1.15);
+  }
+  // 登記一盞燈，位置由局部座標轉到鎮座標
+  function shine(x, y, z, radius, power) {
+    A.set(x, y, z).applyMatrix4(place);
+    kit.addLamp(A.x, A.z, { y:A.y, radius, power, color:'#ffa04a' });
   }
 
   function passage(rich) {
@@ -296,9 +357,10 @@ export async function build(kit) {
       for (const z of [-505.7, -491.9]) lantern(s * 8.45, 4.6, z, s);
     }
   }
-  function lantern(x, y, z, side = 0) {
+  function lantern(x, y, z, side = 0, cast = true) {
     if (side) { box(mixed, IRON, x - side * .35, y + .95, z, .9, .1, .1); x -= side * .7; }
-    put(mixed, new THREE.CylinderGeometry(.27, .2, .62, 6).translate(x, y + .4, z), '#ffe7ac');
+    put(mixed, new THREE.CylinderGeometry(.27, .2, .62, 6).translate(x, y + .4, z), '#ffe7ac', 3.2);
+    if (cast) shine(x, y + .4, z, 12, .9);
     put(mixed, new THREE.ConeGeometry(.42, .4, 6).translate(x, y + .9, z), IRON);
     put(mixed, new THREE.CylinderGeometry(.3, .16, .14, 6).translate(x, y + .05, z), IRON);
     for (let i = 0; i < 3; i++) { const a = i * PI / 3 + PI / 6; box(mixed, IRON, x, y + .4, z, .58 * abs(cos(a)) + .05, .62, .05, a); }
@@ -390,7 +452,14 @@ export async function build(kit) {
   const edges = edgesFrom(HALF);
   gates.forEach((g, i) => runs.push([g + HALF + 1.2, (gates[i + 1] ?? gates[0] + 360) - HALF - 1.2]));
   sweep(stone, [[507.5, 0], [507.3, 1.1, DARK, .4], [506.9, 1.3, PALE, .3], [505.75, 6], [505.75, 6.45, PALE, .2], [505.45, 6.6, PALE, .2], [505.4, 27.9, WALL, 1], [506.75, 28.3, DARK, 0], [506.75, 31.1, SHAFT, .15], [506.95, 31.15, PALE, 0], [506.95, 31.35, PALE, 0],
-    [505.75, 31.35, PALE, 0], [505.75, H, SHAFT, 0], [494.6, H, PALE, 0], [494.6, 31, SHAFT, 0], [493.75, 31, PALE, 0], [493.75, 29.4, SHAFT, 0], [494.5, 28.9, DARK, 0], [494.5, 1.2, WALL, .55], [494.1, .9, PALE, 0], [494.1, 0, DARK, 0]], edges, WALL, .9);
+    [505.75, 31.35, PALE, 0], [505.75, H, SHAFT, 0], [494.6, H, PALE, 0]], edges, WALL, .9);
+  sweep(stone, [[493.75, 29.4], [494.5, 28.9, DARK, 0], [494.5, 1.2, WALL, .55], [494.1, .9, PALE, 0], [494.1, 0, DARK, 0]], edges, WALL, .55);
+  // 內側女牆在石階頂留出缺口
+  const STAIR = [10.7, 5.15], LANDING = [4.4, 5.15], doors = [[LANDING[0] + .05, LANDING[1] - .1], [360 - LANDING[1] + .1, 360 - LANDING[0] - .05]];
+  const rails = edges.flatMap(([a, b]) => { const hole = doors.find(([p, q]) => p > a && q < b); return hole ? [[a, hole[0]], [hole[1], b]] : [[a, b]]; });
+  sweep(stone, [[494.6, H], [494.6, 31, SHAFT], [493.75, 31, PALE], [493.75, 29.4, SHAFT]], rails, SHAFT);
+  sweep(stone, [[494.6, H], [493.75, H, PALE], [493.75, 29.4, SHAFT]], doors, SHAFT);
+  for (const d of doors.flat()) { facing(d); box(stone, PALE, 0, H + .75, -494.17, .8, 1.5, 1.1); }
   const busy = (d, wide) => posts.some(p => near(d, p) < wide);
   const circle = (d, r) => [r * sin(rad(d)), -r * cos(rad(d))];
   for (const [from, to] of runs) {
@@ -398,20 +467,23 @@ export async function build(kit) {
     let n = round((to - from) / deg(2.9 / R));
     for (let i = 0; i <= n; i++) { const d = from + (to - from) * i / n; if (!busy(d, .9)) merlon(...circle(d, 506.35), -rad(d), 1.65, 31.35, near(d) < 21); }
     n = round((to - from) / deg(1.65 / R));
-    for (let i = 0; i <= n; i++) { const d = from + (to - from) * i / n; if (near(d) < 57 && !busy(d, .8)) bracket(...((p) => [p[0], 26.95, p[1]])(circle(d, 505.3)), PI - rad(d), .5, 1.25, 1.3); }
+    for (let i = 0; i <= n; i++) { const d = from + (to - from) * i / n; if (near(d) < 45 && !busy(d, .8)) bracket(...((p) => [p[0], 26.95, p[1]])(circle(d, 505.3)), PI - rad(d), .5, 1.25, 1.3); }
   }
   for (const d of posts) {
     facing(d);
     const rich = near(d) < 26, x = 6.5;
     frustum(stone, DARK, [-x - .5, x + .5, -508.8, -490.4], 0, [-x - .4, x + .4, -508.7, -490.6], 1.4, .3);
     frustum(stone, SHAFT, [-x - .3, x + .3, -508.6, -490.8], 1.4, [-x, x, -508.1, -491.4], 9, .25);
-    frustum(stone, SHAFT, [-x, x, -508.1, -491.4], 9, [-x, x, -508, -491.5], 31, .12);
+    frustum(stone, SHAFT, [-x, x, -508.1, -491.4], 9, [-x, x, -508, -491.5], 29.95, .12);
     box(stone, PALE, 0, 9, -499.75, 13.35, .5, 17.1);
-    box(stone, DARK, 0, 31.2, -499.75, 13.7, .5, 17.3);
-    box(stone, SHAFT, 0, 32.2, -499.75, 14.1, 1.7, 17.7);
-    box(stone, PALE, 0, 33.1, -499.75, 14.4, .24, 18);
-    for (let i = -2; i <= 2; i++) for (const z of near(d) < 60 ? [-508.1, -491.3] : [-508.1]) merlon(i * 2.75, z, 0, 1.6, 33.2, rich && z < -500);
-    for (const s of [-1, 1]) for (let i = 1; i < 5; i++) if (near(d) < 60 || i > 2) merlon(s * 6.55, -508.1 + i * 3.36, PI / 2, 1.6, 33.2, false);
+    // 頂部分成內外兩座，走道由中間穿過
+    for (const [z, deep, crown] of [[-507.25, 3.1, true], [-492.85, 4, near(d) < 60]]) {
+      box(stone, DARK, 0, 31.1, z, 13.7, .5, deep + .2);
+      box(stone, SHAFT, 0, 31.5, z, 14, 3.1, deep);
+      box(stone, PALE, 0, 33.1, z, 14.3, .24, deep + .3);
+      if (crown) for (let i = -2; i <= 2; i++) merlon(i * 2.75, z < -500 ? -508.1 : -491.4, 0, 1.6, 33.2, rich && z < -500);
+      if (crown) for (const s of [-1, 1]) merlon(s * 6.55, z < -500 ? -506.4 : -493.4, PI / 2, 1.5, 33.2, false);
+    }
     if (near(d) < 60) for (let i = -3; i <= 3; i++) bracket(i * 1.95, 29.7, -508, PI, .5, 1.3, .85);
     if (near(d) < 26) { window_(0, 21, -508, PI, .8, 2.8, false); window_(0, 14, -491.5, 0, 1, 2.8, false); }
     // 近處扶壁外角的長短石
@@ -419,10 +491,10 @@ export async function build(kit) {
   }
 
   // 內側：北面一帶為盲拱，其餘為壁柱
-  const STAIR = [4.75, 10.7];
+  const arcaded = (a, b) => near((a + b) / 2) < 44 && b - a > 2.5 && !(near((a + b) / 2) < STAIR[0] + .4);
   for (const [a, b] of edges) {
     const m = (a + b) / 2, d = near(m), w = rad(b - a) * 494.4;
-    if (d < 44 && b - a > 2.5 && !(d < STAIR[1] + .4)) {
+    if (arcaded(a, b)) {
       facing(m);
       // 半徑隨弦長修正，貼住這一段牆面
       const face = -494.5 * cos(rad((b - a) / 2)), bays = 3, wide = w / bays;
@@ -439,18 +511,33 @@ export async function build(kit) {
   for (const s of [-1, 1]) {
     const n = 108, r1 = 494.6, r0 = 490.9;
     for (let i = 0; i < n; i++) {
-      const a = s * (STAIR[1] - (i + .5) / n * (STAIR[1] - STAIR[0])), y = H * (i + 1) / n, w = rad((STAIR[1] - STAIR[0]) / n) * r1 + .02;
+      const a = s * (STAIR[0] - (i + .5) / n * (STAIR[0] - STAIR[1])), y = H * (i + 1) / n, w = rad((STAIR[0] - STAIR[1]) / n) * r1 + .02;
       facing(a);
       frustum(stone, i % 9 ? SHAFT : PALE, [-w / 2, w / 2, -r1, -r0], 0, [-w / 2, w / 2, -r1, -r0], y, .3);
       if (i % 2 === 0) box(stone, SHAFT, 0, y + .32, -r0 - .2, w * 2 + .03, 1.25, .4);
       if (i % 2 === 0) box(stone, PALE, 0, y + 1, -r0 - .2, w * 2 + .03, .16, .6);
     }
+    // 頂部平台
+    const wide = rad(LANDING[1] - LANDING[0]) * r1 / 2;
+    facing(s * (LANDING[0] + LANDING[1]) / 2);
+    frustum(stone, SHAFT, [-wide, wide, -494.6, -490.9], 0, [-wide, wide, -494.6, -490.9], H, .3);
+    box(stone, SHAFT, 0, H + .55, -491.1, wide * 2, 1.1, .4);
+    box(stone, PALE, 0, H + 1.15, -491.1, wide * 2, .16, .6);
+    facing(s * LANDING[0]);
+    box(stone, SHAFT, 0, H + .55, -492.8, .4, 1.1, 3.8);
     facing(s * STAIR[0]);
-    frustum(stone, SHAFT, [-1.6, 1.6, -494.6, -490.9], 0, [-1.6, 1.6, -494.6, -490.9], H, .3);
-    box(stone, SHAFT, 0, H + .55, -491.1, 3.2, 1.1, .4);
-    facing(s * STAIR[1]);
     frustum(stone, WALL, [-.7, .7, -492, -490.6], 0, [-.65, .65, -491.95, -490.65], 2.1);
     box(stone, PALE, 0, 2.2, -491.3, 1.7, .24, 1.7);
+  }
+
+  // 走道的燈，立在內側女牆上
+  for (const [from, to] of runs) for (let d = Math.ceil((from - 1.5) / 3) * 3 + 1.5; d < to; d += 3) {
+    facing(d);
+    const z = -494.17;
+    box(mixed, IRON, 0, 31.45, z, .13, .9, .13);
+    put(mixed, new THREE.CylinderGeometry(.27, .19, .55, 4, 1, true).rotateY(PI / 4).translate(0, 32.15, z), '#ffe7ac', 3.2);
+    put(mixed, new THREE.ConeGeometry(.4, .34, 4).rotateY(PI / 4).translate(0, 32.58, z), IRON);
+    lampSpots.push([d, 494.17]);
   }
 
   // ---- 三座城門
@@ -481,6 +568,11 @@ export async function build(kit) {
     deep:[.045, .33, .42], shallow:[.13, .50, .50], foam:[.72, .88, .86], sky:[.58, .80, .90], alpha:[1, 1] });
   water.material.transparent = false;
   water.material.depthWrite = true;
+  water.material.uniforms.uDaylight = kit.daylight;
+  water.material.fragmentShader = 'uniform vec3 uDaylight;\n' + water.material.fragmentShader
+    .replace('gl_FragColor = vec4(c,', 'gl_FragColor = vec4(c*uDaylight,')
+    // 遠處的波紋小於一個像素，減弱以免出現格紋
+    .replace('vec3 n = normalize(', 'g *= 1. - .85*smoothstep(90., 380., distance(cameraPosition, vWorld));\n  vec3 n = normalize(');
   const moat = new THREE.Mesh(pool, water.material);
 
   // ---- 地面遮擋層。底層地面不寫深度，水和橋墩會從草地透出，所以在 y = 0 補回深度。
@@ -539,7 +631,7 @@ export async function build(kit) {
   // 常春藤貼牆成片生長：底部較闊，邊緣按雜訊裂成幾枝
   const wave = (x, y) => sin(x * 1.7 + y * .55) + sin(x * .8 - y * .9 + 2) + sin(x * 2.9 + 1.3 * y) * .6;
   function ivy(d0, face, rise, wide, out) {
-    const count = round(rise * wide * 5.2);
+    const count = round(rise * wide * 4.9);
     for (let i = 0, made = 0; i < count * 8 && made < count; i++) {
       const u = spread(-1, 1), h = rise * random() ** 1.35, t = h / rise;
       const reach = (1 - t) ** .55 * (.62 + .2 * wave(d0 * 7 + u, h * .8)), fork = wave(d0 * 11 + u * wide * .9, h * .35);
@@ -568,5 +660,8 @@ export async function build(kit) {
   group.add(moat, ground);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  return { group, update(dt) { water.update(dt, { sun:kit.aim, paused:still.matches }); } };
+  return {
+    group, solids:gateSolids({ town, gates, posts, edges, banks:banks(1.06), HALF, STAIR, LANDING, R, H, arcaded, lamps:lampSpots }),
+    update(dt) { water.update(dt, { sun:kit.aim, paused:still.matches }); if (!still.matches) clock.value = (clock.value + dt) % 628; },
+  };
 }

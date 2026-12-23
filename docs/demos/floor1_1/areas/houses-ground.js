@@ -1,6 +1,6 @@
 // 房屋之間的地面。一塊平面，由距離圖決定街道、巷道、小院和綠地，不分層，遠看不會閃爍。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=2';
+import { detail, noiseGLSL } from './houses-skin.js?v=5';
 
 const SIDE = 2048, SPAN = 1000;
 // R：到房屋的距離 0..6 公尺。G：到街道邊緣 -8..8 公尺。B：街道方向。A：到綠地邊緣 -8..8 公尺。
@@ -39,6 +39,7 @@ function survey(town, plan) {
 }
 
 export function ground(town, plan, high) {
+  const [TX, TZ] = town.at.map(v => v.toFixed(1)), poolN = town.poolN.toFixed(1), poolS = town.poolS.toFixed(1);
   // 外圍的圓，減去大路、水池花園、廣場和黑鐵宮前庭
   const { sin, cos, acos, asin, PI } = Math, R = town.radius - 5, N = town.aveN + 1, S = town.aveS + 1, P = town.plaza + 2, [palaceZ, palaceW] = town.palace, W = palaceW + 8, Z = palaceZ + palaceW + 10;
   const right = [], arc = (r, a, b, n) => Array.from({ length:n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [r * sin(t), -r * cos(t)]; });
@@ -60,31 +61,46 @@ export function ground(town, plan, high) {
   const m = new THREE.MeshStandardMaterial({ color:'#ffffff', roughness:.95 }), map = survey(town, plan);
   m.customProgramCacheKey = () => 'house-ground';
   m.onBeforeCompile = s => {
-    s.uniforms.uSurvey = { value:map }; s.uniforms.uHigh = high;
+    s.uniforms.uSurvey = { value:map }; s.uniforms.uHigh = high; s.uniforms.uDetail = detail;
     s.vertexShader = 'varying vec2 vPlan;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlan=position.xz;');
-    s.fragmentShader = `varying vec2 vPlan; uniform sampler2D uSurvey; uniform float uHigh;\n${noiseGLSL}
-      // 不等寬石板，回傳 (縫, 色號)。relief 由縫推出。
-      vec2 slabs(vec2 p,vec2 size,float px){
+    s.fragmentShader = `varying vec2 vPlan; uniform sampler2D uSurvey; uniform float uHigh, uDetail;\n${noiseGLSL}
+      // 不等寬石板，回傳 (縫, 色號, 縫的斜率)。斜率直接由公式求得，低日光下石縫才不會成鋸齒。
+      float ramp(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return 6.*t*(1.-t)/(b-a); }
+      vec4 slabs(vec2 p,vec2 size,float px){
         float row=floor(p.y/size.y), v=p.y-row*size.y, wide=size.x*(.78+.44*fabHash(vec2(row,3.)));
         float a=p.x+fabHash(vec2(row,9.))*size.x*3., col=floor(a/wide), u=a-col*wide;
-        float edge=min(min(u,wide-u),min(v,size.y-v))-.012*fabNoise(p*6.);
-        return vec2(smoothstep(.006,.035+px,edge),fabHash(vec2(col,row)));
+        float eu=min(u,wide-u), ev=min(v,size.y-v), edge=min(eu,ev)-.012*fabNoise(p*6.);
+        vec2 way=eu<ev?vec2(u<wide-u?1.:-1.,0.):vec2(0.,v<size.y-v?1.:-1.);
+        return vec4(smoothstep(.006,.035+px,edge),fabHash(vec2(col,row)),way*ramp(.006,.035+px,edge));
+      }
+      // 大路石板的延續。算法和座標與 fabric.js 的 ashlar 相同，圖案在交界處相接。
+      // 每塊石板按離大路的距離決定去留，邊緣參差。half_ 為大路的半寬。
+      vec4 verge(vec2 at,float half_,float px,out float near,out vec2 slope){
+        vec2 fab=vec2(at.x+${TX},-(at.y+${TZ})); float row=floor(fab.y/.9), v=fab.y-row*.9, wide=.9*(.8+.45*fabHash(vec2(row,3.)));
+        float shift=fabHash(vec2(row,9.))*2.7, along=fab.x+shift, col=floor(along/wide), u=along-col*wide, eu=min(u,wide-u), ev=min(v,.9-v), edge=min(eu,ev), sharp=1.-smoothstep(.03,.14,px);
+        float middle=abs((col+.5)*wide-shift-(${TX}))-half_, id=fabHash(vec2(col,row));
+        near=mix(1.-smoothstep(.2,1.5,abs(at.x)-half_),step(middle,.46+1.15*fabHash(vec2(col+3.,row+11.))),sharp);
+        vec3 c=vec3(.760,.672,.521)*mix(1.,.80+.36*id,.35+.65*sharp)*(.88+.24*(fabNoise(fab*2.1)*.6+fabNoise(fab*9.)*.4));
+        c*=mix(vec3(1.),mix(vec3(.93,.98,1.07),vec3(1.08,1.,.90),fabHash(vec2(row,col+7.))),.7)*mix(1.,mix(.46,1.,smoothstep(.008,.03+px,edge)),.3+.7*sharp)*(.86+.14*smoothstep(.2,.7,fabNoise(vec2(fab.x*1.4,fab.y*.13))));
+        slope=(eu<ev?vec2(u<wide-u?1.:-1.,0.):vec2(0.,v<.45?-1.:1.))*ramp(0.,.07,edge)*.02;
+        return vec4(c,edge);
       }\n` + s.fragmentShader.replace('#include <map_fragment>', `
         vec4 lay=texture2D(uSurvey,vPlan/${SPAN}.+.5);
-        float wall=lay.r*6., road=lay.g*16.-8., park=lay.a*16.-8., relief=0.;
+        float wall=lay.r*6., road=lay.g*16.-8., park=lay.a*16.-8., relief=0.; vec2 carve=vec2(0.);
         float turn=texelFetch(uSurvey,ivec2((vPlan/${SPAN}.+.5)*${SIDE}.),0).b*3.14159265;
-        float dist=length(vViewPosition), far=smoothstep(90.,300.,dist), px=max(fwidth(vPlan.x),fwidth(vPlan.y)), sharp=1.-smoothstep(.05,.26,px);
+        float dist=length(vViewPosition)/uDetail, far=smoothstep(90.,300.,dist), px=max(fwidth(vPlan.x),fwidth(vPlan.y)), sharp=1.-smoothstep(.05,.26,px);
         float broad=fabNoise(vPlan*.16), mid=fabNoise(vPlan*.9), fine=fabNoise(vPlan*7.);
         // 街道：橫鋪大石板，兩邊有排水溝和邊石
         vec2 st=vec2(-sin(turn)*vPlan.x+cos(turn)*vPlan.y, cos(turn)*vPlan.x+sin(turn)*vPlan.y);
-        vec2 a=slabs(st,vec2(.86,.56),px);
+        vec4 a=slabs(st,vec2(.86,.56),px);
         vec3 street=vec3(.50,.435,.345)*mix(1.,.86+.24*a.y,sharp)*mix(1.,mix(.60,1.,a.x),sharp)*(.92+.14*broad);
         float gutter=smoothstep(-.95,-.86,road)*(1.-smoothstep(-.42,-.33,road));
         street=mix(street,vec3(.30,.29,.27),gutter*.75);
         // 巷道：較細的石塊，方向隨地段改變
         float bend=fabNoise(vPlan*.021)*3.;
         vec2 q=mat2(cos(bend),sin(bend),-sin(bend),cos(bend))*vPlan;
-        vec2 b=slabs(vPlan.yx*vec2(1.,1.)+.10*vec2(fine,mid),vec2(.62,.46),px);
+        vec2 lanes=vPlan.yx+.10*vec2(fine,mid);
+        vec4 b=slabs(lanes,vec2(.62,.46),px);
         vec3 lane=mix(vec3(.40,.375,.325),vec3(.47,.425,.35),broad)*mix(1.,.80+.34*b.y,sharp)*mix(1.,mix(.58,1.,b.x),sharp);
         // 小院：泥土和草
         float yard=smoothstep(3.0,3.5,wall+(mid-.5)*1.1)*smoothstep(1.6,2.4,road);
@@ -97,12 +113,29 @@ export function ground(town, plan, high) {
         tone=mix(tone,street,inRoad);
         float turf=1.-smoothstep(-.4,.5,park+(mid-.5)*1.6);
         tone=mix(tone,grass,turf*(1.-inRoad));
-        relief=(mix(b.x,a.x,inRoad)*.018*max(paved,inRoad)*(1.-turf*(1.-inRoad))-.03*gutter*inRoad+.012*fine)*sharp*(1.-smoothstep(18.,50.,dist));
+        // 街道方向在路口會突變，所以把斜率轉回平面座標，不直接對 st 求導
+        vec2 gx=dFdx(vPlan), gy=dFdy(vPlan), face=vec2(-sin(turn)*a.z+cos(turn)*a.w, cos(turn)*a.z+sin(turn)*a.w);
+        // 水溝的斜率：垂直於街道，左右由相隔 1.2 公尺的兩點決定。貼圖插值的精度不足以直接求導
+        vec2 across=vec2(-sin(turn),cos(turn));
+        across*=clamp((texture2D(uSurvey,(vPlan+across*.6)/${SPAN}.+.5).g-texture2D(uSurvey,(vPlan-across*.6)/${SPAN}.+.5).g)*13.3,-1.,1.);
+        // 起伏用各自座標的斜率換成畫面斜率，小於幾個像素時淡出
+        float carveOn=(1.-smoothstep(.010,.055,px))*(1.-smoothstep(18.,50.,dist)), bare=1.-turf*(1.-inRoad);
+        vec2 joint=mix(vec2(dot(b.zw,dFdx(lanes)),dot(b.zw,dFdy(lanes)))*paved,vec2(dot(face,gx),dot(face,gy)),inRoad)*.018*bare;
+        joint-=.03*inRoad*(ramp(-.95,-.86,road)-ramp(-.42,-.33,road))*vec2(dot(across,gx),dot(across,gy));
+        relief=.012*fine*carveOn; carve=joint*carveOn;
+        // 大路兩旁：石板延伸進來，外側是踩實的淺色泥地，沒有一條直的明暗界線
+        float half_=vPlan.y<${poolN}?${N}.:${S.toFixed(1)}, out_=abs(vPlan.x)-half_, beside=step(abs(vPlan.x),half_+4.)*(vPlan.y<${poolN}?1.:step(${poolS},vPlan.y)*step(vPlan.y,-60.));
+        if(beside>.5){
+          float near; vec2 tilt; vec4 slab=verge(vPlan,half_,px,near,tilt);
+          tone=mix(tone,vec3(.43,.375,.28)*(.80+.3*fine),.62*(1.-inRoad)*(1.-smoothstep(.3,2.6,out_+(mid-.5)*1.4)));
+          tone=mix(tone,slab.rgb*mix(1.,.84,smoothstep(0.,1.5,out_)),near);
+          carve=mix(carve,vec2(dot(tilt,gx),dot(tilt,gy))*carveOn,near);
+        }
         // 窄巷的冷色暗部。近看交給陰影，遠看補足。
         float shut=1.-smoothstep(.2,3.4,wall);
         tone*=mix(vec3(1.),vec3(.15,.22,.33),shut*(.30+.70*far*uHigh)*(1.-turf));
         diffuseColor.rgb=tone;`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(relief!=0.) normal=fabBump(-vViewPosition,normal,relief);');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(relief!=0.||carve!=vec2(0.)) normal=fabBump(-vViewPosition,normal,relief,carve);');
   };
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;

@@ -17,7 +17,7 @@ button[aria-pressed=true] { background:#ffdb91; color:#153a51 }
 #stats div { display:flex; justify-content:space-between }
 #stats b { color:white; font-variant-numeric:tabular-nums }
 #hint { position:fixed; left:0; right:0; bottom:max(14px,env(safe-area-inset-bottom)); text-align:center; text-shadow:0 1px 4px #081420,0 0 8px #081420; pointer-events:none }
-#pad { position:fixed; right:16px; bottom:70px; display:none; grid-template-columns:52px 52px; gap:8px }
+#pad { position:fixed; right:16px; bottom:70px; display:none; grid-template-columns:repeat(3,52px); gap:8px }
 #pad button { height:52px; font-size:16px; touch-action:none; user-select:none }
 @media (max-width:760px) { #stats { top:auto; right:auto; left:10px; bottom:16px; width:170px; padding:7px 11px } }
 @media (pointer:coarse) { #pad { display:grid } #hint { display:none } }
@@ -41,7 +41,10 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
 <nav>
   <strong>第 1 層</strong>
   <select id="spot" aria-label="前往"></select>
+  <select id="hour" aria-label="時間"></select>
+  <select id="quality" aria-label="畫質"></select>
   <button id="fly" type="button" aria-pressed="true" title="F">飛行</button>
+  <button id="sound" type="button" aria-pressed="false" hidden>聲音</button>
   <button id="map-open" type="button" title="M">地圖</button>
   <button id="names" type="button" aria-pressed="true" title="N">地名</button>
   <button id="blocks" type="button" aria-pressed="false" title="切換回方塊版本作比較">方塊</button>
@@ -50,8 +53,8 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
 </nav>
 <div id="stats">載入中…</div>
 <div id="hint">WASD 移動　拖曳環視　Shift 加速　E 上升　Q 下降　F 切換飛行／步行</div>
-<div id="pad"><button data-key="KeyW">前</button><button data-key="KeyE">升</button><button data-key="KeyS">後</button><button data-key="KeyQ">降</button></div>
+<div id="pad"><button data-key="KeyA">左</button><button data-key="KeyW">前</button><button data-key="KeyD">右</button><button data-key="KeyQ">降</button><button data-key="KeyS">後</button><button data-key="KeyE">升</button></div>
 <dialog id="plan" aria-label="第 1 層地圖"><button type="button" autofocus>關閉</button><div id="map"><img src="floor-plan.svg" alt="第 1 層規劃圖。按一下前往該處"><i></i></div></dialog>
-<script type="module" src="main.js?v=5"></script>
+<script type="module" src="main.js?v=10"></script>
 </body>
 </html>

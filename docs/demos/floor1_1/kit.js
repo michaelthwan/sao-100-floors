@@ -54,6 +54,14 @@ export function createKit(base) {
     // 載入完成或顯示內容改變後呼叫，下一幀重算陰影。不要每幀呼叫。
     refreshShadow() { shadowAsked = true; },
     takeShadowRequest() { const asked = shadowAsked; shadowAsked = false; return asked; },
+    // 細節距離的倍數，由畫質設定改變。各區把切換精細度的距離乘上它，也可直接當作著色器的 uniform。
+    detail:{ value:1 },
+    // 時間。hour 為 0 至 24；lamp 為燈火亮度，白天 0、入夜 1；daylight 為天光相對白天的顏色，給不受光的著色器使用。
+    hour:{ value:16 }, lamp:{ value:0 }, daylight:{ value:new THREE.Color(1, 1, 1) },
+    // 登記一盞燈。燈光畫進一張俯視圖，照亮附近的地面和牆，不佔繪製次數。座標為鎮座標，y 為燈的高度。
+    lamps:[], addLamp(x, z, { y = 4, radius = 12, color = '#ffa24a', power = 1 } = {}) { this.lamps.push({ x, z, y, radius, color, power }); },
+    // 所在室內的名稱，室外為 null
+    inside:null,
     phone:matchMedia('(pointer:coarse)').matches,
   };
 }

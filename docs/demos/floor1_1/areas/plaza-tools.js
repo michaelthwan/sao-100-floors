@@ -69,7 +69,20 @@ export function collector() {
     for (const [name, list] of Object.entries({ position, normal, color, fab })) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
     return g;
   }
-  return { add, tri, quad, flat, geometry };
+  return { add, tri, quad, flat, geometry, lists:{ position, normal, color, fab } };
+}
+// 把數組零件合成一個網格。trait 為 [金屬感, 發光強度, 種類]，只在有提供時寫入。
+export function join(groups) {
+  const out = { position:[], normal:[], color:[], fab:[], trait:[] };
+  for (const { set, trait, tint, mark } of groups) {
+    const l = set.lists, n = l.position.length / 3;
+    for (const name of ['position', 'normal']) for (const v of l[name]) out[name].push(v);
+    for (let i = 0; i < n * 3; i++) { out.color.push(l.color[i] * (tint ? tint[i % 3] : 1)); out.fab.push(mark && i % 3 === 2 ? mark : l.fab[i]); }
+    if (trait) for (let i = 0; i < n; i++) out.trait.push(...trait);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list] of Object.entries(out)) if (list.length && (name !== 'fab' || !out.trait.length)) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  return g;
 }
 
 // 長方體，可略去看不見的面。keep 由 x X y Y z Z 組成，小寫為負向。

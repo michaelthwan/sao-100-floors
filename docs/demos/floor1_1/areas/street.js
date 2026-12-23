@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { treeGeometry } from '../../floor-001/vegetation/trees.js';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { buildProps } from './street-props.js?v=2';
-import { buildPeople } from './street-people.js?v=2';
+import { buildProps } from './street-props.js?v=12';
+import { buildPeople } from './street-people.js?v=41';
+import { buildRoads, INDOORS } from './street-roads.js?v=3';
 
 const { sin, cos, PI } = Math;
 const FLOOR = .02, LAWN = .10;
@@ -110,13 +111,23 @@ function hedge(random, level) {
 }
 
 // 中、遠級的樹葉很少，由上方看會露出空隙。在樹冠內補一個上淺下深的實體，保持飽滿。
-function filled(kit, tree, form, size) {
-  const [r, tall, y] = { 0:[1.72, 1.42, 3.25], 1:[1.5, 1.9, 3.9], 3:[2.0, 1.35, 3.1] }[form], core = new THREE.IcosahedronGeometry(1, 1), p = core.attributes.position, colour = [], uv = [];
-  const low = new THREE.Color('#41702d'), high = new THREE.Color(size < 1 ? '#6f9f41' : '#8fb954'), tone = new THREE.Color();
+// 實體的形狀由該樹的葉片決定：每個方向都縮在葉片以內，不會凸出樹冠。
+function filled(kit, tree, inside) {
+  const at = tree.attributes.position, map = tree.attributes.uv, face = tree.index, leaves = [], mid = new THREE.Vector3(), way = new THREE.Vector3();
+  for (let i = 0; i < face.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => face.getX(i + k));
+    if (map.getX(a) === map.getX(b) && map.getX(b) === map.getX(c)) continue;   // 樹幹用單一貼圖座標
+    leaves.push(new THREE.Vector3((at.getX(a) + at.getX(b) + at.getX(c)) / 3, (at.getY(a) + at.getY(b) + at.getY(c)) / 3, (at.getZ(a) + at.getZ(b) + at.getZ(c)) / 3));
+  }
+  for (const p of leaves) mid.addScaledVector(p, 1 / leaves.length);
+  const core = new THREE.IcosahedronGeometry(1, 1), p = core.attributes.position, colour = [], uv = [];
+  const low = new THREE.Color('#2c4f20'), high = new THREE.Color(inside < .7 ? '#48702f' : '#729f40'), tone = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
-    const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + .13 * sin(a * 5.1 + form) * cos(c * 4.7 + b * 3);
-    tone.lerpColors(low, high, (b + 1) / 2).toArray(colour, i * 3); uv.push(.03, .97);
-    p.setXYZ(i, a * r * k * size, y + b * tall * k * size, c * r * k * size);
+    way.fromBufferAttribute(p, i);
+    const list = leaves.map(q => { const x = q.x - mid.x, y = q.y - mid.y, z = q.z - mid.z, l = Math.hypot(x, y, z) || 1; return [(x * way.x + y * way.y + z * way.z) / l, l]; }).sort((a, b) => b[0] - a[0]).slice(0, Math.max(3, leaves.length * .06 | 0)).map(q => q[1]).sort((a, b) => a - b);
+    const r = list[list.length * .3 | 0] * inside * (1 + .10 * sin(way.x * 9 + way.y * 5) * cos(way.z * 8));
+    tone.lerpColors(low, high, Math.min(1, Math.max(0, way.y * .5 + .42))).multiplyScalar(.9 + .2 * Math.abs(sin(way.x * 17 + way.z * 23))).toArray(colour, i * 3); uv.push(.03, .97);
+    p.setXYZ(i, mid.x + way.x * r, mid.y + way.y * r, mid.z + way.z * r);
   }
   core.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3)); core.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   core.setIndex(Array.from({ length:p.count }, (_, i) => i));
@@ -124,21 +135,23 @@ function filled(kit, tree, form, size) {
 }
 
 function buildGreenery(kit, paths) {
-  const { town, poolS, aveS } = kit, random = kit.randomizer(909), spread = (a, b) => a + (b - a) * random(), items = [];
+  const { town, poolS, aveS } = kit, random = kit.randomizer(909), spread = (a, b) => a + (b - a) * random(), items = [], solids = [];
   const kinds = {};
   const kind = (name, steps, list) => { kinds[name] = { steps, list }; };
-  for (const f of [0, 1, 3]) kind('oak' + f, [27, 95], [1, 2, 3].map(l => l === 1 ? treeGeometry('oak', f, l) : filled(kit, treeGeometry('oak', f, l), f, l === 2 ? .68 : 1)));
+  for (const f of [0, 1, 3]) kind('oak' + f, [16, 56], [1, 2, 3].map(l => l === 1 ? treeGeometry('oak', f, l) : filled(kit, treeGeometry('oak', f, l), l === 2 ? .5 : .85)));
   for (const f of [0, 1]) for (const k of ['shrub', 'broom']) kind(k + f, [12, 45], [1, 2, 3].map(l => treeGeometry(k, f, l)));
-  kind('hedge', [12, 42], [0, 1, 2].map(l => hedge(random, l)));
+  kind('hedge', [8, 30], [0, 1, 2].map(l => hedge(random, l)));
   for (const [x, z, r] of town.trees) {
     if (Math.abs(x) >= aveS + 5 || z <= poolS || z >= 0) continue;
     const size = r / 2.6 * spread(1.14, 1.32);
     items.push({ kind:'oak' + [0, 3, 0, 1][random() * 4 | 0], x, y:LAWN - .02, z, size, turn:spread(0, 7), tint:[spread(.22, .30), .35, spread(.86, .97)] });
+    solids.push({ kind:'drum', x, z, r:.30 * size, y0:0, y1:3 });
     const mid = z + 3;
     if (mid < -98 && paths.every(p => Math.abs(p - mid) > 2.5)) { const s = spread(.40, .52); items.push({ kind:(random() < .7 ? 'shrub' : 'broom') + (random() * 2 | 0), x:x + Math.sign(x) * .9, y:LAWN - 1.72 * s, z:mid + spread(-.4, .4), size:s, turn:spread(0, 7), tint:[.25, .3, .93] }); }
   }
   const ends = [poolS + .3, ...paths.flatMap(p => [p - 1.75, p + 1.75]), -96.3];
   for (let i = 0; i < ends.length; i += 2) {
+    for (const s of [1, -1]) solids.push({ kind:'box', x:s * 11.78, z:(ends[i] + ends[i + 1]) / 2, w:.72, d:ends[i + 1] - ends[i], turn:0, y0:0, y1:.88 });
     const n = Math.round((ends[i + 1] - ends[i]) / 3), step = (ends[i + 1] - ends[i]) / n;
     for (let k = 0; k < n; k++) for (const s of [1, -1]) items.push({ kind:'hedge', x:s * 11.78, y:LAWN - BASE, z:ends[i] + (k + .5) * step, size:1, long:step / 3, turn:PI / 2 * (random() < .5 ? 1 : -1), tint:[.25, .3, spread(.88, .97)] });
   }
@@ -158,9 +171,12 @@ function buildGreenery(kit, paths) {
     mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, t.y, t.z), spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t.turn), new THREE.Vector3(t.size * (t.long ?? 1), t.size, t.size)));
     mesh.setColorAt(i, tint.setHSL(...t.tint));
   });
-  const seen = new THREE.Vector3(1e9, 0, 0), tight = kit.phone ? .65 : 1;
-  return { mesh, update(camera) {
-    if (camera.distanceToSquared(seen) < 1) return;
+  const seen = new THREE.Vector3(1e9, 0, 0);
+  let tight = 0;
+  return { mesh, solids, update(camera) {
+    const k = kit.detail.value * (kit.phone ? .65 : 1);
+    if (k === tight && camera.distanceToSquared(seen) < 1) return;
+    tight = k;
     seen.copy(camera);
     items.forEach((t, i) => {
       const { steps, ids } = kinds[t.kind], d = Math.hypot(t.x - camera.x, 2 - camera.y, t.z - camera.z);
@@ -173,7 +189,7 @@ function buildGreenery(kit, paths) {
 
 export async function build(kit) {
   const group = kit.townGroup(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const props = buildProps(kit), green = buildGreenery(kit, props.paths), people = buildPeople(kit, props.taken);
+  const roads = buildRoads(kit), props = buildProps(kit, roads), green = buildGreenery(kit, props.paths), people = buildPeople(kit, props.taken, [...props.solids, ...green.solids], { roads, indoors:INDOORS, lamps:props.lamps });
   group.add(...buildGround(kit, props.paths, props.panel), green.mesh, ...props.parts, ...people.parts);
   const local = new THREE.Vector3();
   let wind = 0;
@@ -186,5 +202,5 @@ export async function build(kit) {
   }
   // 首次陰影需要正確的精細度
   update(0, 0, kit.camera);
-  return { group, update, crowd:people };
+  return { group, update, solids:[...props.solids, ...green.solids], crowd:people };
 }

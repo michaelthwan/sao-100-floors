@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// 起點之鎮分成七區。每區有自己的方塊替身，正式模型載入後才換走。
-export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks'];
+// 起點之鎮分成八區。每區有自己的方塊替身，正式模型載入後才換走。
+export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks', 'life'];
 
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;
@@ -133,6 +133,12 @@ export function buildWorld(plan) {
   flat(local([[-palaceW - 8, plaza - 4], [palaceW + 8, plaza - 4], [palaceW + 8, palaceZ + palaceW + 10], [-palaceW - 8, palaceZ + palaceW + 10]]), '#79b062');
   ribbon(local([[0, plaza - 14], [0, palaceZ - palaceW * .8]]), aveS * 2 - 10, '#ece2cf');
   const groundPaint = new THREE.MeshLambertMaterial({ vertexColors:true, depthTest:false, depthWrite:false });
+  // 塗色的地面不寫深度。城外補一片只寫深度的地面，空氣透視才知道遠近
+  const rim = new THREE.Shape(oval(0, 0, plan.radius, plan.radius, 128).map(p => new THREE.Vector2(p[0], -p[1])));
+  rim.holes.push(new THREE.Path(oval(TX, TZ, town.radius + 60, town.radius + 60, 96).map(p => new THREE.Vector2(p[0], -p[1]))));
+  const depth = new THREE.Mesh(new THREE.ShapeGeometry(rim).rotateX(-PI / 2).translate(0, -.04, 0), new THREE.MeshBasicMaterial({ colorWrite:false }));
+  depth.renderOrder = -21;
+  stand.land.add(depth);
   for (const [name, set] of Object.entries(grounds)) {
     const mesh = new THREE.Mesh(set.geometry(), groundPaint);
     mesh.renderOrder = set.order;

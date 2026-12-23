@@ -1,12 +1,13 @@
 // 黑鐵宮四周的前庭：石板、草坪、樹籬、矮牆和樹。
 import * as THREE from 'three';
-import { at } from './palace-tools.js?v=2';
+import { at } from './palace-tools.js?v=4';
 import { treeLibrary } from '../../floor-001/vegetation/trees.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 
 const { sin, sqrt, max, hypot, atan2, ceil, PI } = Math;
 
 export function buildCourt(kit, S, group) {
+  const solids = [];
   const { box, lathe, sheet, face } = S, [centre, half] = kit.town.palace, R = kit.plazaR, X = half + 8, north = R - 4, south = centre + half + 10;
   const clear = R + 2.2, random = kit.randomizer(117), here = at(0, 0, 0);
   // 廣場圓形範圍歸 plaza 區，草坪沿圓弧收邊。石板由 north 起，迴廊的台面蓋住重疊部分。
@@ -21,6 +22,7 @@ export function buildCourt(kit, S, group) {
   };
   flat('paving', [[-X, north], [X, north], [X, south], [-X, south]], .02);
 
+  const solid = (x, z, w, d, turn, y1, y0 = 0) => solids.push({ kind:'box', x, z, w, d, turn, y0, y1 });
   // 草坪：石邊、草面，邊緣可加樹籬
   function bed(points, hedge = []) {
     const n = points.length;
@@ -31,6 +33,7 @@ export function buildCourt(kit, S, group) {
       const p = points[i], q = points[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], l = hypot(dx, dz);
       const m = at((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, atan2(-dz, dx));
       box('stone', m, l + .3, .3, .36, 'fbt', 0, 0, 0, 1);
+      if (hedge.includes(i)) solid((p[0] + q[0]) / 2 - dz / l * 1.15 * (area > 0 ? 1 : -1), (p[1] + q[1]) / 2 + dx / l * 1.15 * (area > 0 ? 1 : -1), l - .8, 1.2, atan2(-dz, dx), 1.3);
       if (hedge.includes(i)) green(p, q, area > 0 ? 1 : -1, hedge.includes(i - 1) ? 0 : .4, hedge.includes(i + 1) ? 0 : .4);
     }
   }
@@ -63,6 +66,7 @@ export function buildCourt(kit, S, group) {
   // ---- 圍牆：基腳、牆身、壓頂和墩柱
   function fence(x0, z0, x1, z1) {
     const l = hypot(x1 - x0, z1 - z0), yaw = atan2(-(z1 - z0), x1 - x0), m = at((x0 + x1) / 2, 0, (z0 + z1) / 2, yaw), n = max(1, Math.round(l / 9));
+    solid((x0 + x1) / 2, (z0 + z1) / 2, l, .8, yaw, 1.6);
     box('base', m, l, .4, .8, 'fbt'); box('stone', m, l, .95, .5, 'fb', 0, .4);
     box('stone', m, l, .1, .74, 'fbu', 0, 1.35); box('stone', m, l, .14, .74, 'fbt', 0, 1.45, 0, .999);
     for (let i = 0; i <= n; i++) post(m.clone().multiply(at(-l / 2 + l * i / n, 0, 0)), 1);
@@ -76,14 +80,16 @@ export function buildCourt(kit, S, group) {
     fence(s * E, north + .7, s * E, SO); fence(s * 7, SO, s * E, SO);
     fence(s * 32, north + .7, s * E, north + .7);
     const gate = at(s * 6.4, 0, SO);
-    post(gate, 1.7); lathe('brass', gate.clone().multiply(at(0, 3.85, 0)), [[.14, 0], [.42, .35], [.42, .6], [.12, .9], [.001, 1.5]], { n:8, soft:true });
+    post(gate, 1.7); solid(s * 6.4, SO, 2, 2, 0, 4);
+    lamp(gate.clone().multiply(at(0, -.6, 0))); kit.addLamp(s * 6.4, SO, { y:4.3, radius:13 });
   }
 
   // ---- 引道旁的燈柱
   for (const s of [1, -1]) for (const z of [97.5]) {
     const m = at(s * 11.9, 0, z);
     lathe('base', m, [[.55, 0], [.55, .5], [.35, .7]], { n:8 }); lathe('dark', m, [[.2, .7], [.13, 1.2], [.1, 4], [.26, 4.2], [.26, 4.35]], { n:8 });
-    lathe('glass', m, [[.2, 4.35], [.3, 5.05]], { n:6 }); lathe('brass', m, [[.42, 5.05], [.42, 5.15], [.14, 5.5], [.001, 5.95]], { n:6 });
+    lamp(m); kit.addLamp(s * 11.9, z, { y:4.7, radius:14 });
+    solids.push({ kind:'drum', x:s * 11.9, z, r:.55, y0:0, y1:5 });
   }
 
   // ---- 沿用第 1 層的橡樹，樹葉隨風輕擺
@@ -93,5 +99,12 @@ export function buildCourt(kit, S, group) {
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   group.add(mesh);
-  return windClock;
+  for (const [x, z, k] of trees) solids.push({ kind:'drum', x, z, r:.3 * k, y0:0, y1:4 });
+  return { sway:windClock, solids };
+
+  // 燈罩、底托和銅蓋
+  function lamp(m) {
+    lathe('dark', m, [[.12, 4.2], [.3, 4.3], [.3, 4.4]], { n:6 }); lathe('lantern', m, [[.2, 4.35], [.3, 5.05]], { n:6 });
+    lathe('brass', m, [[.42, 5.05], [.42, 5.15], [.14, 5.5], [.001, 5.95]], { n:6 });
+  }
 }

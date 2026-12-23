@@ -1,7 +1,9 @@
 // 黑鐵宮外觀和前庭。北面（Z 負向）朝向廣場。
 import * as THREE from 'three';
-import { archLine, at, sculptor, plated, leafy, side, steady } from './palace-tools.js?v=2';
-import { buildCourt } from './palace-court.js?v=2';
+import { archLine, at, sculptor, plated, leafy, side, steady, KIND } from './palace-tools.js?v=4';
+import { buildCourt } from './palace-court.js?v=4';
+import { buildHall, FLOOR } from './palace-hall.js?v=5';
+import { palaceSolids } from './palace-solids.js?v=4';
 
 const { sin, cos, abs, sqrt, PI } = Math;
 
@@ -9,12 +11,19 @@ export async function build(kit) {
   const { mats } = kit, [centre] = kit.town.palace, group = kit.townGroup();
   // 色調取自共用鐵色，稍為提亮，背光面仍可看清接縫。
   const shade = (mat, k) => mat.color.clone().multiplyScalar(k);
-  const plate = plated(mats.iron()), green = leafy(mats.grass());
+  // 金屬、玻璃、火焰合為一個網格，兩種石材合為一個網格，省下的繪製次數給殿堂使用。
+  const state = { time:{ value:0 }, hall:{ value:0 } }, iron = [.43, .42, KIND.metal], still = matchMedia('(prefers-reduced-motion: reduce)');
+  const plate = plated(kit, state), green = leafy(mats.grass()), rock = steady(mats.paleStone());
+  rock.color.set('#ffffff'); rock.vertexColors = true;
   const T = {
-    wall:{ mat:plate, color:shade(mats.iron(), 1.75), plates:true }, front:{ mat:plate, color:shade(mats.ironPale(), .8), plates:true },
-    dome:{ mat:plate, color:shade(mats.ironPale(), .95), plates:true }, dark:{ mat:plate, color:shade(mats.ironDark(), 1.6) },
-    pale:{ mat:plate, color:shade(mats.ironPale(), 1.45) }, rib:{ mat:plate, color:shade(mats.iron(), 2.05) },
-    brass:{ mat:mats.brass() }, glass:{ mat:mats.glass() }, base:{ mat:steady(mats.darkStone()) }, stone:{ mat:steady(mats.paleStone()) }, paving:{ mat:mats.paving() },
+    wall:{ mat:plate, color:shade(mats.iron(), 1.75), plates:true, make:iron }, front:{ mat:plate, color:shade(mats.ironPale(), .8), plates:true, make:iron },
+    dome:{ mat:plate, color:shade(mats.ironPale(), .95), plates:true, make:iron }, dark:{ mat:plate, color:shade(mats.ironDark(), 1.6), make:iron },
+    pale:{ mat:plate, color:shade(mats.ironPale(), 1.45), make:iron }, rib:{ mat:plate, color:shade(mats.iron(), 2.05), make:iron },
+    brass:{ mat:plate, color:mats.brass().color, make:[mats.brass().roughness, mats.brass().metalness, KIND.metal] },
+    glass:{ mat:plate, color:mats.glass().color, plates:true, make:[mats.glass().roughness, mats.glass().metalness, KIND.window] },
+    flame:{ mat:plate, color:new THREE.Color('#3a1c08'), plates:true, make:[1, 0, KIND.flame] }, lantern:{ mat:plate, color:new THREE.Color('#d8b47a'), make:[.4, 0, KIND.lantern] },
+    plug:{ mat:plate, color:new THREE.Color('#05070a'), plates:true, make:[1, 0, KIND.plug] },
+    base:{ mat:rock, color:mats.darkStone().color }, stone:{ mat:rock, color:mats.paleStone().color }, paving:{ mat:mats.paving() },
     lawn:{ mat:green, color:mats.grass().color }, hedge:{ mat:green, color:mats.hedge().color },
   };
   const S = sculptor(T), { box, lathe, sheet, hoop, wall, rib, band } = S;
@@ -108,14 +117,25 @@ export async function build(kit) {
   }
   // 屋面和上層方座
   const roof = (x0, x1, z0, z1, y) => S.face('dome', spot(0, 0, 0), [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]);
-  roof(-42.4, 42.4, -46.9, 46.9, 24.1);
+  // 只鋪外面看得見的四角。整片鋪會橫過大廳和弧龕
+  for (const s of [1, -1]) for (const q of [1, -1]) {
+    const flat = (x0, x1, z0, z1) => roof(Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), Math.min(q * z0, q * z1), Math.max(q * z0, q * z1), 24.1);
+    flat(18, 42.4, 34.6, 46.9); flat(34.6, 42.4, 16.2, 34.6);
+    const rim = [[34.8, 16.2], ...[27, 38, 50, 60].map(d => [31.8 * cos(d * PI / 180), 31.8 * sin(d * PI / 180)]), [18, 34.8]];
+    for (let i = 1; i < rim.length; i++) {
+      const tri = [[34.8, 34.8], rim[i - 1], rim[i]].map(([x, z]) => [s * x, 33, q * z]);
+      if (s * q < 0) tri.reverse();
+      S.face('dome', spot(0, 0, 0), tri, tri.map(([x, , z]) => [x, z]));
+    }
+  }
   for (const yaw of [NORTH, EAST, SOUTH, WEST]) {
     const m = new THREE.Matrix4().multiplyMatrices(spot(0, 0, 0, yaw), at(0, 0, 34.6)), high = [];
     if (abs(yaw) === EAST) for (const x of [-24.3, -20.3, 20.3, 24.3]) high.push({ x, y:26, r:.95, s:2.6, n:3, bars:1 });
-    wall('wall', m, 69.2, 24, 32, high);
-    box('pale', m, 71, .8, 1, 'flu', 0, 31.7, .1); box('pale', m, 70, .7, .6, 'ft', 0, 32.5, 0);
+    // 中段在半圓頂之內，不建
+    const cut = abs(yaw) === EAST ? 16.2 : 18, wide = 34.6 - cut, mid = cut + wide / 2;
+    for (const s of [1, -1]) wall('wall', new THREE.Matrix4().multiplyMatrices(m, at(s * mid, 0, 0)), wide, 24, 32, high.filter(o => o.x * s > 0).map(o => ({ ...o, x:o.x - s * mid })));
+    for (const s of [1, -1]) { box('pale', m, wide + .9, .8, 1, 'flru', s * (mid + .45), 31.7, .1); box('pale', m, wide + .4, .7, .6, 'ft', s * (mid + .2), 32.5, 0); }
   }
-  roof(-34.8, 34.8, -34.8, 34.8, 33);
   // 四角墩座，托住鼓座
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
     const m = spot(sx * 34, 0, sz * 24.5, sx * EAST);
@@ -146,13 +166,38 @@ export async function build(kit) {
 
   portal();
   for (const sx of [1, -1]) for (const sz of [1, -1]) minaret(sx * 56.8, sz * 55.1);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), sway = buildCourt(kit, S, group);
-  S.finish(group);
-  return { group, update(dt, elapsed) { if (!calm.matches) sway.value = elapsed; } };
+  const court = buildCourt(kit, S, group);
+  kit.addLamp(0, Z - 56, { y:6, radius:15, color:'#ffb066', power:.9 });
+  // 小圓頂的肋和翼樓的壁柱有幾段穿進大廳，外面看不見，殿內卻看得見
+  S.finish(group, (x, y, z) => {
+    const u = abs(x), v = abs(z - Z);
+    for (const [cx, cz, r] of [[0, 34.8, 18.2], [32.5, 0, 16.2]]) {
+      const far = Math.hypot(u - cx, z - Z - cz);
+      if (y > 1.3 && (cz ? z - Z : u) > 31 && (y < 29.4 ? far < r : (far / r) ** 2 + ((y - 29.4) / (r * .8)) ** 2 < 1)) return true;
+    }
+    if (y < 33) return y > 1.3 && Math.max(u, v, (u + v) * Math.SQRT1_2) < 31.7;
+    return y < 67 && Math.hypot(u, v) < (y < 42 ? 31.6 : 31.5 * sqrt(1 - ((y - 42) / 26.2) ** 2));
+  });
+  const hall = buildHall(kit, group, Z, state, still);
+  const eye = new THREE.Vector3();
+  return {
+    group, solids:[...palaceSolids(Z), ...hall.solids, ...court.solids], rooms:hall.rooms,
+    update(dt, elapsed, camera) {
+      if (!still.matches) state.time.value = court.sway.value = elapsed;
+      eye.copy(camera.position).sub(group.position);
+      hall.update(eye, elapsed);
+    },
+  };
+
+  // 火焰：收尖的旋轉體，著色器令它擺動
+  function flame(m, y, k = 1) {
+    S.pen.tag = (S.pen.tag * 7.13 + .2137) % 1;
+    lathe('flame', m, [[.2, 0], [.34, .22], [.28, .55], [.12, .95], [.001, 1.35]].map(([r, h]) => [r * k, y + h * k]), { n:8, soft:true, round:true });
+  }
 
   // ---- 門廊：四層退縮拱、鐵門、銅飾
   function portal() {
-    const m = spot(0, 0, -57.2, NORTH), floor = 1.2, radii = [6.7, 6, 5.3, 4.6], spring = 9.2;
+    const m = spot(0, 0, -57.2, NORTH), floor = FLOOR, radii = [6.7, 6, 5.3, 4.6], spring = 9.2;
     sheet('front', m, [[-11, 0], [11, 0], [11, 24], [-11, 24]], 0, [archLine(radii[0], spring, 8).map(([x, y]) => [x, y + floor])]);
     for (const s of [1, -1]) box('front', m, .02, 24, 10, s > 0 ? 'r' : 'l', s * 11, 0, -5);
     box('dome', m, 22, .1, 10, 't', 0, 24.6, -5);
@@ -168,18 +213,12 @@ export async function build(kit) {
         lathe('brass', c, [[.27, 7.7], [.36, 7.8], [.36, 8.05], [.27, 8.15]], { n:8, soft:true });
       }
     });
-    // 門扇：兩扇，每扇兩列五行嵌板
+    // 門扇已打開，做在殿堂內。這裡只有門楣、扇形窗和遠看用的門內景
     const back = -4.15, half = 4.6;
+    S.pen.tag = .07;
     sheet('glass', m, archLine(half, .01, 8).map(([x, y]) => [x, y + floor + spring]), back - .1);
-    box('dark', m, half * 2, spring, .3, 'f', 0, floor, back - .1);
+    box('plug', m, half * 2, spring, .3, 'f', 0, floor, back - .25);
     box('pale', m, half * 2, .7, .5, 'ftu', 0, floor + spring - .5, back + .1);
-    box('brass', m, .2, spring - .5, .14, 'flr', 0, floor, back + .1);
-    for (const s of [1, -1]) for (let c = 0; c < 2; c++) for (let r = 0; r < 5; r++) {
-      const x = s * (1.25 + c * 2.05), y = floor + .35 + r * 1.66;
-      box('rib', m, 1.75, 1.4, .16, 'fblrtu', x, y, back + .1); box('wall', m, 1.2, .85, .12, 'fblrtu', x, y + .27, back + .22);
-      for (const a of [-1, 1]) for (const b of [0, 1]) box('brass', m, .16, .16, .1, 'flrtu', x + a * .72, y + .1 + b * 1.04, back + .2);
-    }
-    for (const s of [1, -1]) lathe('brass', new THREE.Matrix4().multiplyMatrices(m, at(s * .62, floor + 3.6, back + .32, 0, PI / 2)), [[.34, 0], [.36, .12], [.2, .2], [.001, .26]], { n:12, soft:true });
     // 扇形窗的銅線
     for (let i = 1; i < 8; i++) {
       const a = i / 8 * PI, long = i === 4 ? 5.3 : 4.75 + .3 * sin(a);
@@ -205,7 +244,7 @@ export async function build(kit) {
       lathe('front', t, [[1.75, 0], [1.75, 3.2]], { n:8 }); lathe('pale', t, [[1.75, 3], [2.15, 3.4], [2.15, 3.8], [1.8, 3.95]], { n:8 });
       lathe('dome', t, [[1.85, 3.9], [1.75, 4.6], [1.3, 5.5], [.6, 6.2], [.15, 6.9], [.001, 7]], { n:16, soft:true, round:true });
       lathe('brass', t, [[.2, 6.6], [.36, 7], [.12, 7.4], [.001, 8.9]], { n:6, soft:true });
-      for (let k = 0; k < 8; k++) { const a = k * PI / 4, f = new THREE.Matrix4().multiplyMatrices(t, at(1.63 * sin(a), 0, 1.63 * cos(a), a)); sheet('glass', f, archLine(.32, 1.5, 3).map(([p, q]) => [p, q + .7]), .12); }
+      for (let k = 0; k < 8; k++) { const a = k * PI / 4, f = new THREE.Matrix4().multiplyMatrices(t, at(1.63 * sin(a), 0, 1.63 * cos(a), a)); S.pen.tag = .07; sheet('glass', f, archLine(.32, 1.5, 3).map(([p, q]) => [p, q + .7]), .12); }
     }
     // 拱頂徽章：無文字的八芒銅盤
     const seal = new THREE.Matrix4().multiplyMatrices(m, at(0, 20.78, .5, 0, PI / 2)).scale(new THREE.Vector3(.9, 1, .9));
@@ -218,6 +257,8 @@ export async function build(kit) {
       box('base', m, 1.7, 1.55, 3.5, 'flrt', s * 9.7, 0, 5); box('stone', m, 2, .28, 3.8, 'fblrt', s * 9.7, 1.55, 5, .95);
       const c = m.clone().multiply(at(s * 9.7, 1.8, 5.6));
       lathe('dark', c, [[.62, 0], [.62, .2], [.2, .45], [.16, 1.5], [.3, 1.7]], { n:8 }); lathe('brass', c, [[.24, 1.6], [.75, 1.95], [.95, 2.4], [.82, 2.42], [.5, 2.1], [.001, 2.05]], { n:12, soft:true });
+      flame(c, 2.1, 1.25);
+      kit.addLamp(-s * 9.7, Z - 62.8, { y:4.6, radius:17, power:1.3 });
     }
   }
   // ---- 喚拜塔：八角基座、凹槽塔身、三層陽台、尖頂
@@ -245,7 +286,7 @@ export async function build(kit) {
       from = y + 2;
     }
     lathe('wall', m, [[2.75, 65], [2.7, 69.4]], { n, unit:n * 2.05 });
-    for (let k = 0; k < 6; k++) { const a = k * PI / 3 + PI / 12, f = m.clone().multiply(at(2.66 * sin(a), 0, 2.66 * cos(a), a)); hoop('pale', f, { y:65.6, r:.36, s:2, n:3 }, .16, .14, -.1); sheet('glass', f, archLine(.36, 2, 3).map(([p, q]) => [p, q + 65.6]), .12); }
+    for (let k = 0; k < 6; k++) { const a = k * PI / 3 + PI / 12, f = m.clone().multiply(at(2.66 * sin(a), 0, 2.66 * cos(a), a)); hoop('pale', f, { y:65.6, r:.36, s:2, n:3 }, .16, .14, -.1); S.pen.tag = k % 2 ? .07 : .1; sheet('glass', f, archLine(.36, 2, 3).map(([p, q]) => [p, q + 65.6]), .12); }
     lathe('pale', m, [[2.7, 68.9], [3.7, 69.6], [3.7, 70.1], [3.2, 70.3]], { n:16 }); lathe('brass', m, [[3.2, 70.2], [3.45, 70.3], [3.45, 70.6], [3.05, 70.75]], { n:16, soft:true });
     const cap = [[3.3, 70.5], [2.75, 72], [2.15, 74.6], [1.4, 78.6], [.7, 82.6], [.16, 85.6]];
     lathe('dome', m, cap, { n:16, soft:true, round:true, unit:16 * 1.4 });

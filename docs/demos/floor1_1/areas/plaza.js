@@ -1,10 +1,10 @@
 // 轉移門廣場：兩段弧形迴廊、放射鋪地、中央鐘塔和塔腳的轉移門。
 // 角度 0 為北，90 為東。迴廊以「一格」為單位重複，近處用細模，遠處用簡模。
 import * as THREE from 'three';
-import { stoneMaterial, floorMaterial, sealMaterial } from './plaza-materials.js?v=2';
-import { collector, slab } from './plaza-tools.js?v=2';
-import { buildBay, buildEnd, SPRING, STEP } from './plaza-arcade.js?v=2';
-import { buildTower, DAIS } from './plaza-tower.js?v=2';
+import { stoneMaterial, mixedMaterial, floorMaterial, sealMaterial, STONE, TILE } from './plaza-materials.js?v=5';
+import { collector, join, slab } from './plaza-tools.js?v=4';
+import { buildBay, buildEnd, SPRING, STEP } from './plaza-arcade.js?v=4';
+import { buildTower, DAIS } from './plaza-tower.js?v=5';
 
 const { sin, cos, PI, asin, hypot } = Math;
 const BAYS = 30;          // 每側的格數
@@ -12,9 +12,7 @@ const NEAR = 34;          // 這個距離內用細模
 
 export async function build(kit) {
   const group = kit.townGroup(), P = kit.plazaR, random = kit.randomizer(1177);
-  const stone = stoneMaterial(kit), floor = floorMaterial(), tile = kit.mats.tileOrange();
-  const metal = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.42, metalness:.6 });
-  const plain = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.7 });
+  const stone = stoneMaterial(kit), floor = floorMaterial();
   const open = asin((kit.aveS - 4) / P), mid = P - 4.5;
   const sides = [[open, PI - open], [PI + open, PI * 2 - open]], step = (PI - open * 2) / BAYS;
   // 局部 +Z 朝外，+X 朝角度減少的方向
@@ -34,12 +32,15 @@ export async function build(kit) {
     group.add(mesh);
     return mesh;
   });
-  let last = '';
+  const near = new Uint8Array(spots.length).fill(2);
   function sort(camera) {
     const x = camera.position.x - kit.TX, z = camera.position.z - kit.TZ, y = camera.position.y - 8;
-    const near = spots.map(s => hypot(s.x - x, s.z - z, y) < NEAR), key = near.map(Number).join('');
-    if (key === last) return;
-    last = key;
+    let changed = false;
+    for (let i = 0; i < near.length; i++) {
+      const s = spots[i], is = hypot(s.x - x, s.z - z, y) < NEAR * kit.detail.value ? 1 : 0;
+      if (near[i] !== is) { near[i] = is; changed = true; }
+    }
+    if (!changed) return;
     const n = [0, 0];
     spots.forEach((s, i) => {
       const k = near[i] ? 0 : 1;
@@ -54,7 +55,7 @@ export async function build(kit) {
   }
 
   // ---- 不重複的石件、屋頂、金屬和雜色小件
-  const S = collector(), T = collector(), M = collector(), C = collector();
+  const S = collector(), T = collector(), M = collector(), C = collector(), G = collector(), W = collector(), D = collector(), B = collector();
   buildRoof(T, S);
   for (const [from, to] of sides) {
     buildEnd(kit, S, T, turnAt(from, P - 4.5), 1);
@@ -63,14 +64,16 @@ export async function build(kit) {
   }
   lanterns();
   drain();
-  buildTower(kit, S, T, M, C);
-  const solid = (set, mat, shadow = true) => {
-    const mesh = new THREE.Mesh(set.geometry(), mat);
-    mesh.castShadow = shadow; mesh.receiveShadow = true;
+  buildTower(kit, { S, T, M, C, G:W, D, B });
+  const solid = (geometry, mat) => {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
   };
-  solid(S, stone); solid(T, tile); solid(M, metal); solid(C, plain);
+  const a = new THREE.Color(TILE), b = new THREE.Color(STONE);
+  solid(join([{ set:S }, { set:T, tint:[a.r / b.r, a.g / b.g, a.b / b.b], mark:2 }]), stone);
+  solid(join([{ set:M, trait:[.6, 0, 0] }, { set:C, trait:[0, 0, 0] }, { set:G, trait:[0, 2.6, 0] }, { set:W, trait:[0, 1.3, 0] }, { set:D, trait:[0, 1.1, 1] }, { set:B, trait:[0, 2.5, 2] }]), mixedMaterial(kit));
   group.add(buildFloor());
   const seal = buildSeal();
   group.add(seal);
@@ -117,11 +120,13 @@ export async function build(kit) {
   // 每隔一格在拱頂中央掛一盞燈
   function lanterns() {
     for (const [from] of sides) for (let i = 1; i < BAYS; i += 2) {
-      const m = turnAt(from + (i + .5) * step, mid), put = (set, g, hex, y) => set.add(g, hex, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, 0)));
+      const t = from + (i + .5) * step, m = turnAt(t, mid);
+      kit.addLamp(sin(t) * mid, -cos(t) * mid, { y:6.6, radius:13, power:1 });
+      const put = (set, g, hex, y) => set.add(g, hex, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, 0)));
       put(M, new THREE.CylinderGeometry(.025, .025, 5.3, 4), '#4a545c', 10.1);
       put(M, new THREE.ConeGeometry(.42, .34, 6), '#4a545c', 7.35);
       put(M, new THREE.CylinderGeometry(.36, .3, .1, 6), '#4a545c', 6.42);
-      put(C, new THREE.CylinderGeometry(.3, .24, .72, 6), '#ffe9b8', 6.82);
+      put(G, new THREE.CylinderGeometry(.3, .24, .72, 6), '#ffe9b8', 6.82);
       for (let k = 0; k < 6; k++) {
         const a = k * PI / 3;
         M.add(slab(.04, .76, .04, 'xXzZ'), '#4a545c', m.clone().multiply(new THREE.Matrix4().makeTranslation(sin(a) * .31, 6.82, cos(a) * .31)));
@@ -157,6 +162,8 @@ export async function build(kit) {
     for (const [from, to] of sides) set.flat([...arc(P - 10.6, from, to, 90), ...arc(P + .65, to, from, 90)], STEP);
     // 塔座頂面
     set.flat(ring(DAIS.r - .84, 64), DAIS.h);
+    // 外側台階和房屋地面之間的一圈鋪面，下面再墊一層
+    for (const [from, to] of sides) { set.flat([...arc(P + 1.1, from, to, 96), ...arc(P + 2.02, to, from, 96)], .015); set.flat([...arc(P + 1.1, from, to, 96), ...arc(P + 4, to, from, 96)], -.06); }
     // 接縫下的墊層，防止露出底色
     set.flat([[-13.2, -P - 1], [13.2, -P - 1], [13.2, N + 1], [-13.2, N + 1]], -.05);
     set.flat([[-13.2, G - 6.5], [13.2, G - 6.5], [13.2, P + 1], [-13.2, P + 1]], -.05);
@@ -172,14 +179,48 @@ export async function build(kit) {
     mark(new THREE.CircleGeometry(r, 64).rotateX(-PI / 2).translate(0, top + .03, 0), 0);
     mark(new THREE.CylinderGeometry(r + .345, r + .345, .1, 64, 1, true).translate(0, top - .2, 0), 1);
     mark(new THREE.CylinderGeometry(r * .93, r * .93, 4.4, 48, 1, true).translate(0, top + 2.25, 0), 2);
-    const mesh = new THREE.Mesh(kit.mergeGeometries(list), sealMaterial());
+    const mesh = new THREE.Mesh(kit.mergeGeometries(list), sealMaterial(kit));
     mesh.position.set(x, 0, z);
     mesh.renderOrder = 2;
     return mesh;
   }
 
+  // 步行碰撞，鎮座標
+  function buildSolids() {
+    const list = [], box = (x, z, w, d, turn, y1, y0 = 0) => list.push({ kind:'box', x, z, w, d, turn, y0, y1 }), drum = (x, z, r, y1, y0 = 0) => list.push({ kind:'drum', x, z, r, y0, y1 });
+    const wide = 2 * (mid + 5.2) * Math.tan(step / 2) + .05;
+    for (const [from, to] of sides) {
+      for (let i = 0; i < BAYS; i++) {
+        const t = from + (i + .5) * step;
+        box(sin(t) * (mid - .5), -cos(t) * (mid - .5), wide, 13.1, PI - t, STEP / 2); box(sin(t) * (mid - .45), -cos(t) * (mid - .45), wide, 12.2, PI - t, STEP);
+      }
+      for (let i = 1; i < BAYS; i++) for (const r of [mid - 3.5, mid + 3.5]) { const t = from + i * step; drum(sin(t) * r, -cos(t) * r, .92, 13); }
+      // 端牆的方墩和端頭台階
+      for (const [t, s] of [[from, 1], [to, -1]]) {
+        for (const r of [mid - 3.6, mid + 3.6]) box(sin(t) * r, -cos(t) * r, 2.5, 2.7, PI - t, 18);
+        // 端頭在開口一側，沿切線向外約 0.7 公尺
+        const x = sin(t) * (mid - .55) - s * cos(t) * .72, z = -cos(t) * (mid - .55) - s * sin(t) * .72;
+        box(x, z, 1.45, 13, PI - t, STEP / 2); box(x + s * cos(t) * .22, z + s * sin(t) * .22, 1, 12.3, PI - t, STEP);
+      }
+    }
+    for (let i = 0; i < 3; i++) drum(0, 0, DAIS.r - i * .42, DAIS.h * (i + 1) / 3);
+    const { x, z, r, top } = DAIS.seal;
+    // 圓座的前緣壓在第一級上，分成兩級才踏得上
+    drum(x, z, r + .42, top - .2); drum(x, z, r, top);
+    for (let k = 0; k < 8; k++) { const t = (k + .5) * PI / 4, u = x + sin(t) * (r + 1.1), v = z - cos(t) * (r + 1.1); if (v <= -4.6 && hypot(u, v) <= DAIS.r - 1.1) drum(u, v, .34, 1.7); }
+    // 塔身、南門石階和兩邊護欄
+    box(0, 0, 7.1, 7.1, 0, 46);
+    list.push({ kind:'ramp', x:0, z:4.35, w:2.7, d:2, turn:0, y0:DAIS.h, y1:2.05 });
+    for (const s of [-1, 1]) box(s * 1.5, 4.2, .36, 2.3, 0, 2.14);
+    return list;
+  }
+
+  // 塔腳的燈：藍光來自轉移門，暖光來自南門
+  kit.addLamp(DAIS.seal.x, DAIS.seal.z, { y:1.6, radius:15, color:'#3f9dff', power:.55 });
+  kit.addLamp(0, 4.4, { y:4, radius:10, power:.9 });
+
   return {
-    group,
+    group, solids:buildSolids(),
     update(dt, elapsed, camera) {
       seal.material.uniforms.time.value = elapsed;
       sort(camera);

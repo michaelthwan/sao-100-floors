@@ -1,12 +1,14 @@
 // 中央鐘塔（高 47 公尺）和塔腳的轉移門。北面朝大路。
 import * as THREE from 'three';
-import { at, lathe, moulding, pierced, voussoirs, square, slab, collector } from './plaza-tools.js?v=2';
+import { DIAL } from './plaza-materials.js?v=5';
+import { at, lathe, moulding, pierced, voussoirs, square, slab, collector } from './plaza-tools.js?v=4';
 
 const { sin, cos, PI } = Math;
 export const DAIS = { r:13.3, h:.45, seal:{ x:0, z:-8.35, r:4.2, top:.8 } };
 const PALE = '#ffffff', WARM = '#efe5cf', DIM = '#cfc5b0', SHADE = '#a69d8c', IRON = '#59646c', BRASS = '#d8a94e';
 
-export function buildTower(kit, S, T, M, C) {
+// S 石、T 瓦、M 金屬、C 雜色、G 暖光玻璃、D 鐘面、B 藍晶
+export function buildTower(kit, { S, T, M, C, G, D, B }) {
   const random = kit.randomizer(5), cut = kit.stoneCutter(5);
   const tone = (hex, k = .1) => new THREE.Color(hex).multiplyScalar(1 - k / 2 + random() * k);
   const put = (set, g, hex, x, y, z, shade) => set.add(g, hex, at(x, y, z), shade);
@@ -33,7 +35,7 @@ export function buildTower(kit, S, T, M, C) {
     if (z > -4.6 || Math.hypot(x, z) > DAIS.r - 1.1) continue;
     S.add(block(.62, .24, .62), DIM, at(x, DAIS.h + .11, z, -t));
     S.add(square([[.21, 0], [.17, .75], [.24, .82], [.24, .92], [.18, .98]]), PALE, at(x, DAIS.h + .22, z, -t));
-    C.add(new THREE.OctahedronGeometry(.15).scale(1, 1.5, 1), '#5ab8ff', at(x, DAIS.h + 1.4, z, -t));
+    B.add(new THREE.OctahedronGeometry(.15).scale(1, 1.5, 1), '#5ab8ff', at(x, DAIS.h + 1.4, z, -t));
     for (let q = 0; q < 4; q++) { const a = q * PI / 2 + PI / 4 - t; M.add(new THREE.BoxGeometry(.03, .34, .03), BRASS, at(x + sin(a) * .16, DAIS.h + 1.34, z + cos(a) * .16)); }
   }
 
@@ -47,7 +49,7 @@ export function buildTower(kit, S, T, M, C) {
   const y0 = DAIS.h + 1.2, base = 2.95;
   put(S, square([[3.2, 0], [3.12, .16], [2.98, .24], [base, .36]]), WARM, 0, y0, 0);
   four(S, () => pierced(-base, base, 0, 5.2, .5, [[0, 1.25, 2.75, .001]], 12), PALE, 0, y0 + .3, base - .25, y => y < 2.4 ? .93 : 1);
-  put(S, new THREE.BoxGeometry(5.2, 5.2, 5.2), '#d8cdb6', 0, y0 + 2.9, 0);
+  put(S, new THREE.BoxGeometry(4.9, 5.2, 4.9), '#d8cdb6', 0, y0 + 2.9, 0);
   four(S, () => { const s = collector(); voussoirs(s, { r:1.23, thick:.36, depth:.13, n:11, y:0, hex:'#ffffff', random, key:.24 }); return s.geometry(); }, WARM, 0, y0 + 3.05, base - .01);
   for (const s of [-1, 1]) {
     four(S, () => new THREE.BoxGeometry(.5, .2, .3), WARM, s * 1.5, y0 + 2.98, base + .03);
@@ -59,6 +61,11 @@ export function buildTower(kit, S, T, M, C) {
   for (let i = -3; i <= 3; i++) C.add(new THREE.BoxGeometry(.03, 3.4, .03), '#402b1d', at(i * .3, y0 + 2, 2.63));
   for (const y of [.9, 2.4]) M.add(new THREE.BoxGeometry(2.1, .12, .06), IRON, at(0, y0 + y, 2.65));
   M.add(new THREE.TorusGeometry(.13, .025, 5, 12), BRASS, at(.35, y0 + 1.6, 2.7));
+  // 門旁兩盞壁燈
+  for (const s of [-1, 1]) {
+    M.add(new THREE.BoxGeometry(.08, .08, .5), IRON, at(s * 1.95, y0 + 3.1, 3.15)); M.add(new THREE.ConeGeometry(.24, .2, 6), IRON, at(s * 1.95, y0 + 2.98, 3.35)); M.add(new THREE.CylinderGeometry(.19, .14, .07, 6), IRON, at(s * 1.95, y0 + 2.38, 3.35));
+    G.add(new THREE.CylinderGeometry(.17, .12, .46, 6), '#ffe9b8', at(s * 1.95, y0 + 2.65, 3.35));
+  }
   for (let i = 0; i < 6; i++) { const top = .27 * (6 - i); S.add(block(2.7, top, .4), tone('#e6dbc4', .1), at(0, DAIS.h + top / 2 - .02, 3.3 + i * .36), y => y < DAIS.h + .05 ? .8 : 1); }
   for (const s of [-1, 1]) S.add(slab(.36, 1.7, 2.3, 'xXYZ'), WARM, at(s * 1.5, DAIS.h + .84, 4.2));
   for (const k of [1, 2, 3]) {
@@ -89,9 +96,10 @@ export function buildTower(kit, S, T, M, C) {
   // 每段兩個狹窗，深框
   for (let k = 0; k < 3; k++) {
     const y = courses[k] + 2.4, w = wide(y) - .16, h = 2.7;
-    four(C, () => tilt(new THREE.ShapeGeometry(kit.roundHead(.34, h), 6)), '#33434e', 0, y, w + .02);
-    four(S, () => { const s = collector(), g = pierced(-.62, .62, -.25, h + .82, .2, [[0, .34, h, 0]], 6); s.add(g); s.add(new THREE.BoxGeometry(1.6, .2, .42), '#ffffff', at(0, -.3, .06)); s.add(new THREE.BoxGeometry(1.5, .16, .36), '#ffffff', at(0, h + .88, .05)); return tilt(s.geometry()); }, WARM, 0, y, w + .06);
-    for (let i = 1; i < 4; i++) four(M, () => new THREE.BoxGeometry(.68, .04, .05), IRON, 0, y + i * .7, w + .05);
+    // 玻璃離牆身一掌，亮燈的窗每面不同
+    four((k === 1 ? G : C), () => tilt(new THREE.ShapeGeometry(kit.roundHead(.34, h), 6)), '#33434e', 0, y, w + .1);
+    four(S, () => { const s = collector(), g = pierced(-.62, .62, -.25, h + .82, .2, [[0, .34, h, 0]], 6); s.add(g); s.add(new THREE.BoxGeometry(1.6, .2, .42), '#ffffff', at(0, -.3, .06)); s.add(new THREE.BoxGeometry(1.5, .16, .36), '#ffffff', at(0, h + .88, .05)); return tilt(s.geometry()); }, WARM, 0, y, w + .12);
+    for (let i = 1; i < 4; i++) four(M, () => new THREE.BoxGeometry(.68, .04, .05), IRON, 0, y + i * .7, w + .16);
     // 段頂的小盲拱收邊
     const top = courses[k + 1], v = wide(top);
     for (let i = -2; i <= 2; i++) four(S, () => pierced(-.32, .32, 0, .62, .17, [[0, .22, .22, .001]], 5), WARM, i * .635, top - .6, v - .09);
@@ -101,27 +109,18 @@ export function buildTower(kit, S, T, M, C) {
   const c0 = high, c1 = 35.4, cw = 2.95;
   put(S, square([[2.2, 0], [2.36, .1], [2.36, .3], [2.86, .85], [3.12, .95], [3.12, 1.2], [cw, 1.32]]), PALE, 0, c0, 0);
   for (let i = -3; i <= 3; i++) four(S, () => new THREE.BoxGeometry(.3, .62, .62).applyMatrix4(new THREE.Matrix4().makeRotationX(-.12)), WARM, i * .78, c0 + .56, 2.6);
-  put(S, square([[cw, c0 + 1.3], [cw, c1 - .5]]), PALE, 0, 0, 0);
+  // 四面牆板開圓洞，鐘面收在洞內，後面沒有別的面，遠看不會閃爍
+  four(S, () => {
+    const s = new THREE.Shape([[-cw, c0 + 1.3], [cw, c0 + 1.3], [cw, c1 - .5], [-cw, c1 - .5]].map(p => new THREE.Vector2(...p)));
+    s.holes.push(new THREE.Path().absarc(0, DIAL.y, DIAL.r, 0, PI * 2, true));
+    return new THREE.ExtrudeGeometry(s, { depth:.3, bevelEnabled:false, curveSegments:24 }).translate(0, 0, -.3);
+  }, PALE, 0, 0, cw);
   for (const s of [-1, 1]) four(S, () => new THREE.BoxGeometry(.6, c1 - c0 - 1.8, .16), WARM, s * (cw - .3), (c0 + c1 + .8) / 2, cw + .05);
-  const cy = (c0 + c1 + .8) / 2, dial = 1.78;
+  const cy = DIAL.y, dial = DIAL.r;
   four(S, () => { const s = collector(); voussoirs(s, { r:dial + .06, thick:.3, depth:.2, n:24, y:0, hex:'#ffffff', random, to:PI * 2 }); return s.geometry(); }, WARM, 0, cy, cw - .02);
-  four(C, () => new THREE.CircleGeometry(dial, 48), '#fffaf0', 0, cy, cw + .05);
-  four(C, () => new THREE.RingGeometry(dial * .60, dial * .63, 40), '#54616b', 0, cy, cw + .075);
-  four(C, () => new THREE.CircleGeometry(dial * .3, 24), '#d9e5ea', 0, cy, cw + .075);
-  four(M, () => new THREE.TorusGeometry(dial, .09, 6, 40), BRASS, 0, cy, cw + .1);
-  // 刻度：四個正時較粗。分針刻度為細線。
-  for (let i = 0; i < 60; i++) {
-    const a = i * PI / 30, hour = i % 5 === 0, major = i % 15 === 0, l = major ? .46 : hour ? .36 : .1, w = major ? .15 : hour ? .085 : .025;
-    const r = dial * .93 - l / 2;
-    four(C, () => new THREE.PlaneGeometry(w, l).rotateZ(-a).translate(sin(a) * r, cos(a) * r, 0), '#23323e', 0, cy, cw + .09);
-  }
-  // 指針：上午十時十分
-  const hand = (l, w, a, z) => four(C, () => {
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape([[-w * .5, -l * .2], [w * .5, -l * .2], [w, l * .62], [0, l], [-w, l * .62]].map(p => new THREE.Vector2(...p))), { depth:.03, bevelEnabled:false });
-    return g.rotateZ(-a);
-  }, '#1c3f63', 0, cy, cw + z);
-  hand(1.02, .1, (10 + 10 / 60) / 12 * PI * 2, .12); hand(1.5, .07, 10 / 60 * PI * 2, .17);
-  four(M, () => new THREE.SphereGeometry(.12, 10, 6), BRASS, 0, cy, cw + .2);
+  // 刻度和指針由著色器畫出，指針跟隨 kit.hour
+  four(D, () => new THREE.CircleGeometry(dial + .02, 40), '#ffffff', 0, cy, cw - .2);
+  four(M, () => new THREE.TorusGeometry(dial, .09, 6, 40), BRASS, 0, cy, cw + .06);
   put(S, square([[cw, 0], [cw + .14, .08], [cw + .14, .26], [cw + .42, .4], [cw + .42, .62], [cw + .5, .74], [cw + .5, .82], [2.3, .95]]), PALE, 0, c1 - .5, 0);
   for (let i = -4; i <= 4; i++) four(S, () => new THREE.BoxGeometry(.24, .2, .28), WARM, i * .62, c1 - .22, cw + .2);
 

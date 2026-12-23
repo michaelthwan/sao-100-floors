@@ -1,6 +1,6 @@
 // 迴廊的一格，和開口兩側的端牆。局部 +Z 朝外，-Z 朝廣場。
 import * as THREE from 'three';
-import { collector, at, lathe, moulding, pierced, voussoirs, square, slab } from './plaza-tools.js?v=2';
+import { collector, at, lathe, moulding, pierced, voussoirs, square, slab } from './plaza-tools.js?v=4';
 
 const { sin, cos, PI, sqrt } = Math;
 export const STEP = .32, SPRING = 9.55;
@@ -77,7 +77,9 @@ export function buildBay(kit, { fine, mid, step }) {
     const a0 = CROWN + .4, a1 = 16.95, few = fine ? 6 : 3, h = a1 - a0;
     const holes = [-1, 0, 1].map(i => [i * w * .27, w * .088, 1.35, .42]);
     put(pierced(-w / 2, w / 2, 0, h, .24, holes, few), PALE, 0, a0, .46);
-    put(new THREE.PlaneGeometry(w * .8, h - .1), SHADE, 0, a0 + h / 2, .4);
+    // 暗面離牆面 0.7 公尺，遠看時深度才分得開
+    put(new THREE.PlaneGeometry(w * .96, h + .3), SHADE, 0, a0 + h / 2 + .1, -.12);
+    put(new THREE.PlaneGeometry(w * .98, .7).rotateX(PI / 2), SHADE, 0, a1 - .04, .22);
     if (fine) for (const [x, q] of holes) {
       put(slab(q * 2 + .3, .12, .2, 'xXYyZ'), WARM, x, a0 + .36, .62);
       put(new THREE.TorusGeometry(q + .05, .05, 4, 8, PI), WARM, x, a0 + 1.35, .6);
@@ -190,11 +192,11 @@ export function buildEnd(kit, S, T, place, side) {
   put(moulding([[.55, 0], [.7, .12], [.7, .4], [1.0, .52], [1.0, .8], [1.1, .98]], 5.4), PALE, 0, 16.9, 0);
   // 圓形徽記和三個盲拱
   put(new THREE.TorusGeometry(.78, .12, 6, 24), WARM, 0, 12.6, .58);
-  put(new THREE.CircleGeometry(.74, 24), SHADE, 0, 12.6, .565);
+  put(new THREE.CircleGeometry(.74, 24), SHADE, 0, 12.6, .60);
   put(new THREE.OctahedronGeometry(.44).scale(1, 1.25, .35), PALE, 0, 12.6, .58);
   for (const x of [-1.6, 0, 1.6]) {
     const s = kit.roundHead(.46, 1.2);
-    put(new THREE.ShapeGeometry(s, 6), SHADE, x, 14.9, .565);
+    put(new THREE.ShapeGeometry(s, 6), SHADE, x, 14.9, .60);
     put(new THREE.TorusGeometry(.5, .06, 4, 10, PI), WARM, x, 16.1, .57);
     put(new THREE.BoxGeometry(1.2, .14, .2), WARM, x, 14.84, .62);
   }

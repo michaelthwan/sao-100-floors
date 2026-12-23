@@ -3,8 +3,11 @@
 const { sin, cos, PI, hypot, min, max, floor, abs, round } = Math;
 export const COLS = 6, MARGIN = .7, PARAPET = .42;
 
-const WALLS = [0xf4f1e9, 0xf4f1e9, 0xefeadf, 0xebe9e2, 0xf1e7d4, 0xe4e7e6, 0xeddcc0, 0xeed9cb, 0xdfe5df];
-const FLATS = [0xf5f3ec, 0xe6e4dc, 0xd3d3ce, 0xbfc1c0], TILES = [0xdc7440, 0xcb6238];
+// 牆色以白為主，約四成為米黃、赭、暖灰和灰粉。鄰近的房屋略帶同一種色調。
+const WHITES = [0xf3efe5, 0xeeeade, 0xe9e8e1, 0xf1e9d8, 0xe6e6df], HUES = [
+  [0xe6d3ab, 0xdcc394, 0xe9dcc0, 0xd3b27c], [0xcfc6b6, 0xbdb3a2, 0xd8d1c4, 0xb3aa9c], [0xdcb9a6, 0xcfa390, 0xe4cab9, 0xc6937f], [0xd6cdb0, 0xc5c5ab, 0xe2d6bd, 0xcdb48e]];
+const BASES = [0x9a8c76, 0x8b8273, 0xa3937a, 0x857866, 0x94897c];
+const FLATS = [0xefeade, 0xded8ca, 0xc9c3b6, 0xb4b1a9], TILES = [0xbc5e39, 0xac5133, 0xc66e42, 0x9f4c32, 0xb86e4c, 0xac5e3f];
 const SHUTTERS = [0x5a7f98, 0x5d8a68, 0x46898c, 0xa9573d, 0x85633f, 0x7b8d9a, 0xc29a48];
 const CLOTHS = [0xe2583e, 0x3d86c6, 0xf0b63a, 0x4fa35a, 0xe9803a, 0x35a3a0, 0xc94f6a, 0x5b6fc0];
 const DOORS = [0x7a5233, 0x6b4a34, 0x3f6d78, 0x4d7050, 0x8d4433, 0x8a6a45];
@@ -18,6 +21,11 @@ export const KINDS = {
 export const NEAR = 112;
 for (const k in KINDS) KINDS[k] ||= NEAR;
 const ORDER = Object.keys(KINDS).sort((a, b) => KINDS[b] - KINDS[a]);
+
+// 改建為旅館的一棟，面向北門大路，近水池花園
+const INN = { house:236, eave:5.95, rise:2.7 };
+// 一扇窗的亮度。著色器用同一條算式，遠近才會一致。
+const glowOf = (v, k) => { const t = v.seed * .98 * 57 + k * .371; return .3 + .7 * (t - floor(t)); };
 
 export function planTown(town, randomizer) {
   const R = town.radius, [palaceZ, palaceW] = town.palace;
@@ -51,19 +59,38 @@ export function planTown(town, randomizer) {
   };
   const green = (x, z) => min(...town.patches.map(([a, b, p, q]) => (hypot((x - a) / p, (z - b) / q) - 1) * min(p, q)));
 
+  // 平滑的隨機值 0..1，用於成片的色調和燈火
+  const spark = (i, j, k) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
+  function drift(x, z, size, k) {
+    const u = x / size, v = z / size, i = floor(u), j = floor(v), a = (u - i) ** 2 * (3 - 2 * (u - i)), b = (v - j) ** 2 * (3 - 2 * (v - j));
+    return (spark(i, j, k) * (1 - a) + spark(i + 1, j, k) * a) * (1 - b) + (spark(i, j + 1, k) * (1 - a) + spark(i + 1, j + 1, k) * a) * b;
+  }
+
   // ---- 體塊
-  const volumes = [], owners = [];
+  const volumes = [], owners = [], lamps = [];
+  let inn;
   town.houses.forEach(([x, z, w, d, lean, high, roof], i) => {
+    if (i === INN.house) {
+      // 旅館自己建模，這裡只留佔地
+      const a = lean * PI / 180, v = { x, z, a, c:cos(a), s:sin(a), w, d, h:INN.eave, y0:0, rise:INN.rise, inn:true };
+      volumes.push(v); inn = v;
+      return;
+    }
     const r = randomizer(i * 7919 + 13), pick = list => list[floor(r() * list.length)], a = lean * PI / 180;
     const house = { x, z, r, reach:hypot(w, d) / 2 + 1.5, volumes:[], parts:[], cloth:pick(CLOTHS), door:pick(DOORS), flower:pick(FLOWERS),
-      shutter:pick(SHUTTERS), shutters:r() < .62, hood:r() < .3, pitch:2.35 + r() * .55, ww:.82 + r() * .26, wall:pick(WALLS) };
+      shutter:pick(SHUTTERS), shutters:r() < .62, hood:r() < .3, timber:r() < .34, pitch:2.35 + r() * .55, ww:.82 + r() * .26, wall:0, base:pick(BASES) };
+    const paint = () => { const k = drift(x, z, 90, 3) * 1.6 - .3 + (r() - .5) * .9; return r() < .5 ? pick(WHITES) : pick(HUES[max(0, min(3, floor(k * 4)))]); };
+    house.wall = paint();
+    // 有人在家的機會。成片變化，夜裡才有安靜的暗處。
+    house.home = max(.06, min(.97, .54 + (drift(x, z, 46, 7) - .5) * 1.9 + (r() - .5) * .5));
+    if (toStreet(x, z) < 11) house.home = max(house.home, .34 + i * .618 % 1 * .5);   // 大路兩旁多數人家亮燈
     owners.push(house);
-    const stone = r() < .22 ? 4 : 0, quoin = r() < .34 ? 2 : 0;
+    const stone = r() < .22 ? 4 : 0, quoin = r() < .34 ? 2 : 0, k2 = r(), dado = !stone && k2 < .3 ? 8 : 0, frame = k2 > .88 ? 16 : 0;
     const put = (cx, cz, vw, vd, h, tile, more = {}) => {
       const swap = tile && vw < vd, b = swap ? a + PI / 2 : a, y0 = more.y0 ?? 0, rise = tile ? min(.42 * h, .4 * min(vw, vd)) : 0;
       const wallH = tile ? h - .1 : h - .55, floors = more.shed ? 1 : max(1, min(3, round(wallH / 2.72)));
       const v = { house, x:x + cx * cos(a) - cz * sin(a), z:z + cx * sin(a) + cz * cos(a), a:b, c:cos(b), s:sin(b), w:swap ? vd : vw, d:swap ? vw : vd, h, y0, rise, floors,
-        fh:wallH / floors, shed:!!more.shed, wall:more.wall ?? house.wall, roof:tile ? pick(TILES) : FLATS[min(roof, 3)] ?? pick(FLATS), style:(house.shutters && !more.shed ? 1 : 0) + (more.shed ? 0 : quoin + stone), seed:r() };
+        fh:wallH / floors, shed:!!more.shed, wall:more.wall ?? house.wall, roof:tile ? pick(TILES) : FLATS[min(roof, 3)] ?? pick(FLATS), style:(house.shutters && !more.shed ? 1 : 0) + (more.shed ? 0 : quoin + stone + dado + frame), seed:r() };
       v.sill = max(.72, min(1.02, v.fh * .35)); v.wh = max(.8, min(1.42, v.fh - v.sill - .48)); v.ww = house.ww;
       v.cols = [v.w, v.d].map(l => max(1, min(COLS, floor((l - MARGIN) / house.pitch))));
       volumes.push(v); house.volumes.push(v);
@@ -78,7 +105,7 @@ export function planTown(town, randomizer) {
       let at = -w / 2;
       for (let j = 0; j < n; j++) {
         const part = j < n - 1 ? w / n * (.9 + r() * .2) : w / 2 - at, tall = j === floor(k * 7) % n;
-        const v = put(at + part / 2, 0, part + (j < n - 1 ? .1 : 0), d - (tall ? 0 : .2 + r() * .5), tall ? h : max(3.3, h - .7 - r() * 1.9), tile && j % 2 === 0, { wall:pick(WALLS) });
+        const v = put(at + part / 2, 0, part + (j < n - 1 ? .1 : 0), d - (tall ? 0 : .2 + r() * .5), tall ? h : max(3.3, h - .7 - r() * 1.9), tile && j % 2 === 0, { wall:paint() });
         if (tall) main = v;
         at += part;
       }
@@ -93,7 +120,7 @@ export function planTown(town, randomizer) {
     else if (k < .72) {
       const share = .52 + r() * .16, s = fall(1);
       main = put(s * w * (1 - share) / 2, 0, w * share, d, h, false);
-      put(-s * w * share / 2, 0, w * (1 - share) + .1, d - .24 - r() * .6, max(2.95, h - (h > 6.5 ? 2.7 : 1.7) - r() * .5), false, r() < .3 ? { wall:pick(WALLS) } : {});
+      put(-s * w * share / 2, 0, w * (1 - share) + .1, d - .24 - r() * .6, max(2.95, h - (h > 6.5 ? 2.7 : 1.7) - r() * .5), false, r() < .3 ? { wall:paint() } : {});
     } else {
       // 上層退縮，下層屋頂成為露台
       const low = max(3, h - 2.75), sw = w * (.55 + r() * .15), sd = d * (.62 + r() * .16), sx = fall((w - sw) / 2 - .02), sz = fall((d - sd) / 2 - .02);
@@ -148,10 +175,10 @@ export function planTown(town, randomizer) {
   const white = 0xffffff;
   let sealed = 0;
   for (const house of owners) {
-    const { r } = house, add = (kind, x, y, z, turn, sx = 1, sy = 1, sz = 1, a = white, b = white) => house.parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, seed:r() });
-    const on = (e, kind, y, out = 0, sx, sy, sz, a, b, side = 0) => add(kind, e.x + e.nx * out + e.nz * side, e.v.y0 + y, e.z + e.nz * out - e.nx * side, e.turn, sx, sy, sz, a, b);
+    const { r } = house, add = (kind, x, y, z, turn, sx = 1, sy = 1, sz = 1, a = white, b = white, lit = 0) => house.parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, lit, seed:r() });
+    const on = (e, kind, y, out = 0, sx, sy, sz, a, b, side = 0, lit = 0) => add(kind, e.x + e.nx * out + e.nz * side, e.v.y0 + y, e.z + e.nz * out - e.nx * side, e.turn, sx, sy, sz, a, b, lit);
     const all = house.volumes.flatMap(cells), low = all.filter(e => e.v.y0 === 0);
-    for (const v of house.volumes) v.mask = [0, 0, 0, 0];
+    for (const v of house.volumes) { v.mask = [0, 0, 0, 0]; v.lit = [0, 0, 0, 0]; }
     // 門向著最闊的空地，近街道優先
     for (const e of low) {
       e.open = clear(e, .8, 13);
@@ -167,7 +194,11 @@ export function planTown(town, randomizer) {
       e.v.mask[e.face] += (e.c + 1) * 2 ** 18;
       const tall = min(2.15, e.v.fh - .22);
       on(e, 'door', 0, 0, 1, tall / 2.1, 1, house.door, e.v.wall);
-      if (e.open > 2 && r() < .5) on(e, 'lantern', min(2.1, e.v.fh - .5), .02, 1, 1, 1, white, white, r() < .5 ? .86 : -.86);
+      if (e.open > 2 && r() < .5) {
+        const side = r() < .5 ? .86 : -.86, y = min(2.1, e.v.fh - .5);
+        on(e, 'lantern', y, .02, 1, 1, 1, white, white, side, 1);
+        if (e.road < 3.2) lamps.push([e.x + e.nx * .4 + e.nz * side, e.z + e.nz * .4 - e.nx * side, { y:y + .15, radius:7.5, power:.75 }]);
+      }
       if (e.open > 2.4 && r() < .4) for (const s of r() < .5 ? [1, -1] : [1]) on(e, 'pots', 0, .36, .62, .8, .8, house.flower, white, s * (1 + r() * .15));
       if (e.open > 2.2 && r() < .26) on(e, 'awning', tall + .28, .02, .62, .8, .62, house.cloth);
     }
@@ -180,7 +211,7 @@ export function planTown(town, randomizer) {
       const wide = min(1.12, (e.wide - .1) / 2.4), tip = foreign(e.x + e.nx * 1.4, e.z + e.nz * 1.4) ? .56 : 1;
       if (doors.some(o => o.v === e.v && o.face === e.face && abs(o.c - e.c) === 1) && e.wide < 2.2) continue;
       taken.add(e); shops++;
-      on(e, 'shop', 0, 0, wide, min(1, e.v.fh / 2.75), 1, house.door, house.cloth);
+      on(e, 'shop', 0, 0, wide, min(1, e.v.fh / 2.75), 1, house.door, house.cloth, 0, r() < .72 ? .55 + r() * .45 : 0);
       on(e, 'awning', min(2.42, e.v.fh - .12), .04, wide, 1, tip, shops > 1 ? CLOTHS[floor(r() * 8)] : house.cloth);
       if (r() < .5 && tip === 1) on(e, 'crates', 0, .75, .8, .8, .8, white, house.flower, (r() - .5) * 1.2);
     }
@@ -191,10 +222,12 @@ export function planTown(town, randomizer) {
         if (f === 0 && taken.has(e) || r() < (v.shed ? .45 : .09)) continue;
         const open = clear(e, v.y0 + sill + .1, f ? 3.2 : 1.2);
         if (open < .4) continue;
-        v.mask[e.face] += 2 ** (f * COLS + e.c);
-        on(e, 'window', sill, 0, v.ww, v.wh / 1.2, 1, v.wall, r() < .35 ? 0xe8dfcc : 0xc8d4d8);
+        const bit = 2 ** (f * COLS + e.c), lamp = !v.shed && r() < house.home ? glowOf(v, f * COLS + e.c) : 0;
+        v.mask[e.face] += bit;
+        if (lamp) v.lit[e.face] += bit;
+        on(e, 'window', sill, 0, v.ww, v.wh / 1.2, 1, v.wall, r() < .35 ? 0xe8dfcc : 0xc8d4d8, 0, lamp);
         if (v.style & 1) on(e, 'shutters', sill, .012, v.ww, v.wh / 1.2, 1, house.shutter);
-        if (house.hood && f === v.floors - 1) on(e, 'hood', sill + v.wh + .1, 0, v.ww, 1, 1, v.wall);
+        if (house.hood && f === v.floors - 1) on(e, 'hood', sill + v.wh + .1, 0, v.ww, 1, 1, house.timber ? 0x8a6a4a : 0xe3d9c4);
         if (f && !v.shed && open > 2 && r() < .1 && !foreign(e.x + e.nx, e.z + e.nz)) on(e, 'balcony', y + v.sill - .72, 0, min(1.1, (e.wide - .1) / 2), 1, 1, house.flower);
         else if (open > .8 && r() < .16) on(e, 'pots', sill - .2, .2, .92 * v.ww, .6, .52, house.flower);
       }
@@ -209,7 +242,7 @@ export function planTown(town, randomizer) {
         };
         const [mx, mz] = at(0, .5), free = cover(mx, mz) < v.y0 + v.fh;
         if (!free) return;
-        if (v.seed > .35) for (let f = 1; f < v.floors; f++) add('band', ...swapY(at(0, 0), v.y0 + f * v.fh - .06), turn - v.a, long + .1);
+        if (v.seed > .35) for (let f = 1; f < v.floors; f++) add('band', ...swapY(at(0, 0), v.y0 + f * v.fh - .06), turn - v.a, long + .1, 1, 1, house.timber || v.style & 16 ? 0x7d5f43 : 0xddd0b6);
         if (v.y0) return;
         const end = (r() < .5 ? -1 : 1) * (long / 2 - .2);
         if (r() < .28) add('pipe', ...swapY(at(end, 0), 0), turn - v.a, 1, (v.h - (v.rise ? .15 : .6)) / 3);
@@ -248,10 +281,13 @@ export function planTown(town, randomizer) {
 
   // ---- 路緣石和小院。鄰近的放在同一組。
   const random = randomizer(991), clusters = new Map();
+  // 教堂內部和門階可以行走，不放任何東西。先抽亂數再略過，其他地方不受影響。
+  const nave = (x, z) => { const cx = x - town.church[0], cz = z - town.church[1]; return abs(cx) < 21 && abs(cz) < 8 || abs(cx - 9) < 7 && abs(cz) < 15 || hypot(cx - 19, cz) < 6.5; };
   function scatter(kind, x, y, z, turn, sx = 1, sy = 1, sz = 1, a = white, b = white) {
     const k = floor(x / 14) + '/' + floor(z / 14);
     if (!clusters.has(k)) clusters.set(k, { x:(floor(x / 14) + .5) * 14, z:(floor(z / 14) + .5) * 14, reach:12, volumes:[], parts:[] });
-    clusters.get(k).parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, seed:random() });
+    const seed = random();
+    if (!nave(x, z)) clusters.get(k).parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, lit:0, seed });
   }
   const step = 1.5;
   for (const s of streets) for (const side of [1, -1]) for (let u = step / 2; u < s.l; u += step) {
@@ -273,15 +309,30 @@ export function planTown(town, randomizer) {
   }
   owners.push(...clusters.values());
 
-  // ---- 寫成表格。每類零件連續存放，每組只記起點和數量。
-  const byKind = Object.fromEntries(ORDER.map(k => [k, []]));
+  // ---- 步行碰撞。turn 等同 rotation.y。
+  const solids = [];
+  // 門前一公尺內的小雜物不設碰撞，免得有門走不進
+  const fronts = new Set(), half = (x, z) => floor(x / .5) * 4096 + floor(z / .5);
+  for (const o of owners) for (const p of o.parts) if (p.kind === 'door' && p.y < .6) for (const t of [.35, .7, 1]) for (const u of [-.4, 0, .4]) fronts.add(half(p.x + sin(p.turn) * t + cos(p.turn) * u, p.z + cos(p.turn) * t - sin(p.turn) * u));
+  const barring = p => { for (const u of [-.75, -.4, 0, .4, .75]) for (const t of [-.45, 0, .45]) if (fronts.has(half(p.x + cos(p.turn) * u * p.sx + sin(p.turn) * t, p.z - sin(p.turn) * u * p.sx + cos(p.turn) * t))) return true; return false; };
+  for (const v of volumes) if (!v.inn) solids.push({ kind:'box', x:v.x, z:v.z, w:v.w, d:v.d, turn:-v.a, y0:v.y0, y1:v.y0 + v.h - (v.rise ? 0 : PARAPET) });
+  for (const o of owners) for (const p of o.parts) if (p.y < .1) {
+    if (p.kind === 'well') solids.push({ kind:'drum', x:p.x, z:p.z, r:1, y0:0, y1:.95 });
+    else if (p.kind === 'tree') solids.push({ kind:'drum', x:p.x, z:p.z, r:.3 * p.sx, y0:0, y1:3 });
+    else if (p.kind === 'crates' && !barring(p)) solids.push({ kind:'box', x:p.x, z:p.z, w:1.35 * p.sx, d:.75 * p.sz, turn:p.turn, y0:0, y1:.8 });
+    else if (p.kind === 'pots' && !barring(p)) solids.push({ kind:'box', x:p.x, z:p.z, w:p.sx, d:.45 * p.sz, turn:p.turn, y0:0, y1:.7 });
+    else if (p.kind === 'shop') solids.push({ kind:'box', x:p.x + sin(p.turn) * .22, z:p.z + cos(p.turn) * .22, w:2.4 * p.sx, d:.45, turn:p.turn, y0:0, y1:2.3 });
+  }
+
+  // ---- 寫成表格。全部零件放在同一張表，每組只記起點和數量。
+  const parts = [], counts = {};
   for (const o of owners) {
     o.spans = [];
     for (const kind of ORDER) {
       const mine = o.parts.filter(p => p.kind === kind);
-      if (mine.length) { o.spans.push({ kind, from:byKind[kind].length, count:mine.length }); byKind[kind].push(...mine); }
+      if (mine.length) { o.spans.push({ kind, from:parts.length, count:mine.length }); parts.push(...mine); counts[kind] = (counts[kind] ?? 0) + mine.length; }
     }
     delete o.parts;
   }
-  return { volumes, owners, byKind, streets, foreign, toStreet, green, cover, sealed, yards };
+  return { volumes, owners, parts, counts, streets, foreign, toStreet, green, cover, sealed, yards, lamps, solids, inn };
 }

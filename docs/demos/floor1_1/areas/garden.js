@@ -1,27 +1,30 @@
 // 水池花園。範圍取自 layout.json 的 garden、walk、water、isles、shore、mansion。
 import * as THREE from 'three';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { createPlanting } from './garden-trees.js?v=2';
-import { createPool, LEVEL } from './garden-water.js?v=2';
-import { buildMansion } from './garden-mansion.js?v=2';
+import { createPlanting } from './garden-trees.js?v=8';
+import { createPool, LEVEL } from './garden-water.js?v=4';
+import { buildMansion } from './garden-mansion.js?v=4';
+
+import { glowInto, palette } from './garden-paint.js?v=1';
+import { gardenSolids } from './garden-solids.js?v=2';
 
 const { sin, cos, PI, hypot, abs, sign, min, max, round, atan2, sqrt } = Math;
 const WALK = .06, LAWN = .16, ISLE = .5, DECK = .6;       // 各層地面高度，水面為 -0.28
 
 // 草地和沙地。顏色隨位置變化，近看有草紋或砂粒，遠看保持明亮。
-function groundMaterial(name, color, detail) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness:.96 });
-  mat.customProgramCacheKey = () => 'garden-' + name;
+function groundMaterial(turf, grit) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.96 });
+  mat.customProgramCacheKey = () => 'garden-ground';
   mat.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 turfAt;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nturfAt=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader = `varying vec3 turfAt;
+    shader.vertexShader = 'varying vec3 turfAt; attribute vec3 kind; varying float gritty;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nturfAt=(modelMatrix*vec4(position,1.)).xyz; gritty=kind.x;');
+    shader.fragmentShader = `varying vec3 turfAt; varying float gritty;
       float turfHash(vec2 p){vec3 q=fract(vec3(mod(p,509.).xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       float turfNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(turfHash(i),turfHash(i+vec2(1,0)),f.x),mix(turfHash(i+vec2(0,1)),turfHash(i+1.),f.x),f.y);}
     ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec2 p=turfAt.xz; float px=max(fwidth(p.x),fwidth(p.y));
         float broad=turfNoise(p*.16)*.6+turfNoise(p*.47)*.4, patchy=turfNoise(p*1.9);
-        ${detail}
+        if(gritty<.5){${turf}}else{${grit}}
       }`);
   };
   return mat;
@@ -41,13 +44,13 @@ const GRIT = `
 
 export async function build(kit) {
   const { town, poolN, poolS, aveN } = kit, group = kit.townGroup(), random = kit.randomizer(362), spread = (a, b) => a + (b - a) * random();
-  // kit.mats 的每一項都是函式，先取出要用的材質
-  const mats = Object.fromEntries(['paving', 'plaster', 'tileOrange', 'glass', 'ironDark', 'wood'].map(name => [name, kit.mats[name]()]));
-  // 共用的 paleStone 在小件和斜看的面會出現雜點，這裡改用方石和石灰石飾面，色調相同
-  Object.assign(mats, { block:kit.ashlar('#e2d6bd', .72, .72), trim:kit.limewash('#e8dcc4') });
+  // 灰泥、石飾、木、鐵和玻璃各為色票，合併後只有兩個材質
+  const P = palette(kit), mats = { paving:kit.mats.paving(), tileOrange:kit.mats.tileOrange(), plaster:P.lime('#f1eee6'), trim:P.lime('#e8dcc4'), block:P.block('#e2d6bd'), glass:P.glass, ironDark:P.iron, wood:P.wood,
+    pane:P.paint('#efe6d2', .6, 0, 5) };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const lawn = groundMaterial('lawn', '#68a53f', TURF), sand = groundMaterial('sand', '#d3b596', GRIT), rubble = kit.cutStone('#dccfb6'), cutter = kit.stoneCutter(362);
-  const set = kit.masonry(), plants = createPlanting();
+  const ground = groundMaterial(TURF, GRIT), rubble = kit.cutStone('#dccfb6'), cutter = kit.stoneCutter(362);
+  const lawn = { on:ground, attrs:{ color:new THREE.Color('#68a53f').toArray(), kind:[0, 0, 0] } }, sand = { on:ground, attrs:{ color:new THREE.Color('#d3b596').toArray(), kind:[1, 0, 0] } };
+  const set = P.collect(), plants = createPlanting(kit.detail, kit.aim);
   const V2 = (x, y) => new THREE.Vector2(x, y);
 
   // ---- 石塊。藏在地下的底面不繪製。
@@ -127,8 +130,47 @@ export async function build(kit) {
   const [NE, NW, SW, SE] = town.walk, north = NE[1], south = SE[1], SOUTH = 8, FLARE = 10.9;
   flat(sand, town.walk, WALK, [rim]);
   const slope = z => z < north + .01 ? THREE.MathUtils.mapLinear(z, poolN, north, .02, WALK) : THREE.MathUtils.mapLinear(z, south, poolS, WALK, .02);
-  flat(mats.paving, [[-aveN, poolN], [aveN, poolN], [aveN, north], [-aveN, north]], slope);
-  flat(mats.paving, [[-SOUTH, south], [SOUTH, south], [SOUTH, -252], [FLARE, poolS], [-FLARE, poolS], [-SOUTH, -252]], slope);
+  // 大街兩側的水溝在平台邊收口：北面為橫向石溝和兩個鐵格沉井，南面為兩個鐵格沉井。溝寬和深度與大街相同。
+  const band = P.block('#cfc2a6'), drain = P.block('#aaa598'), pit = P.paint('#1b1d1e', .95), grate = P.paint('#7d868c', .55, .25), DIP = -.03, GUT = .2;
+  // 四邊形，自動朝向 to
+  function facet(mat, points, to) {
+    const [a, b, c, d] = points.map(p => new THREE.Vector3(...p)), n = b.clone().sub(a).cross(c.clone().sub(a)), list = n.dot(to) < 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
+    const g = new THREE.BufferGeometry().setFromPoints(list);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2));
+    g.computeVertexNormals();
+    set.add(mat, g, 0, 0, 0);
+  }
+  const up = new THREE.Vector3(0, 1, 0), level = (mat, x0, x1, z0, z1) => facet(mat, [[x0, slope(z0), z0], [x1, slope(z0), z0], [x1, slope(z1), z1], [x0, slope(z1), z1]], up);
+  const trough = (x0, x1, z) => { for (const s of [-1, 1]) facet(drain, [[x0, slope(z + s * GUT), z + s * GUT], [x1, slope(z + s * GUT), z + s * GUT], [x1, DIP, z], [x0, DIP, z]], up); };
+  // 沉井。side 為石框外緣至中心，lip 為石框寬，cross 為左右是否接橫溝
+  function sump(x, edge, dir, side, length, lip, cross) {
+    const at = v => edge + dir * v, w = side - lip, mid = at(length / 2), l = length / 2 - lip, top = slope(edge);
+    for (const s of [-1, 1]) {
+      facet(drain, [[x + s * GUT, top, at(0)], [x, DIP, at(0)], [x, DIP, at(lip)], [x + s * GUT, top, at(lip)]], up);
+      if (side > GUT) level(band, x + s * GUT, x + s * side, at(0), at(lip));
+      if (cross) { trough(x + s * w, x + s * side, mid); for (const q of [-1, 1]) level(band, x + s * w, x + s * side, mid + q * GUT, mid + q * l); }
+      else level(band, x + s * w, x + s * side, at(lip), at(length - lip));
+    }
+    level(band, x - side, x + side, at(length - lip), at(length));
+    // 井壁頂邊跟隨溝的斷面
+    const wall = (open, half, place, to) => { const line = open ? [[-half, top], [-GUT, top], [0, DIP], [GUT, top], [half, top]] : [[-half, top], [half, top]]; for (let i = 1; i < line.length; i++) if (line[i][0] - line[i - 1][0] > .001) facet(pit, [place(...line[i - 1]), place(...line[i]), place(line[i][0], -.3), place(line[i - 1][0], -.3)], to); };
+    wall(true, w, (u, y) => [x + u, y, at(lip)], new THREE.Vector3(0, 0, dir)); wall(false, w, (u, y) => [x + u, y, at(length - lip)], new THREE.Vector3(0, 0, -dir));
+    for (const s of [-1, 1]) wall(cross, l, (u, y) => [x + s * w, y, mid + u], new THREE.Vector3(-s, 0, 0));
+    facet(pit, [[x - w, -.3, mid - l], [x + w, -.3, mid - l], [x + w, -.3, mid + l], [x - w, -.3, mid + l]], up);
+    // 鐵格，頂面比石框低 6 毫米
+    const n = round(w * 2 / .062);
+    for (let i = 0; i < n; i++) set.box(grate, x - w + (i + .5) * w * 2 / n, top - .021, mid, .024, .03, l * 2);
+    for (const q of [-.5, .5]) set.box(grate, x, top - .024, mid + q * l, w * 2, .022, .03);
+  }
+  const CUT = .66, RIB = (CUT - GUT * 2) / 2, NX = 4.1, SX = 10.4, SUMP = .44, mouth = poolN + CUT;
+  for (const s of [1, -1]) sump(s * NX, poolN, 1, CUT / 2, CUT, .09, true);
+  for (const [a, b] of [[-aveN, -NX - CUT / 2], [-NX + CUT / 2, NX - CUT / 2], [NX + CUT / 2, aveN]]) {
+    level(band, a, b, poolN, poolN + RIB); trough(a, b, poolN + CUT / 2); level(band, a, b, mouth - RIB, mouth);
+  }
+  flat(mats.paving, [[-aveN, mouth], [aveN, mouth], [aveN, north], [-aveN, north]], slope);
+  for (const s of [1, -1]) sump(s * SX, poolS, -1, .24, SUMP, .05, false);
+  const notch = s => [[s * (SX + .24), poolS], [s * (SX + .24), poolS - SUMP], [s * (SX - .24), poolS - SUMP], [s * (SX - .24), poolS]];
+  flat(mats.paving, [[-SOUTH, south], [SOUTH, south], [SOUTH, -252], [FLARE, poolS], ...notch(1), ...notch(-1).reverse(), [-FLARE, poolS], [-SOUTH, -252]], slope);
   for (const [half, z] of [[aveN, north], [SOUTH, south]]) kerb([[-half, z], [half, z]], .34, WALK + .02, 0, 1.4);
   const [gNW, gNE, gSE, gSW] = town.garden;
   flat(lawn, [[aveN, poolN], gNE, gSE, [FLARE, poolS], [SOUTH, -252], [SOUTH, south], SE, NE, [aveN, north]], LAWN);
@@ -196,9 +238,9 @@ export async function build(kit) {
   // ---- 別墅
   flat(mats.paving, [[mx - mw / 2 - 2.6, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + md / 2 + 1.75]], ISLE + .1);
   kerb([[mx - mw / 2 - 2.6, mz - 1.3], [mx - mw / 2 - 2.6, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + 1.3]], .22, .34, ISLE - .2);
-  const house = kit.masonry();
+  const house = P.collect();
   const both = { add(mat, geo, ...place) { house.add(mat, geo.clone(), ...place); set.add(mat, geo, ...place); } };
-  buildMansion(kit, mats, both, mx, ISLE + .1, mz, cut, dressed);
+  buildMansion(kit, P, mats, both, mx, ISLE + .1, mz, cut, dressed);
   // 由平台走到水邊的石級
   for (let k = 0; k < 6; k++) for (const s of [-1, 1]) dressed(cut(1.18, .5, .45), mx + s * .6, ISLE + .08 - k * .15, mz - md / 2 - 1.95 - k * .4, 0);
 
@@ -213,7 +255,8 @@ export async function build(kit) {
   for (const s of [-1, 1]) lamps.push([s * (SOUTH + .75), -258], [s * (aveN + .75), -355.5]);
   for (const [x, z] of lamps) {
     set.add(mats.ironDark, kit.turned([[.2, 0], [.2, .12], [.13, .2], [.11, .55], [.14, .62], [.055, .72], [.045, 2.5], [.09, 2.56], [.05, 2.62], [.13, 2.74], [.17, 2.78]], 8), x, WALK, z);
-    set.add(mats.plaster, kit.turned([[.12, 0], [.17, .34]], 6), x, WALK + 2.79, z);
+    set.add(mats.pane, kit.turned([[.12, 0], [.17, .34]], 6), x, WALK + 2.79, z);
+    kit.addLamp(x, z, { y:WALK + 2.95, radius:12, color:'#ffb066', power:1 });
     for (let k = 0; k < 6; k++) set.add(mats.ironDark, new THREE.BoxGeometry(.025, .36, .025).translate(0, 0, .15), x, WALK + 2.96, z, 0, (k + .5) * PI / 3);
     set.add(mats.ironDark, kit.turned([[.24, 0], [.2, .06], [.07, .2], [.03, .22], [.05, .29], [.01, .38]], 6), x, WALK + 3.13, z);
   }
@@ -311,7 +354,7 @@ export async function build(kit) {
 
   // ---- 合併
   const solid = set.finish('garden-solid');
-  for (const mesh of solid.children) if ([lawn, sand, mats.paving].includes(mesh.material)) mesh.castShadow = false;
+  for (const mesh of solid.children) if ([ground, mats.paving].includes(mesh.material)) mesh.castShadow = false;
   group.add(solid, batch);
 
   // ---- 水面和倒影
@@ -323,24 +366,33 @@ export async function build(kit) {
     return d;
   } });
   group.add(pool.mesh);
-  const tones = new Map([[mats.plaster, '#f1eee6'], [mats.block, '#e2d6bd'], [mats.trim, '#e8dcc4'], [mats.tileOrange, '#d9743f'], [mats.glass, '#40576a'], [mats.wood, '#6f4f35']]), parts = [], tone = new THREE.Color();
+  // 倒影合成一個網格。樹葉貼圖的左下角為白色，房屋取該處，等於沒有貼圖。
+  const parts = [], tile = new THREE.Color('#d9743f').toArray(), paper = [.027, .975];
+  const even = (g, name, value) => { const n = g.attributes.position.count, k = value.length, a = new Float32Array(n * k); for (let i = 0; i < a.length; i++) a[i] = value[i % k]; g.setAttribute(name, new THREE.BufferAttribute(a, k)); };
   for (const mesh of house.finish('倒影').children) {
-    if (mesh.material === mats.ironDark) continue; // 欄杆太細，倒影看不出來
-    tone.set(tones.get(mesh.material));
-    const g = mesh.geometry, c = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < c.length; i += 3) tone.toArray(c, i);
-    g.deleteAttribute('uv');
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const g = mesh.geometry;
+    if (!g.attributes.color) even(g, 'color', tile);
+    if (!g.attributes.glow) even(g, 'glow', [0, 0, 0]);
+    g.deleteAttribute('finish');
+    even(g, 'uv', paper);
     parts.push(g);
   }
-  const leaves = plants.proxy(), image = [new THREE.Mesh(kit.mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors:true })),
-    new THREE.Mesh(kit.mergeGeometries(leaves.parts), new THREE.MeshLambertMaterial({ map:leaves.map, vertexColors:true, side:THREE.DoubleSide, alphaTest:.42 }))];
-  // 共用水面不含倒影，鏡像場景只有這兩個網格
-  pool.mirror.add(...image);
+  for (const [x, z] of lamps) {
+    const g = new THREE.BoxGeometry(.34, .36, .34).toNonIndexed().translate(x, WALK + 2.95, z);
+    even(g, 'color', [.9, .85, .7]); even(g, 'glow', new THREE.Color('#ffb066').multiplyScalar(6).toArray()); even(g, 'uv', paper);
+    parts.push(g);
+  }
+  const leaves = plants.proxy();
+  for (const p of leaves.parts) { const g = p.toNonIndexed(); even(g, 'glow', [0, 0, 0]); parts.push(g); }
+  const image = new THREE.MeshLambertMaterial({ map:leaves.map, vertexColors:true, side:THREE.DoubleSide, alphaTest:.42 });
+  image.onBeforeCompile = shader => glowInto(shader, kit, 'vec3(lampNow)');
+  pool.mirror.add(new THREE.Mesh(kit.mergeGeometries(parts), image));
+  for (const s of [-1, 1]) kit.addLamp(mx, mz + s * (md / 2 + 1), { y:3.2, radius:15, color:'#ffb066', power:.9 });
+  kit.addLamp(porch[0], mz, { y:3, radius:10, color:'#ffb066', power:.8 });
 
   const eye = new THREE.Vector3();
   return {
-    group,
+    group, solids:gardenSolids({ shore, isles, route, stairs, lamps, benches, oaks:plants.list, fence, town, DECK, ISLE, LAWN, aveN, FLARE, poolN, poolS }),
     update(dt, elapsed, camera) {
       if (!still) windClock.value = elapsed;
       plants.update(eye.set(camera.position.x - kit.TX, camera.position.y, camera.position.z - kit.TZ));
