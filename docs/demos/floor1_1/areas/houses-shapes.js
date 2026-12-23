@@ -1,0 +1,444 @@
+// 體塊和零件的形狀。零件的 +Z 向外，原點在牆面。
+import * as THREE from 'three';
+
+// ---- 體塊。頂點記錄「尺寸倍數 + 公尺偏移」，著色器按每塊的尺寸展開。
+// part：0 牆，1 平頂，2 壓頂石，3 山牆，4 屋瓦，5 簷底，6 木料，7 勒腳
+const SAMPLE = { w:10, h:6, d:9, rise:3 };
+function shell() {
+  const at = [], off = [], tag = [], normal = [];
+  const spread = v => [v[0] * SAMPLE.w / 2 + v[3], v[1] * SAMPLE.h + v[4] + (v[6] ?? 0) * SAMPLE.rise + (v[7] ?? 0) * SAMPLE.rise / (SAMPLE.d / 2), v[2] * SAMPLE.d / 2 + v[5]];
+  // 頂點：[x倍, y倍, z倍, x偏移, y偏移, z偏移, 屋脊倍數, 沿坡公尺]
+  function face(points, n, part, slope = 0) {
+    const p = points.map(v => new THREE.Vector3(...spread(v))), way = new THREE.Vector3(...n);
+    if (slope) way.multiply(new THREE.Vector3(1, SAMPLE.d / 2, SAMPLE.rise));
+    const cross = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0]));
+    const list = cross.dot(way) < 0 ? [...points].reverse() : points;
+    for (let i = 2; i < list.length; i++) for (const v of [list[0], list[i - 1], list[i]]) {
+      at.push(v[0], v[1], v[2]); off.push(v[3], v[4], v[5], v[7] ?? 0); tag.push(v[6] ?? 0, part, slope); normal.push(...n);
+    }
+  }
+  // 沿四邊走一圈的線腳。profile 為 [向外, 高]，base 為 0 從地面量起，為 1 從牆頂量起。
+  function ring(profile, base, part) {
+    for (let i = 1; i < profile.length; i++) {
+      const [a, y] = profile[i - 1], [b, t] = profile[i], l = Math.hypot(b - a, t - y), out = (t - y) / l, up = -(b - a) / l;
+      const p = Array.isArray(part) ? part[i - 1] : part;
+      for (const s of [1, -1]) {
+        face([[-1, base, s, -a, y, s * a], [1, base, s, a, y, s * a], [1, base, s, b, t, s * b], [-1, base, s, -b, t, s * b]], [0, up, s * out], p);
+        face([[s, base, -1, s * a, y, -a], [s, base, 1, s * a, y, a], [s, base, 1, s * b, t, b], [s, base, -1, s * b, t, -b]], [s * out, up, 0], p);
+      }
+    }
+  }
+  function walls(top) {
+    for (const s of [1, -1]) {
+      face([[-1, 0, s, 0, -.15, 0], [1, 0, s, 0, -.15, 0], [1, 1, s, 0, top, 0], [-1, 1, s, 0, top, 0]], [0, 0, s], 0);
+      face([[s, 0, -1, 0, -.15, 0], [s, 0, 1, 0, -.15, 0], [s, 1, 1, 0, top, 0], [s, 1, -1, 0, top, 0]], [s, 0, 0], 0);
+    }
+  }
+  function finish() {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute('aOff', new THREE.Float32BufferAttribute(off, 4));
+    g.setAttribute('aTag', new THREE.Float32BufferAttribute(tag, 3));
+    g.instanceCount = 0;
+    return g;
+  }
+  return { face, ring, walls, finish };
+}
+const lid = (m, y, off) => [[-m, 1, -m, off, y, off], [m, 1, -m, -off, y, off], [m, 1, m, -off, y, -off], [-m, 1, m, off, y, -off]];
+
+export function flatHouse(level) {
+  const s = shell();
+  s.walls(level ? -.05 : 0);
+  if (!level) { s.face(lid(1, 0, 0), [0, 1, 0], 1); return s.finish(); }
+  if (level === 1) s.ring([[.09, -.16], [.09, 0], [-.28, 0], [-.28, -.42]], 1, [2, 2, 0]);
+  else {
+    s.ring([[0, -.17], [.1, -.15], [.1, -.035], [.065, 0], [-.27, 0], [-.3, -.03], [-.26, -.12], [-.26, -.42]], 1, [2, 2, 2, 2, 2, 2, 0]);
+    s.ring([[0, -.66], [.05, -.6], [.05, -.5], [0, -.47]], 1, 2);
+    s.ring([[.055, -.15], [.055, .36], [0, .41]], 0, 7);
+  }
+  s.face(lid(1, -.42, level === 1 ? .28 : .26), [0, 1, 0], 1);
+  return s.finish();
+}
+
+export function gableHouse(level) {
+  const s = shell(), E = .42, G = .3, T = .13;
+  s.walls(0);
+  for (const e of [1, -1]) {
+    s.face([[e, 1, -1, 0, 0, 0], [e, 1, 1, 0, 0, 0], [e, 1, 0, 0, 0, 0, 1]], [e, 0, 0], 3);
+    const low = (x, y) => [x, 1, e, x * G, y, e * E, 0, -E], high = (x, y) => [x, 1, 0, x * G, y, 0, 1];
+    s.face([low(-1, T), low(1, T), high(1, T), high(-1, T)], [0, 1, e], 4, 1);
+    if (!level) continue;
+    s.face([low(-1, 0), low(1, 0), high(1, 0), high(-1, 0)], [0, -1, -e], 5, 1);
+    s.face([low(-1, 0), low(1, 0), low(1, T), low(-1, T)], [0, 0, e], 4);
+    for (const q of [1, -1]) s.face([low(q, -.03), high(q, -.03), high(q, T), low(q, T)], [q, 0, 0], level > 1 ? 6 : 5);
+  }
+  if (level > 1) {
+    // 屋脊瓦、簷椽、勒腳
+    const arc = Array.from({ length:6 }, (_, i) => { const t = i / 5 * Math.PI; return [Math.cos(t) * .19, Math.sin(t) * .15 + T - .03]; });
+    for (let i = 1; i < 6; i++) {
+      const [a, y] = arc[i - 1], [b, t] = arc[i], m = (i - .5) / 5 * Math.PI, v = (x, z, h) => [x, 1, 0, x * (G + .03), h, z, 1];
+      s.face([v(-1, a, y), v(1, a, y), v(1, b, t), v(-1, b, t)], [0, Math.sin(m), Math.cos(m)], 4);
+      for (const q of [1, -1]) s.face([v(q, a, y), v(q, b, t), v(q, 0, T - .03)], [q, 0, 0], 4);
+    }
+    for (const e of [1, -1]) for (let i = 0; i <= 9; i++) {
+      const k = i / 9 * 1.94 - .97, r = (dx, out, y) => [k, 1, e, dx, y, e * out, 0, -out];
+      s.face([r(-.05, .36, -.15), r(.05, .36, -.15), r(.05, .36, 0), r(-.05, .36, 0)], [0, 0, e], 6);
+      s.face([r(-.05, 0, -.15), r(.05, 0, -.15), r(.05, .36, -.15), r(-.05, .36, -.15)], [0, -1, 0], 6);
+      for (const q of [1, -1]) s.face([r(q * .05, 0, -.15), r(q * .05, .36, -.15), r(q * .05, .36, 0), r(q * .05, 0, 0)], [q, 0, 0], 6);
+    }
+    s.ring([[.055, -.15], [.055, .36], [0, .41]], 0, 7);
+  }
+  return s.finish();
+}
+
+// ---- 零件。color 為固定顏色，aMark = [染色方式, 光滑度]，染色 1 用 a 色，2 用 b 色。
+const STONE = '#e3d9c4', WOOD = '#7a5a3e', DARK = '#4b3829', IRON = '#4f5b65', GLASS = '#2b3c49';
+function maker() {
+  const at = [], normal = [], colour = [], mark = [], leaf = [], c = new THREE.Color(), e = new THREE.Euler(), m = new THREE.Matrix4();
+  function add(geo, hex, { tint = 0, gloss = 0, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, smooth = false, spray = false } = {}) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (!smooth) g.computeVertexNormals();
+    g.applyMatrix4(m.makeRotationFromEuler(e.set(rx, ry, rz)).setPosition(x, y, z));
+    c.set(hex);
+    const p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) { at.push(p.getX(i), p.getY(i), p.getZ(i)); normal.push(n.getX(i), n.getY(i), n.getZ(i)); colour.push(c.r, c.g, c.b); mark.push(tint, gloss); if (spray) leaf.push(g.attributes.uv.getX(i), g.attributes.uv.getY(i)); else leaf.push(.02, .98); }
+  }
+  // 長方體。略去指定的面：b 背、d 底、t 頂、s 兩側
+  function box(x, y, z, w, h, d, hex, more = {}) {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), skip = more.skip ?? 'b', n = g.attributes.normal, keep = [];
+    for (let i = 0; i < 36; i += 3) {
+      const a = n.getX(i), b = n.getY(i), q = n.getZ(i);
+      if (q < -.5 && skip.includes('b') || b < -.5 && skip.includes('d') || b > .5 && skip.includes('t') || Math.abs(a) > .5 && skip.includes('s')) continue;
+      for (let j = i; j < i + 3; j++) keep.push(g.attributes.position.getX(j), g.attributes.position.getY(j), g.attributes.position.getZ(j));
+    }
+    const slim = new THREE.BufferGeometry();
+    slim.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+    add(slim, hex, { ...more, x, y, z });
+  }
+  // 四邊形，逆時針為正面
+  function quad(a, b, c, d, hex, more) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+    add(g, hex, more);
+  }
+  const both = (a, b, c, d, hex, more) => { quad(a, b, c, d, hex, more); quad(d, c, b, a, hex, more); };
+  const drum = (x, y, z, r, h, hex, sides = 8, top = r, more = {}) => add(new THREE.CylinderGeometry(top, r, h, sides, 1, more.open ?? false), hex, { ...more, x, y:y + h / 2, z });
+  // 一叢葉或花
+  function bush(x, y, z, r, h, d, count, hex, seed, more = {}) {
+    let k = seed;
+    const rnd = () => { k = Math.sin(k * 91.7 + 12.9898) * 43758.5453; k -= Math.floor(k); return k; };
+    for (let i = 0; i < count; i++) {
+      const t = rnd() * 6.3, q = Math.sqrt(rnd()), size = more.size ?? .1;
+      const g = new THREE.OctahedronGeometry(size * (.7 + rnd() * .7), 0).scale(1.1, .7, 1);
+      add(g, hex, { ...more, x:x + Math.cos(t) * q * r, y:y + rnd() * h, z:z + Math.sin(t) * q * d, rx:rnd() * 3, ry:rnd() * 3 });
+    }
+  }
+  function finish(sprays = false) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute('aTint', new THREE.Float32BufferAttribute(colour, 3));
+    g.setAttribute('aMark', new THREE.Float32BufferAttribute(mark, 2));
+    if (sprays) g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(leaf, 2));
+    g.instanceCount = 0;
+    return g;
+  }
+  return { add, box, quad, both, drum, bush, finish };
+}
+// 牆洞的四個側面，向內 depth
+function reveal(m, w, h, depth, hex, floorToo = true) {
+  const x = w / 2, o = { tint:1 };
+  m.quad([-x, h, -depth], [-x, h, 0], [-x, 0, 0], [-x, 0, -depth], hex, o);
+  m.quad([x, h, 0], [x, h, -depth], [x, 0, -depth], [x, 0, 0], hex, o);
+  m.quad([-x, h, -depth], [x, h, -depth], [x, h, 0], [-x, h, 0], hex, o);
+  if (floorToo) m.quad([-x, 0, 0], [x, 0, 0], [x, 0, -depth], [-x, 0, -depth], hex, o);
+}
+
+const CROWN = [[0, 3.1, 0, 1.1, 17], [.85, 2.75, .2, .75, 10], [-.75, 2.8, -.3, .8, 11], [.1, 2.7, .85, .72, 10], [-.1, 2.85, -.85, .7, 10], [.15, 3.85, .05, .7, 11]];
+
+export const PARTS = {
+  // 寬 1、高 1.2 的窗，原點在窗台中央
+  window() {
+    const m = maker(), D = .24;
+    reveal(m, 1.02, 1.21, D, '#c9c5bb');
+    m.quad([-.5, 0, -.19], [.5, 0, -.19], [.5, 1.2, -.19], [-.5, 1.2, -.19], GLASS, { gloss:1 });
+    for (const s of [1, -1]) {
+      const a = s * .44, b = s * .2, l = Math.min(a, b), r = Math.max(a, b);
+      m.quad([l, .06, -.186], [r, .06, -.186], [s > 0 ? r : r + .06, 1.14, -.186], [s > 0 ? l - .06 : l, 1.14, -.186], '#c4c6bd', { tint:2, gloss:.6 });
+      m.box(s * .47, .6, -.15, .07, 1.2, .09, WOOD);
+    }
+    m.box(0, 1.165, -.15, .9, .07, .09, WOOD); m.box(0, .035, -.15, .9, .07, .09, WOOD);
+    m.box(0, .6, -.155, .055, 1.1, .07, WOOD); m.box(0, .78, -.16, .9, .04, .05, WOOD, { skip:'bs' });
+    m.box(0, -.05, .02, 1.26, .1, .2, STONE, { rx:.06 });
+    m.box(0, 1.27, .012, 1.22, .14, .07, STONE);
+    return m.finish();
+  },
+  shutters() {
+    const m = maker();
+    for (const s of [1, -1]) {
+      const x = s * .76;
+      m.box(x, .6, .03, .47, 1.2, .045, '#ffffff', { tint:1 });
+      for (const y of [.16, 1.04]) m.box(x, y, .062, .43, .08, .025, '#cdcdcd', { tint:1, skip:'bs' });
+      for (const q of [-.1, .1]) m.box(x + q, .6, .054, .014, 1.12, .006, '#777777', { tint:1, skip:'bdts' });
+      for (const y of [.26, .94]) m.box(s * .56, y, .064, .14, .035, .03, IRON, { skip:'bs' });
+    }
+    return m.finish();
+  },
+  hood() {
+    const m = maker(), g = new THREE.Shape([[-.68, 0], [.68, 0], [.68, .08], [0, .36], [-.68, .08]].map(p => new THREE.Vector2(...p)));
+    m.add(new THREE.ExtrudeGeometry(g, { depth:.15, bevelEnabled:false }), STONE);
+    for (const s of [1, -1]) m.box(s * .56, -.1, .05, .1, .2, .1, STONE);
+    return m.finish();
+  },
+  // 寬 1.1、高 2.1 的門
+  door() {
+    const m = maker(), D = .26;
+    reveal(m, 1.12, 2.11, D, '#c4bfb3', false);
+    for (let i = 0; i < 5; i++) m.box((i - 2) * .212, 1.02, -.2, .2, 2.04, .06 + (i % 2) * .012, ['#ffffff', '#e2e2e2', '#f3f3f3', '#dadada', '#eeeeee'][i], { tint:1 });
+    for (const y of [.42, 1.62]) m.box(-.08, y, -.155, .84, .07, .03, IRON);
+    m.add(new THREE.TorusGeometry(.055, .013, 4, 8), '#b98f4a', { x:.36, y:1.02, z:-.14, gloss:.7 });
+    for (const s of [1, -1]) {
+      m.box(s * .66, 1.02, .03, .2, 2.14, .12, STONE);
+      m.box(s * .66, .17, .045, .25, .34, .16, '#d2c7b0');
+    }
+    m.box(0, 2.2, .035, 1.62, .22, .14, STONE); m.box(0, 2.34, .07, 1.74, .07, .24, '#d8ceb8');
+    m.box(0, .045, .05, 1.5, .15, .66, '#cbc1ad'); m.box(0, .02, .32, 1.8, .1, .6, '#bfb6a4');
+    return m.finish();
+  },
+  // 寬 2.4 的店面，貼在牆外
+  shop() {
+    const m = maker();
+    m.box(0, .42, .1, 2.3, .84, .2, '#e6e6e6', { tint:1 });
+    m.quad([-1.05, .86, .06], [1.05, .86, .06], [1.05, 2.05, .06], [-1.05, 2.05, .06], '#33475a', { gloss:1 });
+    m.quad([-1, .9, .066], [1, .9, .066], [1, 1.2, .066], [-1, 1.2, .066], '#b99058', { gloss:.4 });
+    for (const x of [-1.1, -.37, .37, 1.1]) m.box(x, 1.45, .12, Math.abs(x) > 1 ? .13 : .06, 1.26, .16, '#ffffff', { tint:1 });
+    m.box(0, 1.7, .1, 2.1, .05, .09, '#ffffff', { tint:1, skip:'bs' });
+    m.box(0, .89, .24, 2.4, .08, .42, WOOD); m.box(0, 2.2, .12, 2.4, .3, .22, '#ffffff', { tint:1 });
+    m.box(0, 2.2, .235, 1.7, .19, .03, '#f1e3c0');
+    for (let i = 0; i < 4; i++) m.box(-.78 + i * .52, .42, .205, .4, .58, .03, '#cfcfcf', { tint:1 });
+    for (let i = 0; i < 7; i++) m.add(new THREE.OctahedronGeometry(.075), ['#d9543a', '#e8a63a', '#7fae48'][i % 3], { x:-.9 + i * .3, y:.99, z:.28 + (i % 2) * .08, ry:i });
+    return m.finish();
+  },
+  // 寬 2.4、伸出 1.35 的布簷，原點在上緣
+  awning() {
+    const m = maker(), n = 8, w = 2.5 / n;
+    for (let i = 0; i < n; i++) {
+      const a = -1.25 + i * w, b = a + w, hex = i % 2 ? '#ffffff' : '#fdf6e6', o = i % 2 ? { tint:1 } : {};
+      m.both([a, -.42, 1.35], [b, -.42, 1.35], [b, .1, 0], [a, .1, 0], hex, o);
+      m.both([a + w * .12, -.66, 1.36], [b - w * .12, -.66, 1.36], [b, -.42, 1.352], [a, -.42, 1.352], hex, o);
+    }
+    for (const s of [1, -1]) m.box(s * 1.2, -.42, .67, .03, .03, 1.34, IRON, { skip:'' });
+    m.box(0, -.43, 1.33, 2.5, .035, .035, IRON, { skip:'' });
+    return m.finish();
+  },
+  balcony() {
+    const m = maker();
+    m.box(0, -.07, .42, 2, .14, .84, STONE); m.box(0, .02, .44, 2.1, .05, .9, '#d3c8b2');
+    for (const s of [-.75, .75]) { m.box(s, -.24, .2, .16, .24, .4, STONE); m.box(s, -.4, .1, .16, .14, .2, STONE); }
+    for (let i = 0; i <= 10; i++) m.box(-.96 + i * .192, .45, .83, .026, .84, .026, IRON, { skip:'dt' });
+    for (const s of [1, -1]) { for (let i = 0; i < 4; i++) m.box(s * .96, .45, .14 + i * .19, .026, .84, .026, IRON, { skip:'dt' }); m.box(s * .96, .88, .42, .05, .045, .84, IRON); }
+    m.box(0, .88, .83, 1.97, .045, .05, IRON, { skip:'' });
+    m.box(0, .17, .69, 1.5, .2, .2, '#b9734a', { skip:'' });
+    m.bush(0, .28, .7, .74, .14, .1, 14, '#5d9a48', 1.3); m.bush(0, .38, .72, .74, .1, .1, 9, '#ffffff', 2.7, { tint:1, size:.065 });
+    return m.finish();
+  },
+  hatch() {
+    const m = maker();
+    m.box(0, .52, .03, .96, 1.12, .06, STONE);
+    for (const s of [1, -1]) { m.box(s * .2, .52, .07, .37, .9, .05, '#ffffff', { tint:1 }); for (const y of [.2, .84]) m.box(s * .22, y, .1, .3, .04, .02, IRON); }
+    m.box(0, -.06, .07, 1.1, .08, .16, STONE);
+    return m.finish();
+  },
+  chimney() {
+    const m = maker();
+    m.box(0, .75, 0, .78, 1.7, .62, '#f2f2f2', { tint:1, skip:'d' });
+    m.box(0, 1.35, 0, .86, .08, .7, STONE, { skip:'' }); m.box(0, 1.64, 0, .94, .13, .78, STONE, { skip:'' });
+    for (const s of [1, -1]) m.drum(s * .19, 1.7, 0, .13, .34, '#c86f43', 6, .1);
+    return m.finish();
+  },
+  dormer() {
+    const m = maker(), D = 1.5;
+    m.box(0, .25, -.55, 1.3, 1.5, D, '#ffffff', { tint:1, skip:'bdt' });
+    m.quad([-.33, .15, .206], [.33, .15, .206], [.33, .85, .206], [-.33, .85, .206], GLASS, { gloss:1 });
+    m.box(0, .5, .215, .05, .7, .03, STONE); m.box(0, .1, .24, .84, .08, .14, STONE); m.box(0, .89, .22, .8, .08, .08, STONE);
+    for (const s of [1, -1]) m.box(s * .37, .5, .22, .08, .74, .06, STONE);
+    m.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-.65, 1, .2, .65, 1, .2, 0, 1.5, .2], 3)), '#ffffff', { tint:1 });
+    for (const s of [1, -1]) {
+      const e = [s * .84, .9], a = [0, 1.55];
+      const q = [[e[0], e[1], .38], [e[0], e[1], -2.1], [a[0], a[1], -2.1], [a[0], a[1], .38]];
+      s > 0 ? m.quad(...q, '#ffffff', { tint:2 }) : m.quad(...q.reverse(), '#ffffff', { tint:2 });
+      const f = [[e[0], e[1] - .1, .38], [a[0], a[1] - .1, .38], [a[0], a[1], .38], [e[0], e[1], .38]];
+      s < 0 ? m.quad(...f, '#d8d8d8', { tint:2 }) : m.quad(...f.reverse(), '#d8d8d8', { tint:2 });
+    }
+    return m.finish();
+  },
+  pergola() {
+    const m = maker();
+    for (const x of [-1.5, 1.5]) for (const z of [-1.15, 1.15]) m.box(x, 1.1, z, .12, 2.2, .12, WOOD, { skip:'dt' });
+    for (const z of [-1.15, 1.15]) m.box(0, 2.24, z, 3.5, .13, .12, WOOD, { skip:'' });
+    for (let i = 0; i < 7; i++) m.box(-1.5 + i * .5, 2.35, 0, .08, .09, 2.8, WOOD, { skip:'' });
+    m.both([-1.6, 2.42, 1.3], [.4, 2.42, 1.3], [.4, 2.42, -1.3], [-1.6, 2.42, -1.3], '#ffffff', { tint:1 });
+    m.bush(1, 2.42, 0, .6, .25, 1.1, 26, '#6aa54c', 4.1, { size:.2 });
+    m.box(-.4, .72, 0, 1.3, .06, .7, WOOD, { skip:'' }); for (const s of [1, -1]) { m.box(-.4 + s * .5, .35, 0, .08, .7, .5, DARK, { skip:'dt' }); m.box(-.4, .42, s * .62, 1.2, .05, .26, WOOD, { skip:'' }); m.box(-.4, .2, s * .62, .9, .4, .08, DARK, { skip:'' }); }
+    return m.finish();
+  },
+  laundry() {
+    const m = maker();
+    for (const x of [-1.55, 1.55]) { m.box(x, .95, 0, .08, 1.9, .08, WOOD, { skip:'d' }); m.box(x, 1.8, 0, .06, .06, .7, WOOD, { skip:'' }); }
+    for (const z of [-.28, .28]) {
+      m.box(0, 1.82, z, 3.1, .015, .015, '#d8d2c2', { skip:'s' });
+      let x = -1.35;
+      [[.5, .8, 1], [.36, .55, 0], [.62, .95, 0], [.42, .6, 2], [.5, .75, 0]].forEach(([w, h, tint], i) => {
+        const k = z > 0 ? 1 : .85, b = .05 * (i % 2 ? 1 : -1);
+        m.both([x, 1.81 - h * k, z + b], [x + w * .96, 1.81 - h * k, z - b], [x + w, 1.81, z], [x, 1.81, z], '#f6f4ee', { tint });
+        x += w + .07;
+      });
+    }
+    return m.finish();
+  },
+  pots() {
+    const m = maker();
+    m.box(0, .19, 0, .98, .36, .42, '#c07a52', { skip:'' }); m.box(0, .37, 0, 1.06, .07, .5, '#cf8a5f', { skip:'d' });
+    m.bush(0, .42, 0, .46, .26, .2, 10, '#5f9d49', 7.7, { size:.15 }); m.bush(0, .56, .03, .46, .16, .2, 7, '#ffffff', 5.2, { tint:1, size:.07 });
+    return m.finish();
+  },
+  crates() {
+    const m = maker();
+    const crate = (x, y, z, s, ry) => {
+      m.box(x, y + s / 2, z, s, s, s, '#a57b4e', { skip:'d', ry });
+      for (const q of [.1, .9]) m.box(x, y + s * q, z, s * 1.05, s * .13, s * 1.05, '#8a623c', { skip:'', ry });
+    };
+    crate(-.42, 0, 0, .62, .1); crate(-.36, .62, .02, .46, .5);
+    m.drum(.36, 0, .05, .25, .4, '#94683f', 9, .31); m.drum(.36, .4, .05, .31, .4, '#94683f', 9, .25);
+    for (const y of [.12, .62]) m.drum(.36, y, .05, .3, .06, IRON, 9, .3);
+    m.drum(.36, .8, .05, .22, .012, '#5f442c', 9);
+    m.drum(.02, 0, .55, .2, .3, '#c9a56c', 7, .26); m.bush(.02, .32, .55, .19, .08, .19, 9, '#ffffff', 3.3, { tint:2, size:.075 });
+    return m.finish();
+  },
+  lantern() {
+    const m = maker();
+    m.box(0, .3, .02, .1, .34, .04, IRON); m.box(0, .42, .2, .03, .03, .38, IRON);
+    m.drum(0, .02, .36, .07, .26, '#ffe2a0', 6, .1, { gloss:.8 }); m.drum(0, .28, .36, .14, .1, IRON, 6, .02); m.drum(0, -.02, .36, .06, .05, IRON, 6, .08);
+    for (let i = 0; i < 3; i++) m.box(Math.cos(i * 2.1) * .09, .15, .36 + Math.sin(i * 2.1) * .09, .018, .27, .018, IRON, { skip:'dt' });
+    return m.finish();
+  },
+  ivy() {
+    const m = maker();
+    let k = .37;
+    const rnd = () => { k = Math.sin(k * 91.7 + 12.9898) * 43758.5453; k -= Math.floor(k); return k; };
+    for (let i = 0; i < 150; i++) {
+      const stem = Math.floor(rnd() * 6), reach = [3.6, 4.7, 3.1, 5, 4.2, 2.7][stem], t = rnd() ** 1.25, y = t * reach;
+      const x = (stem / 5 - .5) * 1.5 * (.4 + .6 * t) + Math.sin(t * 8 + stem * 2) * .2 + (rnd() - .5) * (.75 - .45 * t);
+      m.add(new THREE.CircleGeometry(.16 + rnd() * .12, 4), ['#5f9a46', '#4b8239', '#78ad50'][Math.floor(rnd() * 3)], { x, y:y + .06, z:.07 + rnd() * .15, rx:-.5 + rnd() * .5, ry:(rnd() - .5) * 1.1, rz:rnd() * 6 });
+    }
+    return m.finish();
+  },
+  band() { const m = maker(); m.box(0, .06, .02, 1, .13, .1, STONE); m.box(0, .145, .035, 1, .045, .15, '#ece3d0'); return m.finish(); },
+  pipe() {
+    const m = maker();
+    m.drum(0, .12, .1, .05, 2.9, IRON, 6, .05, { open:true }); m.box(0, 2.98, .1, .2, .1, .18, IRON); m.box(0, .08, .16, .1, .08, .22, IRON, { rx:.5 });
+    for (const y of [.7, 1.7, 2.6]) m.box(0, y, .08, .15, .035, .16, IRON);
+    return m.finish();
+  },
+  // 長 1.5 的路緣石，沿 X
+  kerb() {
+    const m = maker(), s = new THREE.Shape([[-.13, -.06], [.13, -.06], [.13, .1], [.09, .14], [-.09, .14], [-.13, .1]].map(p => new THREE.Vector2(...p)));
+    m.add(new THREE.ExtrudeGeometry(s, { depth:1.47, bevelEnabled:false }).translate(0, 0, -.735).rotateY(Math.PI / 2), '#cfc5b0', { tint:1 });
+    return m.finish();
+  },
+  tree() {
+    const m = maker();
+    m.drum(0, 0, 0, .19, 1.9, '#80634a', 7, .11); m.add(new THREE.CylinderGeometry(.04, .08, 1.3, 5), '#80634a', { x:.32, y:2.1, rz:-.7 }); m.add(new THREE.CylinderGeometry(.04, .08, 1.2, 5), '#80634a', { x:-.26, y:2.15, z:.12, rz:.6 });
+    for (let i = 0; i < 10; i++) { const t = i * .628; m.box(Math.cos(t) * .8, .1, Math.sin(t) * .8, .5, .24, .2, '#cbbfa8', { skip:'d', ry:-t + Math.PI / 2 }); }
+    m.drum(0, .12, 0, .74, .03, '#7a6248', 10);
+    // 葉片朝外散開，法線取自樹冠中心，明暗才會像一團
+    let k = .61;
+    const rnd = () => { k = Math.sin(k * 91.7 + 12.9898) * 43758.5453; k -= Math.floor(k); return k; }, out = new THREE.Vector3(), turn = new THREE.Quaternion(), axis = new THREE.Vector3(0, 1, 0);
+    for (const [x, y, z, r, n] of CROWN) for (let i = 0; i < n; i++) {
+      const h = 1 - (i + .5) / n * 1.75, t = i * 2.4 + x * 5, q = Math.sqrt(Math.max(0, 1 - h * h));
+      out.set(Math.cos(t) * q, h, Math.sin(t) * q);
+      const size = 1.05 + rnd() * .4, g = new THREE.PlaneGeometry(size, size).translate(0, size * .28, 0).rotateX(-.75 + rnd() * .5).rotateZ(rnd() - .5).applyQuaternion(turn.setFromUnitVectors(axis, out)).toNonIndexed();
+      const p = g.attributes.position, nn = g.attributes.normal;
+      for (let j = 0; j < p.count; j++) {
+        p.setXYZ(j, x + out.x * r * .72 + p.getX(j), y + out.y * r * .66 + p.getY(j), z + out.z * r * .72 + p.getZ(j));
+        const v = new THREE.Vector3(p.getX(j), (p.getY(j) - 2.7) * .8 + .35, p.getZ(j)).normalize(); nn.setXYZ(j, v.x, v.y, v.z);
+      }
+      const deep = .60 + .26 * Math.min(1, Math.max(0, (y + out.y * r - 2.1) / 1.9));
+      m.add(g, new THREE.Color(deep, deep, deep * .94), { tint:1, smooth:true, spray:true });
+    }
+    return m.finish(true);
+  },
+  well() {
+    const m = maker();
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 10; i++) { const t = (i + j * .5) * .628; m.box(Math.cos(t) * .82, .14 + j * .27, Math.sin(t) * .82, .5, .25, .27, ['#d9cfba', '#cabfa8', '#e2d8c4'][(i + j) % 3], { skip:'', ry:-t + Math.PI / 2 }); }
+    m.drum(0, .3, 0, .7, .02, '#3e6b7c', 12, .7, { gloss:.9 });
+    for (const s of [1, -1]) m.box(s * .85, 1.2, 0, .13, 2.4, .13, WOOD, { skip:'d' });
+    m.box(0, 1.75, 0, 1.7, .1, .1, WOOD, { skip:'' }); m.box(0, 1.25, 0, .02, 1, .02, '#d2c29a', { skip:'dt' }); m.drum(0, .62, 0, .13, .24, '#8d653e', 8, .17);
+    for (const s of [1, -1]) m.box(0, 2.46, s * .36, 2.3, .07, .95, '#cf6c3f', { skip:'', rx:s * .55 });
+    return m.finish();
+  },
+};
+
+// 遠處的簡化版，和近版共用同一份資料。[改用的距離, 形狀]
+export const PLAIN = {
+  window:[52, () => {
+    const m = maker();
+    reveal(m, 1.02, 1.21, .24, '#c9c5bb', false);
+    m.quad([-.5, 0, -.15], [.5, 0, -.15], [.5, 1.2, -.15], [-.5, 1.2, -.15], WOOD);
+    for (const s of [1, -1]) {
+      const l = s > 0 ? .03 : -.44, r = l + .41, c = s > 0 ? .22 : -.44;
+      m.quad([l, .07, -.14], [r, .07, -.14], [r, 1.13, -.14], [l, 1.13, -.14], GLASS, { gloss:1 });
+      m.quad([c, .07, -.134], [c + .22, .07, -.134], [c + .22, 1.13, -.134], [c, 1.13, -.134], '#c4c6bd', { tint:2, gloss:.6 });
+    }
+    m.box(0, -.05, .02, 1.26, .1, .2, STONE, { skip:'bs' }); m.box(0, 1.27, .012, 1.22, .14, .07, STONE, { skip:'bst' });
+    return m.finish();
+  }],
+  shutters:[52, () => {
+    const m = maker();
+    for (const s of [1, -1]) m.box(s * .76, .6, .03, .47, 1.2, .045, '#f2f2f2', { tint:1, skip:'bd' });
+    return m.finish();
+  }],
+  pots:[34, () => {
+    const m = maker();
+    m.box(0, .19, 0, .98, .36, .42, '#c07a52', { skip:'d' });
+    m.bush(0, .46, 0, .36, .16, .12, 4, '#5f9d49', 7.7, { size:.27 }); m.bush(0, .64, .03, .42, .08, .14, 4, '#ffffff', 5.2, { tint:1, size:.09 });
+    return m.finish();
+  }],
+  crates:[45, () => {
+    const m = maker();
+    m.box(-.42, .31, 0, .64, .62, .64, '#9f774b', { skip:'d', ry:.1 }); m.box(-.36, .85, .02, .47, .46, .47, '#9f774b', { skip:'d', ry:.5 });
+    m.drum(.36, 0, .05, .28, .8, '#8b623c', 6, .28); m.drum(.02, 0, .55, .2, .34, '#c9a56c', 5, .24);
+    return m.finish();
+  }],
+  balcony:[62, () => {
+    const m = maker();
+    m.box(0, -.05, .42, 2, .2, .86, STONE);
+    for (let i = 0; i <= 5; i++) { const x = -.96 + i * .384; m.both([x - .022, 0, .83], [x + .022, 0, .83], [x + .022, .88, .83], [x - .022, .88, .83], IRON); }
+    m.box(0, .88, .83, 1.97, .05, .05, IRON, { skip:'' }); for (const s of [1, -1]) m.box(s * .96, .88, .42, .05, .05, .84, IRON);
+    m.box(0, .2, .69, 1.5, .24, .2, '#8f8a4c', { skip:'d' });
+    return m.finish();
+  }],
+  tree:[95, () => {
+    const m = maker();
+    m.drum(0, 0, 0, .19, 2.4, '#80634a', 4, .12, { open:true });
+    [[0, 3.2, 0, 1.55, 1.25], [.8, 2.75, .45, .95, .8], [-.75, 2.8, -.3, 1, .85]].forEach(([x, y, z, r, h], i) => {
+      const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, n = g.attributes.normal;
+      for (let j = 0; j < p.count; j++) n.setXYZ(j, p.getX(j), p.getY(j) + .2, p.getZ(j));
+      m.add(g.scale(r, h, r), ['#d2d2c6', '#bebeb2', '#c8c8bc'][i], { tint:1, x, y, z, ry:i, smooth:true });
+    });
+    return m.finish();
+  }],
+  chimney:[105, () => {
+    const m = maker();
+    m.box(0, .75, 0, .78, 1.7, .62, '#f2f2f2', { tint:1, skip:'d' }); m.box(0, 1.64, 0, .94, .13, .78, STONE, { skip:'d' });
+    for (const s of [1, -1]) m.drum(s * .19, 1.7, 0, .13, .34, '#c86f43', 3, .1, { open:true });
+    return m.finish();
+  }],
+  awning:[80, () => {
+    const m = maker();
+    for (let i = 0; i < 4; i++) { const a = -1.25 + i * .625, b = a + .625, o = i % 2 ? { tint:1 } : {}, h = i % 2 ? '#ffffff' : '#fdf6e6'; m.quad([a, -.6, 1.35], [b, -.6, 1.35], [b, .1, 0], [a, .1, 0], h, o); }
+    m.quad([-1.25, .1, 0], [1.25, .1, 0], [1.25, -.6, 1.35], [-1.25, -.6, 1.35], '#e0e0e0', { tint:1 });
+    return m.finish();
+  }],
+};

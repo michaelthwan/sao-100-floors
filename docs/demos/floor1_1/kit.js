@@ -1,0 +1,59 @@
+// 六區共用的座標、材質和建模工具。單位為公尺，北為 Z 負向。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { masonry, roundHead } from '../floor-001/architecture.js';
+import { ashlar, cutStone, limewash, shingle, faceted, turned, spireShape, stoneCutter } from '../floor-001/fabric.js?v=2';
+
+export function randomizer(seed) {
+  return () => {
+    seed = seed + 0x6d2b79f5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+export function createKit(base) {
+  const { town, places } = base.plan, [TX, TZ] = town.at;
+  const cache = new Map();
+  // 同一名稱只建立一次。各區用同一個材質，顏色才會一致。
+  const once = (name, make) => () => { if (!cache.has(name)) cache.set(name, make()); return cache.get(name); };
+  const std = (color, roughness, metalness = 0, more = {}) => () => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
+  const mats = {
+    wallStone:once('wallStone', () => ashlar('#cdbf9f', 1.5, .7)),      // 城牆、城門
+    paleStone:once('paleStone', () => ashlar('#e6dcc4', 1.2, .55)),     // 迴廊、鐘塔、石欄
+    darkStone:once('darkStone', () => ashlar('#8c8a86', 1.2, .55)),     // 基座、排水邊
+    paving:once('paving', () => ashlar('#e2d6bf', .9, .9)),             // 大路和廣場地面，方形石板
+    kerb:once('kerb', () => ashlar('#c9bca2', 1.1, .5)),
+    plaster:once('plaster', () => limewash('#f1eee6')),                 // 房屋主牆
+    plasterWarm:once('plasterWarm', () => limewash('#eadfca')),
+    plasterGrey:once('plasterGrey', () => limewash('#d5d6d3')),
+    tileOrange:once('tileOrange', () => shingle('#d9743f')),
+    tileRed:once('tileRed', () => shingle('#c4603a')),
+    roofWhite:once('roofWhite', () => limewash('#f4f2ec')),             // 平屋頂
+    roofGrey:once('roofGrey', () => limewash('#cfceca')),
+    iron:once('iron', std('#5d6973', .46, .55)),                        // 黑鐵宮外牆
+    ironDark:once('ironDark', std('#3b444d', .42, .7)),
+    ironPale:once('ironPale', std('#8d9aa1', .38, .5)),                 // 圓頂
+    brass:once('brass', std('#c79a4b', .34, .85)),
+    wood:once('wood', std('#6f4f35', .85)),
+    woodDark:once('woodDark', std('#4a3526', .88)),
+    glass:once('glass', std('#2c3f4d', .18, .3)),
+    grass:once('grass', std('#7db855', .95)),
+    hedge:once('hedge', std('#4d8a3c', .95)),
+    earth:once('earth', std('#9b8465', .97)),
+  };
+  let shadowAsked = false;
+  return {
+    THREE, ...base, town, places, mats, randomizer, mergeGeometries,
+    masonry, roundHead, ashlar, cutStone, limewash, shingle, faceted, turned, spireShape, stoneCutter,
+    // 廣場中心的世界座標，和主要尺寸
+    TX, TZ, R:town.radius, plazaR:town.plaza, aveN:town.aveN, aveS:town.aveS, poolN:town.poolN, poolS:town.poolS,
+    // 以廣場為原點的群組。areas 內的模型都放在這裡，不必自己加 TX、TZ。
+    townGroup() { const g = new THREE.Group(); g.position.set(TX, 0, TZ); return g; },
+    // 載入完成或顯示內容改變後呼叫，下一幀重算陰影。不要每幀呼叫。
+    refreshShadow() { shadowAsked = true; },
+    takeShadowRequest() { const asked = shadowAsked; shadowAsked = false; return asked; },
+    phone:matchMedia('(pointer:coarse)').matches,
+  };
+}
