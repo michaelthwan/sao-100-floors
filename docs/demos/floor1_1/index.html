@@ -13,6 +13,9 @@ nav { position:fixed; top:max(10px,env(safe-area-inset-top)); left:10px; right:1
 nav strong { margin-right:8px; text-shadow:0 1px 5px #0b2436 }
 button,select { pointer-events:auto; height:34px; padding:0 11px; border:1px solid #ffffff85; border-radius:7px; background:#102f49e6; color:white; font:600 13px system-ui,sans-serif; cursor:pointer }
 button[aria-pressed=true] { background:#ffdb91; color:#153a51 }
+.slide { display:flex; align-items:center; gap:7px; height:32px; padding:0 11px; border:1px solid #ffffff85; border-radius:7px; background:#102f49e6; font:600 13px system-ui,sans-serif; pointer-events:auto }
+.slide input { width:96px; accent-color:#ffdb91; cursor:pointer }
+.slide output { width:2em; text-align:right; font-variant-numeric:tabular-nums }
 #stats { position:fixed; top:58px; right:10px; width:230px; padding:10px 14px; border-radius:7px; background:#081e2de8; color:#cae0e6; font:12px/1.7 system-ui,sans-serif; pointer-events:none }
 #stats div { display:flex; justify-content:space-between }
 #stats b { color:white; font-variant-numeric:tabular-nums }
@@ -22,13 +25,15 @@ button[aria-pressed=true] { background:#ffdb91; color:#153a51 }
 @media (max-width:760px) { #stats { top:auto; right:auto; left:10px; bottom:16px; width:170px; padding:7px 11px } }
 @media (pointer:coarse) { #pad { display:grid } #hint { display:none } }
 [hidden] { display:none!important }
-dialog { width:min(900px,94vw); height:min(960px,94dvh); padding:0; border:0; border-radius:10px; background:#faf9f4; overflow:hidden }
+@media (max-width:760px) { dialog#plan { height:86dvh; overflow:auto } dialog#plan #map { width:820px } dialog#plan > button { position:fixed; right:6vw; top:9dvh } }
+dialog { width:min(900px,94vw); height:fit-content; padding:0; border:0; border-radius:10px; background:#faf9f4; overflow:hidden }
 dialog::backdrop { background:#08192688 }
-#map { position:relative; height:100%; aspect-ratio:3600/3870; max-width:100%; margin:auto; cursor:crosshair }
+#map { position:relative; width:min(100%,min(960px,94dvh)*.93); aspect-ratio:3600/3870; margin:auto; cursor:crosshair }
 #map img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
 #map i { position:absolute; width:14px; height:14px; margin:-10px; border:3px solid white; border-radius:50%; background:#e13625; box-shadow:0 0 0 6px #ef442b40 }
 dialog button { position:absolute; right:10px; top:10px; z-index:1 }
 </style>
+<link rel="stylesheet" href="play/play.css?v=3">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -43,6 +48,7 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
   <select id="spot" aria-label="前往"></select>
   <select id="hour" aria-label="時間"></select>
   <select id="quality" aria-label="畫質"></select>
+  <label class="slide">動態模糊<input id="motion" type="range" min="0" max="100" step="5"><output id="motion-value" for="motion"></output></label>
   <button id="fly" type="button" aria-pressed="true" title="F">飛行</button>
   <button id="sound" type="button" aria-pressed="false" hidden>聲音</button>
   <button id="map-open" type="button" title="M">地圖</button>
@@ -52,9 +58,9 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
   <button id="perf" type="button" aria-pressed="true" title="P">效能</button>
 </nav>
 <div id="stats">載入中…</div>
-<div id="hint">WASD 移動　拖曳環視　Shift 加速　E 上升　Q 下降　F 切換飛行／步行</div>
+<div id="hint">WASD 移動　拖曳環視　Shift 加速　E 上升　Q 下降　F 切換飛行／步行　步行時 E 互動　J 任務　B 背包</div>
 <div id="pad"><button data-key="KeyA">左</button><button data-key="KeyW">前</button><button data-key="KeyD">右</button><button data-key="KeyQ">降</button><button data-key="KeyS">後</button><button data-key="KeyE">升</button></div>
-<dialog id="plan" aria-label="第 1 層地圖"><button type="button" autofocus>關閉</button><div id="map"><img src="floor-plan.svg" alt="第 1 層規劃圖。按一下前往該處"><i></i></div></dialog>
-<script type="module" src="main.js?v=10"></script>
+<dialog id="plan" aria-label="第 1 層地圖"><button type="button" autofocus>關閉</button><div id="map"><img src="floor-plan.svg?v=2" alt="第 1 層規劃圖。按一下前往該處"><i></i></div></dialog>
+<script type="module" src="main.js?v=31"></script>
 </body>
 </html>

@@ -1,0 +1,19 @@
+#play { color:#26323b; font:15px/1.65 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif }
+#play button { height:auto; min-height:38px; padding:7px 14px; border:1px solid #a7b4bb; border-radius:6px; background:#fffdf7; color:#1d3345; font:600 14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif }
+#play button:hover { background:#fff0c9 }
+#play button:focus-visible { outline:3px solid #d98a1f; outline-offset:2px }
+#play button:disabled { color:#7d878d; background:#eceae3; cursor:default }
+#play #use { position:fixed; left:50%; bottom:max(84px,calc(env(safe-area-inset-bottom) + 84px)); transform:translateX(-50%); border-color:#ffdb91; background:#102f49f0; color:white; font-size:16px }
+#notice { position:fixed; left:50%; top:64px; transform:translateX(-50%); max-width:min(560px,86vw); padding:7px 18px; border-radius:6px; background:#102f49ed; color:white; opacity:0; transition:opacity .25s; pointer-events:none }
+#notice.on { opacity:1 }
+#panel { position:fixed; display:flex; flex-direction:column; background:#faf7ee; box-shadow:0 12px 46px #06121c80; outline:none }
+#panel.book { left:50%; top:50%; transform:translate(-50%,-50%); width:min(720px,94vw); height:min(600px,84dvh); border-radius:10px }
+#panel.talk { left:50%; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(820px,94vw); max-height:62dvh; border-radius:10px }
+#panel header { display:flex; justify-content:space-between; align-items:center; padding:12px 18px 10px; border-bottom:1px solid #d9d2bf }
+#panel h2 { margin:0; font-size:18px; color:#17324a }
+#panel-body { padding:14px 18px 18px; overflow:auto; flex:1 }
+@media (prefers-reduced-motion:reduce) { #notice { transition:none } }
+/* 視窗開啟時收起其他按鈕 */
+#play:has(#panel:not([hidden])) > button { display:none }
+@media (pointer:coarse) { #play #use { bottom:max(196px,calc(env(safe-area-inset-bottom) + 196px)) } }
+@media (max-width:760px) { #notice { top:200px } }

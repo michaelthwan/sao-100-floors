@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { AREAS, buildWorld } from './world.js?v=6';
-import { createKit } from './kit.js?v=3';
-import { createLight } from './light.js?v=1';
-import { createFilm } from './film.js?v=1';
-import { createWalk } from './walk.js?v=1';
+import { AREAS, buildWorld } from './world.js?v=8';
+import { createKit } from './kit.js?v=4';
+import { createLight } from './light.js?v=2';
+import { createFilm } from './film.js?v=3';
+import { createWalk } from './walk.js?v=3';
 import { createRooms } from './rooms.js?v=2';
+import { createTerrain } from './terrain.js?v=3';
+import { createPlay } from './play/core.js?v=1';
+import { createUi } from './play/ui.js?v=3';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const plan = await (await fetch('./layout.json?v=1')).json();
@@ -13,16 +16,19 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.info.autoReset = false;
-const world = buildWorld(plan), { scene } = world;
+const terrain = createTerrain(plan), world = buildWorld(plan, terrain), { scene } = world;
 
 const camera = new THREE.PerspectiveCamera(60, 1, .3, 6000);
 const [TX, TZ] = plan.town.at, P = plan.places, V = plan.town.view;
 // x, y, z, 朝向（0 為北，90 為東），俯仰，視角
 const spots = {
-  '動畫截圖角度':[TX, V.height, TZ - V.back, 180, -V.pitch, V.fov],
+  '城鎮全景':[TX, V.height, TZ - V.back, 180, -V.pitch, V.fov],
   '北門外':[TX, 6, TZ - 640, 180, 4], '北門大路（人的視線）':[TX, 1.7, TZ - 470, 180, 2],
   '水池花園':[TX + 5, 22, TZ + plan.town.poolN - 30, 180, -10], '轉移門廣場（人的視線）':[TX + 8, 1.7, TZ - 74, 180, 6],
   '黑鐵宮大廳（步行）':[TX, 1.7, TZ + plan.town.palace[0] - 47, 180, 8], '旅館（步行）':[TX - 2, 1.7, TZ - 374.5, 270, 6], '教堂（步行）':[TX + plan.town.church[0] - 32, 1.7, TZ + plan.town.church[1], 90, 9],
+  '西北門外（步行）':[TX - 372, 1.7, TZ - 408, 318, 1], '霍倫卡村（步行）':[P.horunka[0] - 14, 1.7, P.horunka[1] + 72, 0, 1],
+  '山谷（步行）':[88, 1.7, -160, 0, 5], '梅達伊（步行）':[436, 1.7, 112, 12, 2], '湖畔（步行）':[596, 1.7, 118, 128, 0], '拱橋（步行）':[480, 3.7, 438, 95, 0], '雲瀑台（步行）':[864, 5.8, 1212, 100, -6], '遺跡群（步行）':[866, 1.7, -140, 66, 4],
+  '托爾巴納（步行）':[392, 1.7, -556, 100, 4], '迷宮塔前（步行）':[458, 1.7, -874, 350, 12], '北之洞窟（步行）':[-690, 1.7, -196, 0, 3], '雷傑爾（步行）':[-920, 1.7, 740, 225, 2],
   '城鎮俯瞰':[TX - 560, 330, TZ - 620, 138, -26], '整層俯瞰':[0, 1500, 2350, 0, -38],
   '霍倫卡':[P.horunka[0] + 60, 32, P.horunka[1] + 170, 340, -10], '山谷':[plan.horst.gap - 10, 8, plan.horst.z + 260, 0, 3],
   '梅達伊與遺跡':[P.medai[0] - 60, 60, P.medai[1] + 190, 45, -10], '托爾巴納':[P.tolbana[0] - 70, 75, P.tolbana[1] + 215, 14, -17],
@@ -30,7 +36,9 @@ const spots = {
 };
 let yaw = 0, pitch = 0, flying = true, keys = {}, drag, dirty = true;
 const press = (id, on) => $(id).setAttribute('aria-pressed', String(on));
-function setFlying(on) { flying = on; press('fly', on); if (on) return; if (camera.fov < 50) lens(60); camera.position.y = Math.min(camera.position.y, world.height(camera.position.x, camera.position.z) + 40); }
+// 步行時，觸控的「升」「降」沒有用途，「降」改為跑步
+const runKey = $('pad').querySelector('[data-key=KeyQ]'), riseKey = $('pad').querySelector('[data-key=KeyE]');
+function setFlying(on) { flying = on; press('fly', on); runKey.textContent = on ? '降' : '跑'; runKey.dataset.key = on ? 'KeyQ' : 'ShiftLeft'; riseKey.style.visibility = on ? '' : 'hidden'; if (on) return; if (camera.fov < 50) lens(60); camera.position.y = Math.min(camera.position.y, world.height(camera.position.x, camera.position.z) + 40); }
 function lens(fov) {
   camera.fov = fov;
   camera.updateProjectionMatrix();
@@ -39,9 +47,10 @@ function lens(fov) {
 }
 function go(name) {
   const [x, y, z, heading, tilt, fov = 60] = spots[name];
-  camera.position.set(x, y, z);
+  play.close();
+  camera.position.set(x, y === 1.7 ? world.height(x, z) + 1.7 : y, z);
   yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt);
-  lens(fov); setFlying(y !== 1.7); keys = {};
+  lens(fov); setFlying(y !== 1.7 && !name.includes('步行')); keys = {};
   $('spot').value = name;
 }
 for (const name of Object.keys(spots)) $('spot').append(new Option(name, name));
@@ -71,12 +80,14 @@ const toggles = {
 };
 for (const [id, run] of Object.entries(toggles)) $(id).onclick = () => {
   const on = $(id).getAttribute('aria-pressed') !== 'true';
+  if (id === 'fly' || id === 'blocks') play.close();
   press(id, on); run(on); canvas.focus();
 };
 const quick = { KeyF:'fly', KeyM:'map-open', KeyN:'names', KeyP:'perf' };
 addEventListener('keydown', e => {
-  if ($('plan').open || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  if ($('plan').open || play.panel || e.ctrlKey || e.metaKey || e.altKey || ['SELECT', 'INPUT'].includes(e.target.tagName)) return;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'KeyE' && !flying) { if (!e.repeat) play.use(); return; }
   if (quick[e.code]) { if (!e.repeat) $(quick[e.code]).click(); return; }
   keys[e.code] = true;
 });
@@ -98,38 +109,47 @@ for (const b of $('pad').children) {
 // 地圖的 SVG 範圍是 -1800..1800、-1960..1910
 const dialog = $('plan'), map = $('map');
 $('map-open').onclick = () => {
-  keys = {};
+  play.close(); keys = {};
   dialog.showModal();
   Object.assign(map.querySelector('i').style, { left:(camera.position.x + 1800) / 36 + '%', top:(camera.position.z + 1960) / 38.7 + '%' });
+  // 小螢幕的地圖較畫面大，先捲到玩家所在
+  dialog.scrollTo((camera.position.x + 1800) / 3600 * map.offsetWidth - dialog.clientWidth / 2, (camera.position.z + 1960) / 3870 * map.offsetHeight - dialog.clientHeight / 2);
 };
 dialog.querySelector('button').onclick = () => dialog.close();
 dialog.onclose = () => canvas.focus();
+dialog.addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); e.stopPropagation(); dialog.close(); } });
 map.onclick = e => {
   const r = map.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 3600 - 1800, z = (e.clientY - r.top) / r.height * 3870 - 1960;
   if (Math.hypot(x, z) > plan.radius) return;
   if (camera.fov < 50) lens(60);
-  camera.position.set(x, flying ? Math.max(40, Math.min(camera.position.y, 260)) : 1.7, z);
+  camera.position.set(x, flying ? Math.max(40, Math.min(camera.position.y, 260)) : world.height(x, z) + 1.7, z);
   dialog.close();
 };
 
 // ---- 八區。每區的檔案匯出 build(kit)，傳回 { group, update? }。未完成或出錯時保留方塊。
 // ?off=houses,gate 保留指定區的方塊；?only=gate 只載入指定區。
 const query = new URLSearchParams(location.search), wants = name => (query.get(name) ?? '').split(',').filter(Boolean);
-const kit = createKit({ plan, renderer, scene, camera }), areas = {};
+const kit = createKit({ plan, renderer, scene, camera, terrain }), areas = {};
 const light = createLight(renderer, scene, kit), film = createFilm(renderer, light), { sun, aim } = light;
-Object.assign(kit, { sun, aim });
+const play = createPlay(kit), ui = createUi(play);
+Object.assign(kit, { sun, aim, play, ui, areas });
+play.on('panel', () => { keys = {}; });
 sun.castShadow = true;
 sun.shadow.normalBias = .12;
 light.dress(scene);
 const chosen = AREAS.filter(a => !wants('off').includes(a) && (!query.has('only') || wants('only').includes(a)));
 const walk = createWalk(kit, world.height), rooms = createRooms(kit, scene);
-let solidView = false;
+// 光源數目須在載入各區前定好，否則所有材質會重新編譯一次
+kit.lantern = new THREE.PointLight('#ffb066', 0, 17, 1.5);
+kit.lantern.name = '提燈'; kit.lantern.position.set(TX, 1.2, TZ); scene.add(kit.lantern);
+let solidView = false, distant = 0;
+const TOWN = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks', 'life', 'shops'], WALLED = ['garden', 'street', 'shops'];   // 比城牆低，遠處看不到
 // 每區顯示與否只在這裡決定：方塊模式、是否已載入、室內要隱藏的區
 function swap(all = false) {
   for (const a of AREAS) {
     const done = !!areas[a] && (all || !solidView);
     world.stand[a].visible = !done;
-    if (areas[a]) areas[a].group.visible = done && (all || !rooms.hidden.includes(a));
+    if (areas[a]) areas[a].group.visible = done && (all || !rooms.hidden.includes(a) && !(distant === 1 && WALLED.includes(a)) && !(distant === 2 && TOWN.includes(a)));
   }
   dirty = true;
 }
@@ -144,7 +164,7 @@ let loud = false;
 $('sound').onclick = () => { loud = !loud; press('sound', loud); areas.life?.sound?.enable(loud); canvas.focus(); };
 const ready = Promise.all(chosen.map(async name => {
   try {
-    const module = await import(`./areas/${name}.js?v=5`), made = await module.build(kit);
+    const module = await import(`./areas/${name}.js?v=13`), made = await module.build(kit);
     if (!made?.group) return;
     made.group.name = name;
     light.dress(made.group);
@@ -152,12 +172,16 @@ const ready = Promise.all(chosen.map(async name => {
     await film.compile(made.group, scene, camera);
     scene.add(made.group);
     areas[name] = made;
-    if (made.solids) walk.add(name, made.solids);
-    if (made.rooms) rooms.add(made.rooms);
+    // 城外的區以世界座標交出 solids，標明 world:true
+    if (made.solids) walk.add(name, made.world ? made.solids.map(s => ({ ...s, x:s.x - TX, z:s.z - TZ })) : made.solids);
+    if (made.rooms) rooms.add(made.world ? made.rooms.map(r => ({ ...r, x:r.x - TX, z:r.z - TZ, lights:r.lights?.map(l => ({ ...l, x:l.x - TX, z:l.z - TZ })) })) : made.rooms);
     if (made.sound) { $('sound').hidden = false; if (loud) made.sound.enable(true); }
     swap();
   } catch (error) { console.error(`[${name}]`, error); }
-})).then(() => { light.paintLamps(); swap(true); light.survey(areas); swap(); });
+})).then(() => {
+  // 動物避開路旁的圍欄、營地和遺跡
+  if (areas.beasts?.ground) for (const s of areas.wayside?.solids ?? []) if (s.kind !== 'ramp') areas.beasts.ground.block(s.x, s.z, s.r ?? Math.min(6, Math.hypot(s.w, s.d) / 2));
+  light.paintLamps(); swap(true); light.survey(areas); swap(); });
 
 // ---- 畫質。detail 為細節距離的倍數，pixels 為繪圖像素上限，shadow 為陰影圖邊長。
 const QUALITY = {
@@ -185,6 +209,15 @@ $('hour').value = '午後';
 $('hour').onchange = e => { const h = HOURS[e.target.value]; if (h === null) flow = 1 / 60; else setHour(h); canvas.focus(); };
 light.setHour(HOURS['午後'], true);
 $('quality').onchange = e => { setQuality(e.target.value); canvas.focus(); };
+
+// ---- 動態模糊，0 至 100。系統要求減少動態時預設關閉
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 30;
+try { const kept = localStorage.getItem('floor1_1-blur'); if (kept !== null && kept >= 0 && kept <= 100) motion = +kept; } catch { /* 同上 */ }
+function setMotion(v) { motion = v; $('motion').value = v; $('motion-value').textContent = v || '關'; film.motion(v / 25); }
+setMotion(motion);
+$('motion').oninput = e => setMotion(+e.target.value);
+$('motion').onchange = () => { try { localStorage.setItem('floor1_1-blur', motion); } catch { /* 同上 */ } };
+$('motion').onpointerup = () => canvas.focus();
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -233,6 +266,7 @@ function frame(now) {
   last = now;
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   move.set(held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), 0, held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'));
+  if (play.panel) move.set(0, 0, 0);
   const fast = held('ShiftLeft', 'ShiftRight');
   if (flying) {
     move.applyQuaternion(camera.quaternion);
@@ -240,22 +274,26 @@ function frame(now) {
   } else move.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
   // 步行速度與第 1 層遊戲相同：4.6 與 8.4 公尺／秒
   const p = camera.position;
-  move.multiplyScalar((flying ? fast ? 360 : 90 : fast ? 8.4 : 4.6) * dt / Math.max(1, move.length()));
+  move.multiplyScalar((flying ? fast ? 360 : 90 : (fast ? 8.4 : 4.6) * (kit.pace ?? 1)) * dt / Math.max(1, move.length()));
   let base;
   if (flying) { p.add(move); base = world.height(p.x, p.z) + 1.7; } else base = walk.step(p, move.x, move.z, dt) + 1.7;
-  if (rooms.update(camera)) swap();
+  // 在城外遠處而又低於城牆時，水池花園完全被城牆擋住
+  // 在地壘以北的低處，整個城鎮都被地壘擋住
+  const beyond = p.z < plan.horst.z - 90 && p.y < 34 ? 2 : p.y < 24 && Math.hypot(p.x - TX, p.z - TZ) > 750 ? 1 : 0;
+  if (rooms.update(camera) || beyond !== distant) { distant = beyond; swap(); }
   p.y = flying ? THREE.MathUtils.clamp(p.y, base, 2500) : base;
   elapsed += dt;
   if (light.update(dt, elapsed, camera, flow)) dirty = true;
   indoor += ((kit.inside ? 1 : 0) - indoor) * Math.min(1, dt * 3);
   film.grade.uniforms.indoor.value = indoor;
   if (!solidView) for (const a in areas) areas[a].update?.(dt, elapsed, camera);
+  ui.prompt(play.update(camera, !flying && !solidView));
   if (kit.takeShadowRequest()) dirty = true;
   shade();
   renderer.info.reset();
   let q;
   if (timer && queries.length < 5) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
-  [calls, tris] = film.render(scene, camera);
+  [calls, tris] = film.render(scene, camera, ms / 1000);
   if (names.visible) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
   while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) { const d = queries.shift(); if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(d, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(d); }
@@ -265,7 +303,8 @@ function frame(now) {
 $('quality').value = quality;
 setQuality(quality);
 go(Object.keys(spots)[0]);
+if (innerWidth <= 760) $('perf').click();
 canvas.focus();
 renderer.setAnimationLoop(frame);
 // 測試用
-globalThis.floor1_1 = { THREE, scene, areas, ready, kit, walk, rooms, setQuality, setHour, light, film, camera, setFlying, lens, aim(heading, tilt) { yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };
+globalThis.floor1_1 = { play, terrain, THREE, scene, areas, ready, kit, walk, rooms, setQuality, setHour, light, film, camera, setFlying, lens, aim(heading, tilt) { yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };

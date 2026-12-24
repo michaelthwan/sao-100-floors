@@ -5,7 +5,7 @@ import { treeGeometry } from '../../floor-001/vegetation/trees.js';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 import { buildProps } from './street-props.js?v=12';
-import { buildPeople } from './street-people.js?v=41';
+import { buildPeople } from './street-people.js?v=43';
 import { buildRoads, INDOORS } from './street-roads.js?v=3';
 
 const { sin, cos, PI } = Math;

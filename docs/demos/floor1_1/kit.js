@@ -60,6 +60,13 @@ export function createKit(base) {
     hour:{ value:16 }, lamp:{ value:0 }, daylight:{ value:new THREE.Color(1, 1, 1) },
     // 登記一盞燈。燈光畫進一張俯視圖，照亮附近的地面和牆，不佔繪製次數。座標為鎮座標，y 為燈的高度。
     lamps:[], addLamp(x, z, { y = 4, radius = 12, color = '#ffa24a', power = 1 } = {}) { this.lamps.push({ x, z, y, radius, color, power }); },
+    // 城外的燈，世界座標，y 為離地高度。只在霍倫卡村中心 74 公尺內有效；畫在同一張圖的空角
+    addWorldLamp(x, z, { y = 3, radius = 10, color = '#ffa24a', power = 1 } = {}) {
+      const V = this.terrain.VILLAGE;
+      if (Math.max(Math.abs(x - V.x), Math.abs(z - V.z)) < 74) this.lamps.push({ x:x - V.x + 465, z:z - V.z - 465, y, radius, color, power });
+    },
+    // 地面高度，世界座標
+    height:base.terrain.height,
     // 所在室內的名稱，室外為 null
     inside:null,
     phone:matchMedia('(pointer:coarse)').matches,

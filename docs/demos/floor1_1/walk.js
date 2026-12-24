@@ -147,6 +147,16 @@ export function createWalk(kit, base) {
   function escape(x, z, y) {
     X = x; Z = z;
     if (y - base(x + kit.TX, z + kit.TZ) > STEP) return y;
+    // 落在湖或河的深處：沿離岸距離增加的方向移到岸上
+    const T = kit.terrain, U = x + kit.TX, V = z + kit.TZ;
+    const wet = !T?.wetland ? null : T.pond(U, V) < .9 ? (u, v) => (T.pond(u, v) - 1) * 20 : T.wetland(U, V) < -5 ? T.wetland : null;
+    if (wet) {
+      let u = U, v = V;
+      for (let i = 0; i < 260 && wet(u, v) < 2; i++) { const a = wet(u + 1, v) - wet(u - 1, v), b = wet(u, v + 1) - wet(u, v - 1), l = hypot(a, b) || 1; u += a / l; v += b / l || .1; }
+      x = u - kit.TX; z = v - kit.TZ;
+      const level = ground(x, z, base(u, v));
+      y = free(x, z, level); x = X; z = Z;
+    }
     stamp++;
     const half = SPAN / 2, ox = x - half * GAP, oz = z - half * GAP;
     if (open(half * SPAN + half, ox, oz, y)) return y;

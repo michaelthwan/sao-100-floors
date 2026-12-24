@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-1800 -1960 3600 3870" width="1200" height="1290" font-family="Segoe UI,Microsoft JhengHei,Noto Sans CJK TC,PingFang TC,sans-serif" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="第 1 層規劃圖"><defs><g id="t"><circle r="1" fill="#5c9a68"/><circle cx="-.2" cy="-.22" r=".66" fill="#84ba86"/></g><g id="p"><path d="M0 -1.4L.95 .8H-.95Z" fill="#47805f"/></g><clipPath id="f"><circle r="1500"/></clipPath></defs><rect x="-1800" y="-1960" width="3600" height="3870" fill="#faf9f4"/>
 <text x="-1710" y="-1805" font-size="102" font-weight="700" fill="#ba502b" text-anchor="start">001</text>
-<text x="-1485" y="-1805" font-size="102" font-weight="700" fill="#233f51" text-anchor="start">第 1 層規劃圖　草案 4</text>
+<text x="-1485" y="-1805" font-size="102" font-weight="700" fill="#233f51" text-anchor="start">第 1 層地圖</text>
 <text x="1710" y="-1812" font-size="50" font-weight="600" fill="#486371" text-anchor="end">直徑 3 km　/　北朝上</text>
 <path d="M0 -1500V-1680" transform="rotate(30)" stroke="#9aa3ad" stroke-width="102" stroke-linecap="butt"/><path d="M0 -1500V-1680" transform="rotate(30)" stroke="#c3cad1" stroke-width="80" stroke-linecap="butt"/>
 <path d="M0 -1500V-1680" transform="rotate(90)" stroke="#9aa3ad" stroke-width="102" stroke-linecap="butt"/><path d="M0 -1500V-1680" transform="rotate(90)" stroke="#c3cad1" stroke-width="80" stroke-linecap="butt"/>
@@ -275,10 +275,10 @@
 <text x="-860" y="-1120" font-size="62" font-weight="700" fill="#5a5142" text-anchor="middle" stroke="#fffefa" stroke-width="14" paint-order="stroke">山岳地帶</text>
 <text x="-750" y="-420" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="end" stroke="#fffefa" stroke-width="11" paint-order="stroke">北之洞窟</text>
 <text x="30" y="-405" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="end" stroke="#fffefa" stroke-width="11" paint-order="stroke">山谷</text>
-<text x="165" y="-170" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">野外頭目「大野豬」</text>
+<text x="165" y="-170" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">大野豬領地</text>
 <text x="1120" y="-170" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">遺跡群</text>
-<text x="-719" y="-635" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">動畫標記</text>
-<text x="886" y="655" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">動畫標記</text>
+<text x="-719" y="-635" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">未名之地</text>
+<text x="886" y="655" font-size="48" font-weight="600" fill="#7a3b1d" text-anchor="start" stroke="#fffefa" stroke-width="11" paint-order="stroke">未名之地</text>
 <g transform="translate(-1560 -1520)"><circle r="96" fill="#fffefa" stroke="#cbd5d2" stroke-width="6"/><path d="M0 -74L34 28L0 12L-34 28Z" fill="#143b5c"/></g>
 <text x="-1560" y="-1444" font-size="38" font-weight="700" fill="#143b5c" text-anchor="middle">N</text>
 <g transform="translate(-1710 1790)"><path d="M0 0H76" stroke="#c9973f" stroke-width="32"/><path d="M0 0H76" stroke="#fee2a0" stroke-width="20"/></g>
@@ -286,7 +286,7 @@
 <g transform="translate(-1330 1790)"><path d="M0 0H76" stroke="#b9975a" stroke-width="26"/><path d="M0 0H76" stroke="#fff4d4" stroke-width="14"/></g>
 <text x="-1230" y="1807" font-size="48" font-weight="600" fill="#233f51" text-anchor="start">東西兩路</text>
 <g transform="translate(-950 1790)"><circle cx="38" r="28" fill="#fffefa" stroke="#ba502b" stroke-width="8" stroke-dasharray="14 11"/></g>
-<text x="-850" y="1807" font-size="48" font-weight="600" fill="#233f51" text-anchor="start">動畫有標記，名稱未明</text>
+<text x="-850" y="1807" font-size="48" font-weight="600" fill="#233f51" text-anchor="start">未名之地</text>
 <path d="M1110 1790h500" stroke="#143b5c" stroke-width="20" stroke-linecap="butt"/><path d="M1235 1790h125M1485 1790h125" stroke="#fff" stroke-width="10" stroke-linecap="butt"/>
 <text x="1110" y="1856" font-size="44" font-weight="700" fill="#233f51" text-anchor="middle">0</text>
 <text x="1610" y="1856" font-size="44" font-weight="700" fill="#233f51" text-anchor="middle">500 m</text>

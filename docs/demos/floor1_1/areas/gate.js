@@ -590,7 +590,7 @@ export async function build(kit) {
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       float line(vec2 a,vec2 b){vec2 p=plot-a,d=b-a;return length(p-d*clamp(dot(p,d)/dot(d,d),0.,1.));}
       void main(){
-        float r=length(plot);
+        if(length(at.xz)>1499.) discard; float r=length(plot);
         if(r<520.){gl_FragColor=vec4(1.);return;}
         float px=max(length(dFdx(plot)),length(dFdy(plot)));
         float road=1e4;
@@ -602,8 +602,7 @@ export async function build(kit) {
         vec3 grass=mix(vec3(1.),mix(vec3(.76,.86,.64),vec3(1.),smoothstep(.2,.75,blade)),fine*.8);
         grass*=mix(vec3(1.),mix(vec3(.80,.90,.70),vec3(1.),smoothstep(.25,.7,clump)),mid*.8);
         grass*=mix(vec3(.88,.95,.82),vec3(1.),smoothstep(.3,.7,noise(plot*.07)));
-        float grit=noise(plot*mat2(4.,3.,-3.,4.))*.4+noise(plot*mat2(9.,-14.,14.,9.))*.6, rut=smoothstep(.55,.15,abs(abs(road-.0)-1.5));
-        vec3 dirt=mix(vec3(1.),mix(vec3(.80,.77,.72),vec3(1.),smoothstep(.2,.7,grit)),fine*.8)*(1.-.10*rut*mid)*mix(1.,.9,noise(plot*.5)*mid);
+        vec3 dirt=vec3(1.); // 路面的砂粒和車轍由地形區畫，這裡不再疊加
         vec3 c=mix(dirt,grass,edge)*mix(1.,.86,(1.-abs(edge*2.-1.))*mid);
         gl_FragColor=vec4(mix(c,vec3(1.),smoothstep(620.,760.,r)),1.);
       }` });

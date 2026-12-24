@@ -1,11 +1,11 @@
 // 畫面後製。場景先畫到高動態範圍的底片，再加接觸陰影、空氣透視、光暈、光束和調色。
 import * as THREE from 'three';
-import { airGLSL } from './light.js?v=1';
+import { airGLSL } from './light.js?v=2';
 
 export function createFilm(renderer, light) {
   const type = THREE.HalfFloatType, target = (w, h, more) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer:false, ...more });
   let film = null;
-  const shade = target(2, 2), glow = target(2, 2), soft = target(2, 2), wide = target(2, 2), blur = target(2, 2);
+  const shade = target(2, 2), glow = target(2, 2), soft = target(2, 2), wide = target(2, 2), blur = target(2, 2), still = target(2, 2);
   const lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   plane.frustumCulled = false; scene.add(plane);
   const shared = { picture:{ value:null }, depth:{ value:null }, texel:{ value:new THREE.Vector2() }, stretch:{ value:new THREE.Vector2() }, reach:{ value:new THREE.Vector2() } };
@@ -93,6 +93,25 @@ export function createFilm(renderer, light) {
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5)/255.;
     }`);
+  // 動態模糊：由深度算出每點在上一幀的位置，沿移動方向取樣。只計鏡頭移動，在調色之後進行
+  const streak = pass({ from:{ value:still.texture }, back:{ value:new THREE.Matrix4() }, shutter:{ value:0 }, open_:{ value:0 } }, `${eye}
+    uniform sampler2D from; uniform mat4 back; uniform float shutter,open_;
+    void main(){
+      vec4 was=back*vec4(eyeAt(at),1.); vec2 way=vec2(0.);
+      if(was.w>.05) way=(at-(was.xy/was.w*.5+.5))*shutter;
+      float l=length(way*vec2(stretch.x/stretch.y,1.)); way*=min(1.,(.03+.05*open_)/max(l,1e-5));
+      vec3 c=textureLod(from,at,0.).rgb;
+      if(length(way/texel)>.7){
+        float jit=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5; c=vec3(0.);
+        for(int i=0;i<24;i++) c+=textureLod(from,at+way*((float(i)+jit)/23.-.5),0.).rgb;
+        c/=24.;
+      }
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+      gl_FragColor.rgb+=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5)/255.;
+    }`);
+  const before = { view:new THREE.Matrix4(), lens:new THREE.Matrix4(), at:new THREE.Vector3(), ready:false };
+  let shutter = 0;
   const size = new THREE.Vector2(), spot = new THREE.Vector3();
   let samples = 4;
   function run(material, into) { plane.material = material; renderer.setRenderTarget(into); renderer.render(scene, lens); }
@@ -105,6 +124,7 @@ export function createFilm(renderer, light) {
     const a = Math.ceil(w / 2), b = Math.ceil(h / 2), c = Math.ceil(w / 4), d = Math.ceil(h / 4), e = Math.ceil(w / 16), f = Math.ceil(h / 16);
     shade.setSize(a, b); glow.setSize(c, d); soft.setSize(c, d); wide.setSize(e, f); blur.setSize(e, f);
     grade.uniforms.half_.value.set(1 / a, 1 / b);
+    still.setSize(shutter ? w : 2, shutter ? h : 2);
   }
   return {
     grade,
@@ -117,7 +137,10 @@ export function createFilm(renderer, light) {
       return wait;
     },
     quality(name) { samples = name === '流暢' ? 2 : 4; grade.uniforms.contactOn.value = name === '流暢' ? 0 : 1; },
-    render(world, camera) {
+    // 快門時間佔一幀（以每秒 60 幀計）的倍數，0 為關閉，可大於 1
+    motion(amount) { shutter = amount; if (film) still.setSize(amount ? film.width : 2, amount ? film.height : 2); },
+    // dt 為距上一幀的秒數，省略時不加動態模糊
+    render(world, camera, dt = 0) {
       renderer.getDrawingBufferSize(size); fit(size.x, size.y);
       const m = camera.projectionMatrix.elements;
       shared.stretch.value.set(2 / m[0], 2 / m[5]); shared.reach.value.set(camera.near, camera.far);
@@ -134,7 +157,14 @@ export function createFilm(renderer, light) {
       go(glow, blur, 0, 0); // 先縮小，再左右、上下各抹兩次
       go(blur, wide, 1.4 / wide.width, 0); go(wide, blur, 0, 1.4 / wide.height); go(blur, wide, 2.6 / wide.width, 0); go(wide, blur, 0, 2.6 / wide.height);
       go(glow, soft, 1 / glow.width, 1 / glow.height);
-      run(grade, null);
+      // 瞬移、改變視角或停頓之後的一幀不模糊
+      const moving = shutter > 0 && dt > 0 && dt < .1 && before.ready && before.lens.equals(camera.projectionMatrix) && before.at.distanceTo(camera.position) < 1000 * dt;
+      if (moving) {
+        streak.uniforms.back.value.multiplyMatrices(before.lens, before.view).multiply(camera.matrixWorld);
+        streak.uniforms.shutter.value = shutter / 60 / dt; streak.uniforms.open_.value = shutter;
+        run(grade, still); run(streak, null);
+      } else run(grade, null);
+      before.view.copy(camera.matrixWorldInverse); before.lens.copy(camera.projectionMatrix); before.at.copy(camera.position); before.ready = true;
       return cost;
     },
   };

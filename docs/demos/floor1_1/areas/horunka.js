@@ -1,0 +1,109 @@
+// 霍倫卡村：木架灰泥農舍、井邊廣場、菜田、風車和一間可進入的村屋。
+import * as THREE from 'three';
+import { flame } from './inn-kit.js?v=5';
+import { maker, WOOD } from './horunka-tools.js?v=1';
+import { groundSkin, smoke, villageSkin } from './horunka-skin.js?v=2';
+import { BARN, CENTRE, GROUND, HOME, HOUSES, MILL, SPAN, paintGround } from './horunka-plan.js?v=1';
+import { house, roof } from './horunka-house.js?v=1';
+import { sails, yard } from './horunka-yard.js?v=1';
+import { crowns } from './horunka-crown.js?v=1';
+import { IX, IZ, home } from './horunka-home.js?v=1';
+import { useGround } from './terrain-colour.js?v=1';
+
+const { sin, cos, PI, hypot, max, abs } = Math;
+const DOOR = [0, 1.35];   // 村屋正門：在東牆的位置、寬
+
+export async function build(kit) {
+  const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE;
+  group.name = 'horunka'; group.position.set(CX, GROUND, CZ);
+  const g = (x, z) => kit.height(x + CX, z + CZ) - GROUND;
+  const skin = villageSkin(kit, clock, [[HOME.x + 5.4, 1.2, 0], [HOME.x + 2.4, 1.6, 3.8], [HOME.x - 2, 1.6, 3.8], [HOME.x + 1.2, 1.6, -3.8], [HOME.x + 5.4, 1.6, 2.5]]);
+  const solids = [], tops = [], lamps = [];
+  const place = (h, x, z) => { const c = cos(h.turn ?? 0), s = sin(h.turn ?? 0); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
+  // 屋頂的兩面斜坡可站人，由飛行落下時不會陷進屋內
+  const ramps = (h, R) => { const over = R.up; for (const s of [1, -1]) { const [x, z] = place(h, 0, s * R.W / 2); solids.push({ kind:'ramp', x, z, w:R.L * 2, d:R.W, turn:(h.turn ?? 0) + (s > 0 ? 0 : PI), y0:R.low + over, y1:R.top + over }); } };
+
+  // ---- 農舍
+  const o = maker(kit.randomizer(4104));
+  for (const h of HOUSES) {
+    const random = kit.randomizer(700 + h.seed * 31);
+    let made; o.group(h.x, 0, h.z, h.turn, () => { made = house(o, h, random); });
+    for (const p of made.smoke) { const [x, z] = place(h, p[0], p[2]); tops.push([x, p[1], z]); }
+    const [lx, lz] = place(h, ...made.lamp); lamps.push([lx, lz, 6.5, .8]);
+    solids.push({ kind:'box', x:h.x, z:h.z, w:h.w + .1, d:h.d + .1, turn:h.turn, y0:-.5, y1:h.h }); ramps(h, made.roof);
+    if (h.porch) { const u = h.front.find(q => q[2])[0], a = 1.36; for (const s of [1, -1]) { const [x, z] = place(h, u + s * a, h.d / 2 + 1.75); solids.push({ kind:'drum', x, z, r:.13, y0:-.5, y1:2.5 }); } }
+    if (h.shed) { const [x, z] = place(h, h.shed * (h.w / 2 + 1), 0); solids.push({ kind:'box', x, z, w:2, d:h.d * .72, turn:h.turn, y0:-.5, y1:2.2 }); }
+  }
+  // 可進入的村屋：正門在東面山牆
+  {
+    let made; const h = { ...HOME, turn:0, roof:'thatch', wall:'#dcb984', shutter:'#3f6b5c', hole:DOOR, chimney:-4.45, seed:12, front:[[-2, 1.1], [2.4, 1.1]], back:[[-1.2, 1.1], [3.4, .9]], right:[[-2.55, .95], [DOOR[0], DOOR[1], 'door'], [2.55, .95]], left:[[2.2, .9]] };
+    o.group(h.x, 0, h.z, 0, () => { made = house(o, h, kit.randomizer(931)); });
+    for (const p of made.smoke) tops.push([h.x + p[0], p[1], h.z + p[2]]);
+    lamps.push([h.x + 5.9, -1, 7, .9]); ramps(h, made.roof);
+    const wall = (x, z, w, d, y0 = -.5, y1 = h.h) => solids.push({ kind:'box', x:h.x + x, z, w, d, y0, y1 });
+    for (const s of [1, -1]) { wall(0, s * (h.d / 2 - .1), h.w + .1, .32); wall(h.w / 2 - .1, s * (DOOR[1] / 2 + h.d / 2) / 2, .32, h.d / 2 - DOOR[1] / 2); }
+    wall(-h.w / 2 + .1, 0, .32, h.d); wall(h.w / 2 - .1, 0, .32, DOOR[1], 2.12); wall(0, 0, h.w, h.d, 2.72, 2.85);
+  }
+  // 穀倉：木板牆，大門半開
+  o.group(BARN.x, 0, BARN.z, BARN.turn, () => {
+    const { w, d, h } = BARN, X = w / 2, Z = d / 2, random = kit.randomizer(77), OAK = '#6b4a2e', R = roof(o, { ...BARN, kind:'thatch' }, random), top = Math.min(BARN.rise, R.cut - h), half = Z * (1 - top / BARN.rise);
+    o.far(() => { o.box(0, h / 2, 0, w, h, d, '#7f6145', { along:1, tone:0 }); const s = new THREE.Shape([[-Z, 0], [Z, 0], [half, top], [-half, top]].map(p => new THREE.Vector2(...p))); for (const e of [1, -1]) o.add(new THREE.ExtrudeGeometry(s, { depth:.2, bevelEnabled:false }).rotateY(PI / 2), '#7f6145', { surf:WOOD, along:1, x:e > 0 ? X - .2 : -X, y:h - .02 }); });
+    for (const s of [1, -1]) { o.box(0, .16, s * (Z + .02), w + .1, .56, .14, '#9c9180', { surf:2 }); o.box(s * (X + .02), .16, 0, .14, .56, d + .1, '#9c9180', { surf:2 });
+      for (const x of [-X + .1, -1.9, 1.9, X - .1]) o.beam(x, h / 2 + .1, s * (Z + .05), .22, h - .1, .18, OAK); for (const z of [-Z + .1, 0, Z - .1]) o.beam(s * (X + .05), h / 2 + .1, z, .18, h - .1, .22, OAK); o.beam(0, h - .1, s * (Z + .06), w + .2, .22, .18, OAK); o.beam(s * (X + .06), h, 0, .16, .22, d + .2, OAK);
+      o.fine(() => { for (let i = 0; i < 38; i++) o.box(-X + .2 + i * (w - .4) / 37, h / 2 + .2, s * (Z + .012), .035, h - .5, .03, '#5d4631'); for (let i = 0; i < 26; i++) o.box(s * (X + .012), h / 2 + .2, -Z + .2 + i * (d - .4) / 25, .03, h - .5, .035, '#5d4631'); }); }
+    for (const s of [1, -1]) o.group(s * 1.75, 0, Z + .12, s * .16, () => { o.box(-s * .85, 1.45, .04, 1.68, 2.7, .08, '#6a4329', { along:1 }); for (const y of [.4, 2.5]) o.beam(-s * .85, y, .1, 1.62, .16, .07, OAK); o.rod([-s * .12, .45, .1], [-s * 1.58, 2.45, .1], .14, .06, OAK); });
+    o.beam(0, 2.95, Z + .12, 4.2, .24, .24, OAK);
+  });
+  { const R = { L:BARN.w / 2 + .75, W:BARN.d / 2 + .7, up:.42 * hypot(1, BARN.rise / BARN.d * 2), low:BARN.h - .7 * BARN.rise / BARN.d * 2, top:BARN.h + BARN.rise }; solids.push({ kind:'box', x:BARN.x, z:BARN.z, w:BARN.w + .1, d:BARN.d + .3, turn:BARN.turn, y0:-.5, y1:BARN.h }); ramps(BARN, R); }
+
+  const made = yard(o, g, kit.randomizer(2024));
+  solids.push(...made.solids); lamps.push(...made.lamps);
+  const shell = new THREE.Mesh(o.finish(), skin), steps = shell.geometry.userData.steps;
+  shell.name = 'horunka-village'; shell.castShadow = shell.receiveShadow = true;
+
+  // ---- 地面
+  const size = 512, mask = new THREE.DataTexture(paintGround(size), size, size); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true;
+  const plate = new THREE.PlaneGeometry(SPAN, SPAN, 40, 40).rotateX(-PI / 2), pp = plate.attributes.position;
+  for (let i = 0; i < pp.count; i++) pp.setY(i, g(pp.getX(i), pp.getZ(i)) + .015);
+  plate.computeVertexNormals();
+  const ground = new THREE.Mesh(plate, groundSkin(mask, SPAN, { uniforms:useGround(kit).uniforms, half:kit.plan.radius, x:kit.terrain.VILLAGE.x, z:kit.terrain.VILLAGE.z })); ground.name = 'horunka-ground'; ground.receiveShadow = true; ground.renderOrder = -1;
+
+  // ---- 風車翼
+  const w = maker(kit.randomizer(5)); sails(w);
+  const wheel = new THREE.Mesh(w.finish(), skin), arm = new THREE.Group(); wheel.name = 'horunka-sails'; wheel.receiveShadow = true;
+  arm.position.set(MILL.x, 0, MILL.z); arm.rotation.y = MILL.turn; wheel.position.set(0, MILL.h + .45, 3.45); arm.add(wheel);
+
+  // ---- 村屋內部。頂點以村中心為準，材質的窗光才對位
+  const n = maker(kit.randomizer(88), true), fire = flame(kit); let furniture;
+  n.group(HOME.x, 0, HOME.z, 0, () => { furniture = home(n, kit.randomizer(89), fire, DOOR); });
+  for (const s of furniture) solids.push({ kind:'box', ...s, x:s.x + HOME.x, z:s.z + HOME.z });
+  const inner = new THREE.Group(), inside = new THREE.Mesh(n.finish(), skin), flames = fire.finish();
+  inside.name = 'horunka-inside'; inside.receiveShadow = true; flames.name = 'horunka-fire'; flames.position.set(HOME.x, 0, HOME.z);
+  inner.add(inside, flames); inner.visible = false;
+
+  const plume = smoke(kit, clock, tops); plume.name = 'horunka-smoke'; plume.renderOrder = 3;
+  const crown = crowns(made.clumps, clock, kit.randomizer(61));
+  group.add(ground, shell, crown, arm, inner, plume);
+  for (const [x, z, radius, power] of lamps) kit.addWorldLamp(x + CX, z + CZ, { y:2.6, radius, power });
+
+  const lit = (x, y, z, color, power, distance) => ({ x:CX + HOME.x + x, y:GROUND + y, z:CZ + HOME.z + z, color, power, distance });
+  const room = { name:'horunka-house', x:CX + HOME.x, z:CZ + HOME.z, w:IX * 2, d:IZ * 2, turn:0, y0:GROUND - .2, y1:GROUND + 2.72, hide:[],
+    lights:[lit(-IX + 1.15, .95, 1.5, '#ff8a3c', 15, 9), lit(1.9, 1.75, -1.9, '#ffb060', 6, 7), lit(-2.4, 1.5, -2.4, '#ffb466', 3.5, 5)] };
+  const full = room.lights.map(l => l.power), calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let level = -1;
+  function update(dt, elapsed, camera) {
+    const p = camera.position, x = p.x - CX, z = p.z - CZ, away = max(0, hypot(x, z) - 45), k = kit.detail.value, high = max(0, p.y - GROUND);
+    const gap = hypot(away, high), next = gap < 75 * k ? 2 : gap < 260 * k ? 1 : 0;
+    if (next !== level) { level = next; shell.geometry.setDrawRange(0, steps[next]); kit.refreshShadow(); }
+    const mid = gap < 380 * k; ground.visible = gap < 420; arm.visible = mid; plume.visible = mid; crown.visible = gap < 260 * k;
+    const near = kit.inside === room.name || hypot(max(0, abs(x - HOME.x) - 5.5), max(0, abs(z - HOME.z) - 4), max(0, high - 6)) < 34;
+    inner.visible = near;
+    if (mid && !calm.matches) { clock.value = elapsed; wheel.rotation.z = -elapsed * .32; }
+    if (!near) return;
+    const t = calm.matches ? 3 : elapsed; fire.clock.value = t;
+    room.lights[0].power = full[0] * (1 + .10 * sin(t * 9.1) * sin(t * 5.3) + .06 * sin(t * 17.7));
+  }
+  const world = solids.map(s => ({ ...s, x:s.x + CX, z:s.z + CZ, y0:s.y0 + GROUND, y1:s.y1 + GROUND }));
+  return { group, world:true, solids:world, rooms:[room], update, facts:{ steps:steps.map(v => v / 3), inside:inside.geometry.userData.steps[2] / 3 } };
+}

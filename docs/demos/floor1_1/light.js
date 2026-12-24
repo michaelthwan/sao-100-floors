@@ -219,8 +219,14 @@ export function createLight(renderer, scene, kit) {
               reflectedLight.indirectDiffuse*=1.-mix(.80,.42,day_Lamp)*shut; reflectedLight.indirectSpecular*=1.-.65*shut;
               // 對面白牆反射的暖光
               reflectedLight.indirectDiffuse+=diffuseColor.rgb*day_SunTint*veil*shut*(1.-shut)*.16*(1.-day_Lamp);
-              vec3 lamp=texture2D(day_LampMap,spot).rgb;
-              reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamp*vec3(.95,1.18,.72)*day_Lamp*exp(-.24*max(litAt.y-2.5,0.))*(.78+.22*litUp.y)*1.5;
+            }
+            // 夜燈。霍倫卡村的燈畫在貼圖東北角，鎮外的位置不受該角影響
+            vec2 away=litAt.xz-vec2(${kit.terrain.VILLAGE.x.toFixed(1)},${kit.terrain.VILLAGE.z.toFixed(1)});
+            bool there=max(abs(away.x),abs(away.y))<74.;
+            if(there||dot(plan,plan)<280900.){
+              vec3 lamp=texture2D(day_LampMap,there?(away+litUp.xz*1.3+vec2(465.,-465.))/${SPAN}.+.5:spot).rgb;
+              float over=litAt.y-(there?${kit.terrain.VILLAGE.y.toFixed(1)}:0.);
+              reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamp*vec3(.95,1.18,.72)*day_Lamp*exp(-.24*max(over-2.5,0.))*(.78+.22*litUp.y)*1.5;
             }
           }`);
         };

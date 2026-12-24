@@ -3,7 +3,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 起點之鎮分成八區。每區有自己的方塊替身，正式模型載入後才換走。
-export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks', 'life'];
+export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks', 'life',
+  // 城外
+  'terrain', 'meadow', 'woods', 'wayside', 'horunka', 'beasts',
+  'water', 'forest', 'cliffs', 'rim', 'tolbana', 'labyrinth', 'hamlets', 'ruins',
+  // 遊玩
+  'folk', 'shops', 'quests'];
 
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;
@@ -47,7 +52,7 @@ function dome(set, x, y, z, r, hex, squash = .85) {
   set.add(new THREE.SphereGeometry(r, 28, 10, 0, PI * 2, 0, PI / 2).scale(1, squash, 1), hex, at(x, y, z));
 }
 
-export function buildWorld(plan) {
+export function buildWorld(plan, terrain) {
   const scene = new THREE.Scene();
   const random = randomizer(41), spread = (a, b) => a + (b - a) * random();
   const { town, places, horst, roads } = plan, [TX, TZ] = town.at;
@@ -146,6 +151,24 @@ export function buildWorld(plan) {
     (stand[name] ?? stand.land).add(mesh);
   }
 
+  // 城外起伏的替身
+  {
+    const S = 15, n = Math.ceil(plan.radius * 2 / S), pos = [], col = [], index = [], c = new THREE.Color();
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      const x = -plan.radius + i * S, z = -plan.radius + j * S;
+      pos.push(x, terrain.height(x, z), z);
+      c.set(terrain.brook(x, z) < 5 || terrain.pond(x, z) < 1 || terrain.wetland(x, z) < 0 ? '#58aebf' : terrain.roadAll(x, z) < 7 ? '#e6d3a1' : terrain.mountain(x, z) > 14 ? '#b0a48c' : '#a9cf86'); col.push(c.r, c.g, c.b);
+    }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1;
+      if ([a, b, d, e].some(k => pos[k * 3 + 1] > 0)) index.push(a, d, b, b, d, e);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors:true })); m.receiveShadow = true;
+    stand.terrain.add(m);
+  }
+
   // ---- 大型建築
   area('gate');
   // 城牆，每段 3 度，城門處留洞
@@ -213,7 +236,7 @@ export function buildWorld(plan) {
   const [cx, cz] = town.church;
   box(solid, TX + cx, TZ + cz, 38, 12, 12, '#eceae4'); box(solid, TX + cx + 9, TZ + cz, 10, 12, 26, '#eceae4'); box(solid, TX + cx + 9, TZ + cz, 7, 26, 7, '#dddad2'); drum(solid, TX + cx + 9, TZ + cz, 5, 10, '#c96f45', 26, .1, 4);
 
-  area('land');
+  area('cliffs');
   // 達爾哈里地壘。三個通道：洞窟、山谷、遺跡
   function cliff(x0, x1, y0 = 0) {
     for (let x = x0; x < x1; x += 48) {
@@ -223,25 +246,21 @@ export function buildWorld(plan) {
   }
   const edge = sqrt(plan.radius ** 2 - (horst.z - 80) ** 2);
   cliff(-edge, horst.cave - 13); cliff(horst.cave - 13, horst.cave + 13, 15); cliff(horst.cave + 13, horst.gap - 45); cliff(horst.gap + 45, horst.ruins - 60); cliff(horst.ruins + 60, edge);
+  area('ruins');
   for (let i = 0; i < 46; i++) {
     const x = horst.ruins + 20 + spread(-160, 160), z = horst.z + 90 + spread(-120, 110);
     if (Math.abs(x - horst.ruins) < 40 || z < horst.z + 90 && Math.abs(x - horst.ruins) > 55) continue;
-    box(solid, x, z, spread(4, 26), spread(3, 14), spread(3, 9), '#cfc5b1', 0, spread(0, PI));
+    box(solid, x, z, spread(4, 26), spread(3, 14), spread(3, 9), '#cfc5b1', terrain.height(x, z), spread(0, PI));
   }
-  // 外圍山地，頂部低於第 2 層
-  for (const [x, z, a, b] of plan.mountains) for (let i = 0; i < 4; i++) {
-    const k = i ? .55 : 1, g = new THREE.ConeGeometry(1, 1, 9, 3), p = g.attributes.position;
-    for (let j = 0; j < p.count; j++) if (p.getY(j) < .49 && p.getY(j) > -.49) { const f = 1 + .16 * sin(j * 7.3 + i); p.setX(j, p.getX(j) * f); p.setZ(j, p.getZ(j) * f); }
-    const flatG = g.toNonIndexed();
-    flatG.computeVertexNormals();
-    const h = Math.min(92, (a + b) * .28) * (i ? .62 : 1), ox = i ? spread(-.5, .5) * a : 0, oz = i ? spread(-.5, .5) * b : 0;
-    solid.add(flatG, i % 2 ? '#a99d86' : '#b9ad95', new THREE.Matrix4().makeScale(a * k, h, b * k).setPosition(x + ox, h / 2, z + oz));
-  }
+  // 山已是地形的一部分。保留亂數次序，其他替身才不會改變位置
+  for (let i = 0; i < plan.mountains.length * 6; i++) random();
+  area('labyrinth');
   // 迷宮塔，直徑 300、高 100
   const [lx, lz] = places.labyrinth, top = plan.ceiling;
   drum(solid, lx, lz, 150, top, '#9aa4ae', 0, 146, 48);
   for (let y = 5; y < top; y += 5) drum(solid, lx, lz, y % 25 ? 150.6 : 153, y % 25 ? .7 : 2.4, '#7d8791', y, y % 25 ? 150.6 : 153, 48);
   box(solid, lx, lz + 150, 34, 30, 14, '#7d8791'); box(solid, lx, lz + 157.4, 16, 21, 1, '#22292f');
+  area('rim');
   // 樓層外緣與支柱
   for (let i = 0; i < 96; i++) { const t = i / 96 * PI * 2; box(solid, sin(t) * (plan.radius + 40), -cos(t) * (plan.radius + 40), 105, 5, 80, '#b3bbc3', -1, t); }
   for (let i = 0; i < 6; i++) { const t = rad(i * 60 + 30); const x = sin(t) * (plan.radius + 60), z = -cos(t) * (plan.radius + 60);
@@ -255,22 +274,25 @@ export function buildWorld(plan) {
       houses.push({ x:x + q * cos(t), z:z + q * sin(t), w:spread(7, 11), d:spread(6, 8), h:spread(3.5, 5.5), turn:spread(-.5, .5), y, roof });
     }
   }
-  village(hx - 10, hz, 10, 42, 5, 0, 12); drum(solid, hx - 10, hz, 1.8, 1.1, '#7b8790');
-  village(...places.medai, 12, 52, 4, 0, 14); village(rx, rz, 7, 42, 5, 0, 12);
+  const hy = terrain.height(hx - 10, hz);
+  village(hx - 10, hz, 10, 42, 5, hy, 12); area('horunka'); drum(solid, hx - 10, hz, 1.8, 1.1, '#7b8790', hy);
+  const owned = (name, make) => { const from = houses.length; make(); for (let i = from; i < houses.length; i++) houses[i].area = name; };
+  for (const h of houses) if (hypot(h.x - hx, h.z - hz) < 70) h.area = 'horunka';
+  owned('hamlets', () => { village(...places.medai, 12, 52, 4, terrain.height(...places.medai), 14); village(rx, rz, 7, 42, 5, terrain.height(rx, rz), 12); });
   // 托爾巴納：兩座高台、吊橋、風車、圓形劇場
-  const [tx, tz] = places.tolbana, DECK = 10;
-  const terrace = (x, a, b) => solid.add(new THREE.CylinderGeometry(1, 1.05, DECK, 22).scale(a, 1, b), '#c9bd9f', at(x, DECK / 2, tz));
-  terrace(tx - 34, 64, 100); terrace(tx + 72, 34, 92);
-  box(solid, tx + 34, tz, 14, .5, 3, '#8b6a42', DECK);
-  village(tx - 34, tz + 14, 24, 58, 5, DECK, 20); village(tx + 72, tz, 11, 30, 5, DECK, 8);
+  const [tx, tz] = places.tolbana, DECK = 12;
+  area('tolbana');
+  box(solid, tx + 34, tz, 24, .5, 3, '#8b6a42', DECK);
+  owned('tolbana', () => { village(tx - 34, tz + 14, 24, 50, 5, DECK, 20); village(tx + 78, tz, 11, 28, 5, DECK, 8); });
   drum(solid, tx - 34, tz + 14, 5, 1.2, '#6cbacb', DECK);
   for (let i = 0; i < 5; i++) solid.add(new THREE.CylinderGeometry(24 - i * 4, 24 - i * 4, 1.3, 24, 1, false, PI / 2, PI), i % 2 ? '#d9cdb0' : '#eadfc6', at(tx - 38, DECK + 6 - i * 1.3, tz - 66));
-  for (const [x, z] of [[-74, -48], [-14, -78], [58, -62], [82, -56]]) {
+  for (const [x, z] of [[-74, -48], [-14, -78], [66, -62], [84, -56]]) {
     drum(solid, tx + x, tz + z, 4, 14, '#e6dac0', DECK, 2.8, 10); drum(solid, tx + x, tz + z, 3.4, 3.4, '#a8674c', DECK + 14, .1, 10);
     for (const r of [PI / 4, -PI / 4]) solid.add(new THREE.BoxGeometry(1.6, 20, .4), '#6f5a42', new THREE.Matrix4().makeRotationZ(r).setPosition(tx + x, DECK + 13, tz + z + 4));
   }
   const stone = new THREE.MeshLambertMaterial({ vertexColors:true });
   for (const [name, set] of Object.entries(solids)) {
+    if (!set.parts.length) continue;
     const mass = new THREE.Mesh(set.geometry(), stone);
     mass.castShadow = mass.receiveShadow = true;
     stand[name].add(mass);
@@ -319,14 +341,14 @@ export function buildWorld(plan) {
       return mesh;
     });
   }
-  cells(houses, CELL, h => (h.town ? 't' : 'v') + (h.roof > 3 ? 1 : 0), list => {
+  cells(houses, CELL, h => (h.town ? 't' : h.area ?? 'v') + (h.roof > 3 ? 1 : 0), list => {
     const pitched = list[0].roof > 3 ? 1 : 0, mesh = new THREE.InstancedMesh(shapes[pitched], paint, list.length);
     list.forEach((h, i) => {
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(h.x, h.y, h.z), turn.setFromAxisAngle(up, h.turn), new THREE.Vector3(h.w, h.h, h.d)));
       mesh.setColorAt(i, tint.set(ROOFS[h.roof]));
     });
     return mesh;
-  }, h => stand[h.town ? 'houses' : 'land']);
+  }, h => stand[h.town ? 'houses' : h.area ?? 'land']);
 
   // ---- 樹
   const trees = town.trees.map(([x, z, r]) => ({ x:TX + x, z:TZ + z, r, pine:0,
@@ -341,7 +363,10 @@ export function buildWorld(plan) {
     const west = z > horst.z && x < -330 && ((x + 1000) / 620) ** 2 + ((z - 90) / 390) ** 2 < 1;
     const tower = Math.abs(x - lx) < 330 && z > -1000 && z < -690, north = z < horst.z - 80;
     if (random() > (west || tower ? .85 : north ? .24 : .02) || busy(x, z)) continue;
-    trees.push({ x, z, r:spread(3.2, 5.6), pine:north && random() < .6 ? 1 : 0 });
+    const tree = { x, z, r:spread(3.2, 5.6), pine:north && random() < .6 ? 1 : 0 };
+    tree.y = terrain.height(x, z); tree.area = 'forest';
+    if (terrain.wild(x, z)) { if (terrain.brook(x, z) < 9 || terrain.pond(x, z) < 1.25) continue; tree.area = 'woods'; } else if (terrain.mountain(x, z) > 45) continue;
+    trees.push(tree);
   }
   const leaf = pine => {
     const c = collector();
@@ -352,7 +377,7 @@ export function buildWorld(plan) {
   const leaves = [leaf(false), leaf(true)], bark = new THREE.MeshLambertMaterial({ vertexColors:true });
   cells(trees, 1000, t => t.pine + (t.area ?? 'land'), list => {
     const mesh = new THREE.InstancedMesh(leaves[list[0].pine], bark, list.length);
-    list.forEach((t, i) => mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, 0, t.z), turn.setFromAxisAngle(up, i), new THREE.Vector3(t.r, t.r, t.r))));
+    list.forEach((t, i) => mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, t.y ?? 0, t.z), turn.setFromAxisAngle(up, i), new THREE.Vector3(t.r, t.r, t.r))));
     return mesh;
   }, t => stand[t.area ?? 'land']);
 
@@ -369,8 +394,7 @@ export function buildWorld(plan) {
   ceiling.visible = false;
   scene.add(ceiling);
 
-  // 高台可以站上去，其餘地面為 0。
-  const height = (x, z) => ((x - tx + 34) / 64) ** 2 + ((z - tz) / 100) ** 2 < 1 || ((x - tx - 72) / 34) ** 2 + ((z - tz) / 92) ** 2 < 1 || Math.abs(x - tx - 34) < 8 && Math.abs(z - tz) < 1.5 ? DECK : 0;
+  const { height } = terrain;
   return {
     scene, stand, ceiling, height, houses:houses.length, trees:trees.length,
   };

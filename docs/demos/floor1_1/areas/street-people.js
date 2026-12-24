@@ -228,7 +228,7 @@ export function buildPeople(kit, taken, solids = [], { roads = [], indoors = [],
   const lane = (a, z0, z1, n, way) => loops.push({ a, z0, z1, n, way, speed:spread(.95, 1.3) });
   [[.9, -R + 20, poolN - 4, 7, 1], [2.25, -R + 26, poolN - 6, 10, -1], [3.45, -R + 22, poolN - 5, 7, 1]].forEach(l => lane(...l));
   [[1, poolS + 6, -100, 8, -1], [2.7, poolS + 8, -92, 12, 1], [4.3, poolS + 7, -96, 12, -1], [5.8, poolS + 10, -99, 7, 1]].forEach(l => lane(...l));
-  const rings = [23, 35, 47, 59, 71];
+  const rings = [23, 34, 45, 55, 63];   // 最外圈在三個攤位（半徑 68）之前
   rings.forEach((r, i) => loops.push({ r, n:[6, 8, 10, 11, 12][i], way:i % 2 ? 1 : -1, speed:spread(.9, 1.25) }));
   function along(loop, s, off, out) {
     if (loop.r) { const a = s / loop.r * loop.way, r = loop.r + off + 1.6 * sin(a * 3 + loop.r); out.set(r * sin(a), 0, -r * cos(a)); out.w = PI / 2 * loop.way - a; return out; }
@@ -257,7 +257,7 @@ export function buildPeople(kit, taken, solids = [], { roads = [], indoors = [],
   };
   for (const loop of loops) populate(loop, random, spread);
   // ---- 站立的人。三兩成群，避開路線、設施和截圖起點。
-  const still = [], open = [[0, -470], [0, -472], [5, -420], [-7, -250], [0, -120], [8, -74], [8, -60], [40, 40], [30, -74]];
+  const still = [], open = [[0, -470], [0, -472], [5, -420], [-7, -250], [0, -120], [8, -74], [8, -60], [40, 40], [30, -74], [-32.6, -61.2], [32.6, -61.2], [53.2, -44.6]];
   const clear = (x, z, gap) => still.every(p => hypot(p.x - x, p.z - z) > gap) && solid.every(p => hypot(p.x - x, p.z - z) > p.r + .3)
     && open.every(p => hypot(p[0] - x, p[1] - z) > 3.4);
   function gather(want, place) {
