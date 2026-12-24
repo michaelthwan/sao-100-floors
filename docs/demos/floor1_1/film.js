@@ -1,6 +1,6 @@
 // 畫面後製。場景先畫到高動態範圍的底片，再加接觸陰影、空氣透視、光暈、光束和調色。
 import * as THREE from 'three';
-import { airGLSL } from './light.js?v=2';
+import { airGLSL } from './light.js?v=3';
 
 export function createFilm(renderer, light) {
   const type = THREE.HalfFloatType, target = (w, h, more) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer:false, ...more });

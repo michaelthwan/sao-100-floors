@@ -1,9 +1,9 @@
 // 托爾巴納的房屋：石砌底層、外挑的木架樓層、簷口外翹的陡瓦頂。局部座標 +Z 為正面。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY } from './tolbana-kit.js?v=1';
-import { flowers, leaf } from './horunka-house.js?v=1';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, CARVE } from './tolbana-kit.js?v=11';
+import { flowers, leaf } from './horunka-house.js?v=2';
 
-const { sin, cos, PI, hypot, abs, max, min, round } = Math;
+const { sin, cos, PI, hypot, abs, max, min, round, floor } = Math;
 export const GROUND = 2.95, UPPER = 2.5;
 export const size = h => { const H = GROUND + UPPER * h.up, across = h.ridge === 'x' ? h.d + (h.up ? .6 : 0) : h.w + (h.up ? .3 : 0), length = h.ridge === 'x' ? h.w + (h.up ? .3 : 0) : h.d + (h.up ? .6 : 0); return { H, across, length, rise:min(5.2, across * .60) }; };
 
@@ -33,24 +33,38 @@ function gable(m, R, z, H, wall, wood, shutter, big) {
   const shape = new THREE.Shape([[R.Z, 0], ...pts, ...pts.slice().reverse().map(([a, b]) => [-a, b]), [-R.Z, 0]].map(p => new THREE.Vector2(...p)));
   m.add(new THREE.ExtrudeGeometry(shape, { depth:.2, bevelEnabled:false, curveSegments:1 }), wall, { surf:PLASTER, extra:H + 9, y:H - .02, z:z - .2 });
   const top = pts[n][1], half = v => { const y = v * top; for (let i = 1; i <= n; i++) if (pts[i][1] >= y) { const a = pts[i - 1], b = pts[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / max(.01, b[1] - a[1]); } return pts[n][0]; };
-  const beam = (x, y, w, h) => m.tab(x, H + y, z + .03, w, h, .12, wood);
-  beam(0, .1, R.Z * 2 + .1, .22); beam(0, top * .5, half(.5) * 2, .16); beam(0, top - .08, half(1) * 2, .16);
-  for (const s of [1, -1]) { beam(s * half(.5) * .62, top * .28, .14, top * .42); m.rod([s * half(.5) * .62, H + top * .06, z + .025], [s * half(.12) * .92, H + top * .30, z + .025], .11, .12, wood); m.rod([s * .42, H + top * .54, z + .025], [s * half(.8) * .8, H + top * .92, z + .025], .11, .12, wood); }
-  if (big) { pane(m, 0, H + top * .29, .85, top * .30, z, { lit:.9, wood, shutter:null }); m.beam(0, H + top + .32, z + .55, .2, .22, 1.3, wood); m.fine(() => { m.rod([0, H + top + .25, z + 1.05], [0, H + top - .15, z + 1.05], .03, .03, '#c2a672'); m.add(new THREE.TorusGeometry(.09, .025, 5, 9), IRON, { surf:METAL, y:H + top - .22, z:z + 1.05 }); }); }
+  const eave = H + 9, beam = (x, y, w, h, out = .11) => { m.hewn(x, H + y, z, w, h, out, wood); return [x, y, w, h, out]; }, shade = ([x, y, w, h, out]) => m.tier(1, () => m.cast(1, (u, v) => [x + (u - .5) * w, H + y + (v - .5) * h], z, out, eave, half(max(0, y / top)) - .05, wall));
+  shade(beam(0, .1, R.Z * 2 + .1, .24, .15)); shade(beam(0, top * .5, half(.5) * 2, .18, .12)); shade(beam(0, top - .08, half(1) * 2, .16));
+  // 彎木沿山牆兩坡拱起，節點有木釘
+  for (const s of [1, -1]) { shade(beam(s * half(.5) * .62, top * .28, .16, top * .42));
+    for (const [a, b, k] of [[[s * half(.5) * .62, top * .07], [s * half(.12) * .92, top * .36], -.16], [[s * .30, top * .54], [s * half(.8) * .82, top * .92], .13]]) { const at = m.bent([a[0], H + a[1]], [b[0], H + b[1]], z, s * k, .13, .09, wood); m.tier(1, () => m.cast(3, (u, v) => at(u, .5 - v), z, .09, eave, half(.5), wall)); }
+    m.fine(() => { m.peg(s * half(.5) * .62, H + top * .5, z + .12); m.peg(s * half(.5) * .62, H + .1, z + .15); m.peg(s * half(1) * .8, H + top - .08, z + .11); }); }
+  if (big) { pane(m, 0, H + top * .29, .85, top * .30, z, { lit:.9, wood, shutter:null, wall:{ eave:H + 9, half:2, hex:wall } }); m.beam(0, H + top + .32, z + .55, .2, .22, 1.3, wood); m.fine(() => { m.rod([0, H + top + .25, z + 1.05], [0, H + top - .15, z + 1.05], .03, .03, '#c2a672'); m.add(new THREE.TorusGeometry(.09, .025, 5, 9), IRON, { surf:METAL, y:H + top - .22, z:z + 1.05 }); }); }
   else m.box(0, H + top * .29, z + .02, .5, .55, .07, shutter, { along:1 });
 }
 
 // 窗。stone 為石框；其餘為木框
-export function pane(m, u, y, w, h, z, { lit = .8, wood = DARK, shutter = null, stone = null, box = false, random = Math.random }) {
+export function pane(m, u, y, w, h, z, { lit = .8, wood = DARK, shutter = null, stone = null, box = false, random = Math.random, wall = null } = {}) {
   m.far(() => m.add(new THREE.PlaneGeometry(w, h), '#22323a', { surf:GLAZE, glow:-lit, x:u, y, z:z + .02 }));
-  const S = stone ? { surf:STONE } : {}, c = stone ?? wood, t = stone ? .2 : .11;
-  for (const s of [1, -1]) m.tab(u + s * (w / 2 + t / 2), y, z + .05, t, h + .1, .16, c, S);
-  m.tab(u, y + h / 2 + t * .6, z + .07, w + t * 2.6, t * 1.2, .2, c, S); m.tab(u, y - h / 2 - .06, z + .1, w + t * 2.4, .11, .28, c, S);
-  m.strip(u, y, z + .04, .05, h, .05, PALE); m.strip(u, y + h * .14, z + .04, w, .045, .05, PALE);
-  if (shutter) for (const s of [1, -1]) m.group(u + s * (w / 2 + t + .01), y, z + .1, -s * (.1 + random() * .3), () => {
-    m.tab(s * w * .25, 0, 0, w * .48, h + .04, .05, shutter, { along:1 }); m.fine(() => { for (const k of [-.3, .3]) m.tab(s * w * .25, h * k, .035, w * .44, .08, .03, shutter, { tone:.35 }); });
+  // 框深 17 公分，玻璃退在裏面
+  const c = stone ?? wood, t = stone ? .2 : .13;
+  if (stone) {
+    // 石框：每邊三塊長短相間，楣石中央有拱心石
+    for (const s of [1, -1]) { for (let i = 0; i < 3; i++) m.hewn(u + s * (w / 2 + t / 2 + (i % 2) * .035), y - h / 2 + (i + .5) * h / 3, z, t + (i % 2) * .07, h / 3 - .012, .17, c, { surf:CARVE, tone:.22 }); m.add(new THREE.PlaneGeometry(.17, h).rotateY(-s * PI / 2), c, { surf:CARVE, x:u + s * w / 2, y, z:z + .085 }); }
+    for (const s of [1, -1]) m.hewn(u + s * (w / 4 + .16), y + h / 2 + .13, z, w / 2 + .10, .26, .19, c, { surf:CARVE, tone:.2 }); m.hewn(u, y + h / 2 + .15, z, .24, .34, .25, c, { surf:CARVE });
+    m.add(new THREE.PlaneGeometry(w, .18).rotateX(PI / 2), c, { surf:CARVE, x:u, y:y + h / 2, z:z + .09 }); m.tab(u, y - h / 2 - .06, z + .14, w + .5, .13, .30, c, { surf:CARVE });
+  } else {
+    for (const s of [1, -1]) { m.hewn(u + s * (w / 2 + t / 2), y, z, t, h + .1, .17, c); m.add(new THREE.PlaneGeometry(.17, h).rotateY(-s * PI / 2), c, { surf:WOOD, x:u + s * w / 2, y, z:z + .085 }); }
+    m.tab(u, y + h / 2 + .07, z + .11, w + .40, .15, .23, c); m.tab(u, y - h / 2 - .06, z + .14, w + .38, .11, .30, c);
+  }
+  m.strip(u, y, z + .03, .055, h, .07, PALE); m.strip(u, y + h * .14, z + .03, w, .05, .07, PALE);
+  if (wall && !stone) for (const [a, b, k, d] of [[u, y - h / 2 - .06, w + .38, .28], ...shutter ? [] : [[u - w / 2 - t / 2, y, 0, .17], [u + w / 2 + t / 2, y, 0, .17]]]) m.cast(1, (p, v) => [a + (p - .5) * (k || t), b + (v - .5) * (k ? .11 : h)], z, d, wall.eave, wall.half, wall.hex);
+  if (shutter) for (const s of [1, -1]) m.group(u + s * (w / 2 + t + .02), y, z + .15, -s * (.12 + random() * .3), () => {
+    // 三塊直板、兩條橫檔和鐵鉸
+    for (let i = 0; i < 3; i++) m.hewn(s * w * (.09 + i * .16), 0, -.02, w * .155, h + .04 - (i === 1 ? .02 : 0), .045, shutter, { tone:.22 }); m.add(new THREE.PlaneGeometry(w * .48, h).rotateY(PI), shutter, { surf:WOOD, x:s * w * .25, z:-.02, along:1 });
+    m.fine(() => { for (const k of [-.32, .32]) { m.tab(s * w * .25, h * k, .035, w * .44, .085, .03, shutter, { tone:.35 }); m.tab(s * w * .13, h * k, .056, w * .24, .03, .012, IRON, { surf:METAL }); } });
   });
-  if (box) { m.tab(u, y - h / 2 - .24, z + .27, w + .2, .22, .28, PALE); m.fine(() => flowers(m, random, w, k => [u + (k - .5) * w, y - h / 2 - .1, z + .28], 8)); }
+  if (box) { m.tab(u, y - h / 2 - .26, z + .30, w + .2, .22, .28, PALE); m.fine(() => { for (const s of [1, -1]) m.rod([u + s * w * .35, y - h / 2 - .36, z + .4], [u + s * w * .35, y - h / 2 - .62, z + .02], .05, .06, wood); flowers(m, random, w, k => [u + (k - .5) * w, y - h / 2 - .12, z + .31], 11); }); }
 }
 export function lamp(m, x, y, z) {
   m.box(x, y, z, .2, .3, .2, '#ffcf8a', { surf:PAINT, glow:-5, tone:0 }); m.box(x, y - .17, z, .28, .05, .28, IRON, { surf:METAL }); m.add(new THREE.ConeGeometry(.22, .2, 4).rotateY(PI / 4), IRON, { surf:METAL, x, y:y + .24, z });
@@ -60,8 +74,8 @@ export function lamp(m, x, y, z) {
 export function door(m, u, z, stone, hex, open = false) {
   const w = 1.3, h = 2.15;
   if (!open) { m.box(u, h / 2, z + .02, w, h, .08, hex, { along:1 }); m.fine(() => { for (let i = 1; i < 5; i++) m.box(u - w / 2 + i * w / 5, h / 2, z + .065, .02, h, .015, '#2b1c12'); for (const k of [.45, 1.65]) m.box(u - .08, k, z + .075, w * .8, .08, .025, IRON, { surf:METAL }); m.add(new THREE.TorusGeometry(.06, .015, 5, 9), IRON, { surf:METAL, x:u + .42, y:1.05, z:z + .1 }); }); }
-  for (const s of [1, -1]) for (let i = 0; i < 4; i++) m.box(u + s * (w / 2 + .13 + (i % 2) * .05), .27 + i * .54, z + .07, .28 + (i % 2) * .1, .53, .24, stone, { surf:PAINT, tone:.2 });
-  for (let i = -2; i <= 2; i++) m.box(u + i * .38, h + .16 + (i ? 0 : .05), z + .08, .37, .34 + (i ? 0 : .1), .26, stone, { surf:PAINT, tone:.2, rz:-i * .05 });
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) m.hewn(u + s * (w / 2 + .13 + (i % 2) * .05), .27 + i * .54, z, .28 + (i % 2) * .1, .525, .22, stone, { surf:CARVE, tone:.2 });
+  for (let i = -2; i <= 2; i++) m.hewn(u + i * .37, h + .16 + (i ? 0 : .05), z, .36, .34 + (i ? 0 : .1), .24 + (i ? 0 : .05), stone, { surf:CARVE, tone:.2, rz:-i * .05 });
   m.box(u, .04, z + .5, w + .7, .2, .9, GREY, { surf:STONE });
   m.rod([u + w / 2 + .5, 2.5, z + .03], [u + w / 2 + .5, 2.5, z + .42], .05, .05, IRON, { surf:METAL }); lamp(m, u + w / 2 + .5, 2.2, z + .42);
 }
@@ -83,6 +97,11 @@ export function awning(m, x, y, z, w, out, hex) {
   for (const s of [1, -1]) m.rod([x + s * (w / 2 - .06), y - .76, z + out - .05], [x + s * (w / 2 - .06), y - 1.35, z + .02], .05, .05, IRON, { surf:METAL });
 }
 
+// 轉角石：直角倒圓，每塊深淺不同
+function quoin(m, x, y, z, w, h, d, hex) {
+  const k = .035, s = new THREE.Shape([[-w / 2 + k, -d / 2], [w / 2 - k, -d / 2], [w / 2, -d / 2 + k], [w / 2, d / 2 - k], [w / 2 - k, d / 2], [-w / 2 + k, d / 2], [-w / 2, d / 2 - k], [-w / 2, -d / 2 + k]].map(p => new THREE.Vector2(...p)));
+  m.add(new THREE.ExtrudeGeometry(s, { depth:h - .045, bevelSize:.02, bevelThickness:.018, bevelOffset:-.02, bevelSegments:1 }).translate(0, 0, -h / 2 + .02).rotateX(-PI / 2), hex, { surf:CARVE, tone:.24, x, y, z });
+}
 export function house(m, h, random) {
   const { w, d, up, wall, stone, wood, shutter } = h, X = w / 2, Z = d / 2, { H, across, length, rise } = size(h), jf = up ? .3 : 0, js = up ? .15 : 0, S = { surf:STONE, tone:0 }, P = { surf:PLASTER, extra:H, tone:0 }, trim = '#6a4a30';
   const n = max(2, round(w / 2.35)), slot = i => -X + (i + .5) * w / n, gate = h.id === 'tavern' ? 2 : Math.floor(random() * n), pale = '#cfc1a4', doorHex = ['#7a4a2c', '#4c6470', '#6d3b30', '#57683f'][h.seed % 4], lamps = [], solids = [];
@@ -95,7 +114,7 @@ export function house(m, h, random) {
   } else m.box(0, GROUND / 2 - .2, 0, w, GROUND + .4, d, stone, S);
   if (up) m.box(0, (GROUND + H) / 2, 0, w + js * 2, H - GROUND, d + jf * 2, wall, P); });
   // 轉角石
-  for (const s of [1, -1]) for (const e of [1, -1]) for (let i = 0; i < 5; i++) m.box(s * (X - .17 + (i % 2) * .02), .28 + i * .57, e * (Z - .17), .46 + (i % 2) * .16, .5, .46 + (1 - i % 2) * .16, pale, { surf:PAINT, tone:.22 });
+  for (const s of [1, -1]) for (const e of [1, -1]) for (let i = 0; i < 5; i++) quoin(m, s * (X - .17 + (i % 2) * .02), .28 + i * .57, e * (Z - .17), .46 + (i % 2) * .16, .555, .46 + (1 - i % 2) * .16, pale);
   // 底層：正面的門窗
   door(m, slot(gate), Z, pale, doorHex, h.hollow); { const u = slot(gate) + 1.15; lamps.push([u, Z + 1, 7.5, .8]); }
   const shop = h.awning || h.sign === 'bread';
@@ -103,23 +122,32 @@ export function house(m, h, random) {
   if (shop) awning(m, slot(gate ? 0 : 1) + (n > 2 && gate === n - 1 ? w / n / 2 : 0), 2.95, front, w / n * (n > 2 ? 1.9 : 1), 1.35, h.awning ?? '#c9503a');
   if (h.sign) sign(m, slot(gate) - 1.35, 3.5, front, h.sign);
   for (const [ry, len, off] of [[PI, w, Z], [PI / 2, d, X], [-PI / 2, d, X]]) m.group(0, 0, 0, ry, () => { const k = round(len / 3.2); for (let i = 0; i < k; i++) pane(m, -len / 2 + (i + .5) * len / k, 1.65, .8, 1, off, { stone:pale, lit:random() < .7 ? .8 : .04, shutter:random() < .4 ? shutter : null, random }); });
-  // 樓層：木構架
+  // 樓層：木構架凸出灰泥 9 至 16 公分，斜撐用彎木
+  const panes = [];
   for (let f = 0; f < up; f++) for (const [ry, len, off] of [[0, w + js * 2, Z + jf], [PI, w + js * 2, Z + jf], [PI / 2, d + jf * 2, X + js], [-PI / 2, d + jf * 2, X + js]]) m.group(0, 0, 0, ry, () => {
-    const y0 = GROUND + f * UPPER, y1 = y0 + UPPER, main = ry === 0, z = off + .03, k = main ? n : max(2, round(len / 2.6)), at = i => -len / 2 + i * len / k, sill = y0 + .95, ww = .92, head = y0 + 2.08;
-    m.far(() => { m.tab(0, y0 + .02, z + .02, len + .12, .26, .16, wood); m.tab(0, y1 - .1, z, len, .18, .12, wood); for (let i = 0; i <= k; i++) m.tab(max(-len / 2 + .09, min(len / 2 - .09, at(i))), (y0 + y1) / 2, z, .18, UPPER - .1, .12, wood); });
-    if (main && f === 0) m.fine(() => { for (let i = 0, c = round(len / .8); i <= c; i++) m.tab(-len / 2 + .12 + i * (len - .24) / c, y0 - .2, off - .02, .16, .2, .5, wood); });
+    const y0 = GROUND + f * UPPER, y1 = y0 + UPPER, main = ry === 0, k = main ? n : max(2, round(len / 2.6)), at = i => -len / 2 + i * len / k, sill = y0 + .95, ww = .92, head = y0 + 2.08, face = { eave:H, half:len / 2 - .02, hex:wall };
+    const put = (x, y, bw, bh, out = .11, shade = true) => { m.hewn(x, y, off, bw, bh, out, wood); if (shade) m.tier(1, () => m.cast(1, (u, v) => [x + (u - .5) * bw, bh > 2 ? y - bh / 2 + .3 + v * (bh - .3) : y + (v - .5) * bh], off, out, H, len / 2 - .02, wall)); };
+    const curve = (a, b, bulge, bw = .12, out = .085) => { const g = m.bent(a, b, off, bulge, bw, out, wood); m.tier(1, () => m.cast(4, (u, v) => g(u, .5 - v), off, out, H, len / 2 - .02, wall)); };
+    m.far(() => { put(0, y0 + .02, len + .14, .28, .17, false); put(0, y1 - .1, len, .20, .13); for (let i = 0; i <= k; i++) put(max(-len / 2 + .10, min(len / 2 - .10, at(i))), (y0 + y1) / 2, .20, UPPER - .1, .12); });
+    m.fine(() => { for (let i = 0; i <= k; i++) for (const y of [y0 + .1, y1 - .1]) m.peg(max(-len / 2 + .10, min(len / 2 - .10, at(i))), y, off + (y < y1 - 1 ? .17 : .13)); });
+    // 外挑的樑頭，托着彎形托架
+    if (main && f === 0) for (let i = 0, c = round(len / .8); i <= c; i++) { const x = -len / 2 + .12 + i * (len - .24) / c; m.fine(() => m.tab(x, y0 - .2, off - .02, .17, .2, .5, wood)); if (i % 2 === 0) { const ox = off - .30; m.fine(() => m.rod([x, y0 - .72, ox + .03], [x, y0 - .30, ox + .30], .12, .13, wood)); } }
     const balcony = h.balcony && main && f === 0;
     for (let i = 0; i < k; i++) {
       const a = at(i), b = at(i + 1), c = (a + b) / 2, win = main ? true : ry === PI ? random() < .75 : random() < .55, porch = balcony && i > 0 && i < k - (k > 3 ? 1 : 0);
       if (win) {
-        for (const s of [1, -1]) m.tab(c + s * (ww / 2 + .17), (y0 + y1) / 2, z - .005, .12, UPPER - .2, .11, wood);
-        pane(m, c, porch ? y0 + 1.12 : (sill + head) / 2, ww, porch ? 1.95 : head - sill, off, { wood, lit:random() < .72 ? .7 + random() * .6 : .04, shutter:porch ? null : shutter, box:main && !porch && random() < (h.boxes ?? .55), random });
-        if (!porch) { m.tab(c, sill - .1, z, b - a, .13, .11, wood); if (b - a > 1.7) for (const s of [1, -1]) m.rod([c + s * (ww / 2 + .2), y0 + .15, z - .01], [s > 0 ? b - .1 : a + .1, sill - .12, z - .01], .1, .1, wood); for (const s of [1, -1]) m.rod([c - s * .42, y0 + .16, z - .012], [c + s * .42, sill - .16, z - .012], .09, .09, wood); }
+        for (const s of [1, -1]) put(c + s * (ww / 2 + .20), (y0 + y1) / 2, .12, UPPER - .2, .10);
+        if (main) panes.push([c - ww - .3, c + ww + .3, porch ? y0 : sill - .5, head + .2]);
+        pane(m, c, porch ? y0 + 1.12 : (sill + head) / 2, ww, porch ? 1.95 : head - sill, off, { wood, lit:random() < .72 ? .7 + random() * .6 : .04, shutter:porch ? null : shutter, box:main && !porch && random() < (h.boxes ?? .55), random, wall:face });
+        if (!porch) { put(c, sill - .12, b - a, .14, .10); if (b - a > 1.7) for (const s of [1, -1]) curve([c + s * (ww / 2 + .25), y0 + .16], [s > 0 ? b - .1 : a + .1, sill - .16], s * -.10, .11);
+          // 窗下的彎十字撐
+          for (const s of [1, -1]) curve([c - s * .40, y0 + .16], [c + s * .40, sill - .19], s * .09, .10, .075 + (s > 0 ? .008 : 0)); }
       } else {
-        m.rod([a + .1, y0 + .15, z - .01], [b - .1, y1 - .2, z - .01], .13, .11, wood); if (h.seed % 2) m.rod([b - .1, y0 + .15, z - .014], [a + .1, y1 - .2, z - .014], .13, .1, wood); else m.tab(c, (y0 + y1) / 2, z - .012, b - a, .13, .1, wood);
+        const s = h.seed % 2 ? 1 : -1; curve(s > 0 ? [a + .1, y0 + .16] : [b - .1, y0 + .16], s > 0 ? [b - .1, y1 - .2] : [a + .1, y1 - .2], s * .22, .15);
+        if (h.seed % 2) curve([b - .1, y0 + .16], [a + .1, y1 - .2], -.22, .14, .077); else put(c, (y0 + y1) / 2, b - a, .14, .09);
       }
     }
-    if (balcony) {
+    if (balcony) { const z = off + .03;
       const a = at(1) - .1, b = at(k > 3 ? k - 1 : k) + .1, c = (a + b) / 2, l = b - a, o = off + 1.15;
       m.box(c, y0 + .02, off + .58, l, .12, 1.2, PALE, { along:0 }); m.box(c, y0 - .08, o, l + .1, .2, .14, wood); m.box(c, y0 + 1.02, o, l + .1, .1, .12, wood);
       for (const s of [1, -1]) { const x = c + s * l / 2; m.box(x, y0 + .55, o, .14, 1.1, .14, wood); m.box(x, y0 + 1.02, off + .6, .1, .1, 1.15, wood); m.rod([x, y0 - .05, o - .1], [x, y0 - .95, off - .28], .13, .13, wood); }
@@ -166,8 +194,12 @@ export function house(m, h, random) {
     m.drum(k - .5, 0, 2.4, .36, .75, OAK, 10, .32, { surf:WOOD }); m.fine(() => { for (let i = 0; i < 6; i++) m.rod([-.6 + i * .32, 2.1, .06], [-.6 + i * .32, 1.35 - (i % 3) * .12, .06], .05, .02, '#8b959c', { surf:METAL }); m.box(.2, 2.12, .06, 2.4, .08, .05, wood); });
   });
   if (h.forge) { const o = X + 3.4; for (const s of [1, -1]) solids.push({ kind:'drum', x:o, z:s * d * .42, r:.14, y0:-.5, y1:2.4 }); solids.push({ kind:'box', x:X + .9, z:d * .42 - .9, w:1.4, d:1.7, turn:0, y0:-.5, y1:1.1 }, { kind:'box', x:X + 1.9, z:-.7, w:.4, d:.9, turn:0, y0:-.5, y1:.95 }); lamps.push([X + 1.6, d * .3, 6, .9]); }
-  // 攀牆的藤
-  if (h.seed % 3 === 0) m.fine(() => { const s = h.seed % 2 ? 1 : -1; for (let i = 0; i < 150; i++) { const t = random(), x = s * (X - .15 - random() * (1.5 - t)), y = .2 + t * (H - .7), z = y > GROUND ? front : Z; leaf(m, x, y, z + .1 + random() * .1, .3, .24, random() * 6.3, -.5 + random() * .8, ['#4c7d2e', '#5f9238', '#3f6d2c'][i % 3], { normal:[.1, .45, .88] }); } });
+  // 攀牆的藤：由牆腳長出藤莖，葉貼着莖和牆，避開門窗
+  if (h.seed % 3 === 0) { const s = h.seed % 2 ? 1 : -1, u0 = slot(gate), holes = [...panes, ...[...Array(n).keys()].map(i => i === gate ? [u0 - 1, u0 + 1.4, 0, 2.9] : [slot(i) - 1, slot(i) + 1, .6, 2.6])], free = (x, y) => abs(x) < X + .1 && holes.every(q => x < q[0] || x > q[1] || y < q[2] || y > q[3]);
+    for (let k = 0; k < 5; k++) { let x = s * (X - .14 - k * .07), y = -.05, lean = 0; const tall = H - .7 - k * k * .24; let last = null;
+      while (y < tall) { const z = y > GROUND - .15 && up ? front : Z, p = [x, y, z + .05]; if (last) { const a = last, b = p; m.rod(a, b, .035, .03, '#5b4a33', { round:4 }); }
+        m.fine(() => { for (let i = 0; i < 9; i++) { const q = x + (random() - .5) * .5, r = y + (random() - .5) * .3; if (free(q, r)) leaf(m, q, r, z + .05 + random() * .07 + (y > GROUND && up ? .10 : 0), .19 + random() * .08, .17, random() * 6.3, -.75 + random() * .5, ['#4c7d2e', '#5f9238', '#3f6d2c', '#6d9c40'][floor(random() * 4)], { normal:[.1, .45, .88] }); } });
+        last = p; y += .19; lean = max(-.05, min(.05, lean + (random() - .5) * .05)); x = s * max(X - .46, min(X - .06, abs(x + lean))); if (!free(x, y)) x = s * (X - .07); } } }
   // 牆腳的草和石
   m.fine(() => { for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, z = -Z + random() * d, x = side * (X + .12 + random() * .3); for (let k = 0; k < 2; k++) leaf(m, x, 0, z, .3 + random() * .25, .06, random() * 6.3, 1.1 + random() * .3, '#6b9a38'); } });
   return { R, H, lamps, smoke, solids, door:slot(gate) };

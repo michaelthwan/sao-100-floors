@@ -1,7 +1,9 @@
 // 深林的氣氛：小徑、日光光束和夜裡的螢火。只在附近顯示，最多三次繪製。
 import * as THREE from 'three';
-import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=1';
-import { HOLES } from './forest-shapes.js?v=3';
+import { useGround } from './terrain-colour.js?v=2';
+import { trailMaterial } from './terrain-detail.js?v=1';
+import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=2';
+import { HOLES } from './forest-shapes.js?v=4';
 
 const { hypot, sin, cos, PI, min, max, abs, sqrt } = Math;
 
@@ -23,7 +25,7 @@ function path(kit) {
   const g = new THREE.BufferGeometry();
   for (const [name, data, size] of [['position', xyz, 3], ['normal', normal, 3], ['color', colour, 4]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
   g.setIndex(index);
-  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors:true, transparent:true, depthWrite:false, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 }));
+  const mesh = new THREE.Mesh(g, trailMaterial(useGround(kit), kit));
   mesh.receiveShadow = true; mesh.name = 'forest-path';
   return mesh;
 }

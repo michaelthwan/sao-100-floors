@@ -1,6 +1,6 @@
 // 迷宮塔的建模工具。座標以塔心為原點，+Z 為正門（南），y 為世界高度，單位公尺。
 import * as THREE from 'three';
-import { maker } from './horunka-tools.js?v=1';
+import { maker } from './horunka-tools.js?v=2';
 
 const { sqrt, min, max, sin, cos, PI } = Math;
 export const CENTRE = [420, -1130], GROUND = 3, BAYS = 24, STEP = PI * 2 / BAYS, HALF = Math.tan(STEP / 2);

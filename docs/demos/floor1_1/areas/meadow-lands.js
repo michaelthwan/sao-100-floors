@@ -109,7 +109,7 @@ export function createLands(kit, noise) {
     // 湖岸和河岸：草較高，近水處成叢。水中不長
     const s = shore(x, z);
     if (s < 45) {
-      c *= smooth(1, 2.6, s + .9 * (rough - .5)) * smooth(.02, .22, h - FAR_WATER);
+      c *= smooth(.8, 3.4, s + 1.4 * (rough - .5) + 2.4 * (mid - .5)) * smooth(.02, .22, h - FAR_WATER);
       const bank = 1 - smooth(7, 26, s + 9 * mid), clump = smooth(.40, .66, noise(x / 4.3 + 5, z / 4.3 + 9));
       tall += bank * (.22 + .34 * mid + .72 * clump * (1 - smooth(4, 12, s)));
       flower *= 1 - .5 * bank;
@@ -147,8 +147,9 @@ export function createLands(kit, noise) {
       const k = bed(n, x, z);
       if (k > 0) { flower += (1 - flower) * k; tall += (.34 + .16 * mid - tall) * k; c += (1 - c) * k * .8 * smooth(rim + .6, rim + 2, road) * step(c); }
     }
-    if (c > 0) for (const b of bare) c *= 1 - b(x, z);
-    if (around) for (const o of around) { const d = beside(o, x, z); if (d < 1) c *= smooth(.1, .8, d); }
+    // 留空處的邊緣：草先變疏變矮，不成一條整齊的線
+    if (c > 0) for (const b of bare) { const k = b(x, z); if (k > 0) { c *= 1 - k; tall *= 1 - .6 * k; } }
+    if (around) for (const o of around) { const d = beside(o, x, z); if (d < 1.5) { c *= smooth(.05, .35 + 1.1 * rough, d); tall *= .55 + .45 * smooth(0, 1.5, d); } }
     out.cover = c; out.tall = min(1.7, tall); out.flower = flower * c < .06 ? 0 : flower * c;
     return out;
   }

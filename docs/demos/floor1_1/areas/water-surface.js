@@ -1,7 +1,7 @@
 // 湖和河的水面，一次繪製。近岸透明，湖心較深；岸邊有柔和的泡沫，河心有順流的亮紋。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
-import { LEVEL } from './water-plan.js?v=1';
+import { useGround } from './terrain-colour.js?v=2';
+import { LEVEL } from './water-plan.js?v=2';
 
 const { hypot, min, max, cos, sin, PI, round } = Math;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -38,11 +38,13 @@ export function buildSurface(kit, plan) {
   const fine = sheet(kit, plan, true), coarse = sheet(kit, plan, false), uniforms = { noiseMap:useGround(kit).uniforms.gr_Noise, clock:{ value:0 }, day:kit.daylight, sun:{ value:new THREE.Vector3(0, 1, 0) }, sunTint:{ value:new THREE.Color() } };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const material = new THREE.ShaderMaterial({ uniforms, transparent:true, depthWrite:true, fog:false, side:THREE.DoubleSide,
-    vertexShader:`attribute float depth; attribute vec3 flow; varying float deep; varying vec3 stream, at;
-      void main(){ deep=depth; stream=flow; at=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader:`uniform sampler2D noiseMap; uniform float clock; uniform vec3 day,sun,sunTint; varying float deep; varying vec3 stream, at;
+    vertexShader:`attribute float depth; attribute vec3 flow; varying float deepIn; varying vec3 stream, at;
+      void main(){ deepIn=depth; stream=flow; at=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+    fragmentShader:`uniform sampler2D noiseMap; uniform float clock; uniform vec3 day,sun,sunTint; varying float deepIn; varying vec3 stream, at;
       vec4 N(vec2 p){ return texture2D(noiseMap,p); }
       void main(){
+        // 近岸的深淺加上細碎起伏，水線才不會是一條直邊
+        float deep=deepIn+((N(at.xz/62.).r-.5)*.11+(N(at.xz/17.).g-.5)*.06)*(1.-smoothstep(.12,.55,deepIn))*smoothstep(-.25,-.02,deepIn);
         float t=clock, fast=stream.z, river=step(.01,fast);
         // 湖面兩層波紋交錯，河面順流而下
         vec2 q=mix(stream.xy*mat2(.94,.34,-.34,.94),stream.xy,river), pull=vec2(0.,-t*fast);
@@ -52,11 +54,12 @@ export function buildSurface(kit, plan) {
         float far=length(cameraPosition-at); g*=1.+.4*fast;
         vec3 v=(cameraPosition-at)/far, n=normalize(vec3(g.x*.055,1.,g.y*.055));
         float k=smoothstep(.05,.95,deep), abyss=smoothstep(1.,3.2,deep);
-        vec3 c=mix(mix(vec3(.20,.50,.42),vec3(.045,.36,.40),k),vec3(.012,.155,.25),abyss);
+        vec3 c=mix(mix(vec3(.34,.50,.36),mix(vec3(.13,.47,.42),vec3(.045,.36,.40),smoothstep(.35,.9,deep)),smoothstep(.05,.42,deep)),vec3(.012,.155,.25),abyss);
         c*=.88+.26*N(at.xz/420.).r;
         // 水底光紋
-        float w1=N(at.xz/17.+vec2(t*.010,0.)).b, w2=N(at.xz/13.-vec2(0.,t*.011)).a, web=1.-smoothstep(.0,.13,abs(w1-w2));
-        c+=vec3(.13,.19,.13)*web*web*(1.-smoothstep(.35,.8,deep))*smoothstep(.06,.3,deep)*(1.-smoothstep(14.,60.,far));
+        vec2 wob=(N(at.xz/40.+t*.006).rg-.5)*.05; float w1=N(at.xz/11.+wob+vec2(t*.012,0.)).b, w2=N(at.xz/8.3-wob-vec2(0.,t*.014)).a, w3=N(at.xz/9.4+wob.yx+vec2(t*.009,-t*.007)).r;
+        float web=(1.-smoothstep(.0,.10,abs(w1-w2)))*.6+(1.-smoothstep(.0,.08,abs(w2-w3)))*.5;
+        c+=vec3(.15,.20,.13)*web*web*(1.-smoothstep(.30,.75,deep))*smoothstep(.05,.22,deep)*(1.-smoothstep(9.,34.,far));
         // 天空倒影，帶雲的亮塊
         float fr=.035+.80*pow(1.-max(dot(n,v),0.),3.4);
         vec3 r=reflect(-v,n); r.y=abs(r.y);
@@ -69,13 +72,15 @@ export function buildSurface(kit, plan) {
         c*=day;
         float gl=max(dot(r,sun),0.); c+=sunTint*(pow(gl,260.)*1.6+pow(gl,28.)*.07);
         // 岸邊泡沫：貼岸一圈，外面一條緩慢進退的細線
-        float rag=N(at.xz/19.+t*.004).g, shore=1.-smoothstep(.02,.11+.09*rag,deep);
-        float line=.20+.07*sin(t*.55+rag*7.), ring=(1.-smoothstep(.0,.035,abs(deep-line)))*smoothstep(.42,.62,rag)*.55*(1.-river*.6);
+        float rag=N(at.xz/19.+t*.004).g, lace=N(at.xz/5.2+vec2(t*.006,-t*.004)).b*.6+N(at.xz/2.6-t*.005).a*.4, lap=.035+.025*sin(t*.7+N(at.xz/90.).r*18.);
+        // 泡沫是細碎的網，只有貼岸的一線是實的
+        float shore=(1.-smoothstep(lap*.5,lap,deep))*.9+(1.-smoothstep(.03,.13+.07*rag,deep))*smoothstep(.44,.60,lace)*.8;
+        float line=.20+.07*sin(t*.55+rag*7.), ring=(1.-smoothstep(.0,.035,abs(deep-line)))*smoothstep(.42,.62,rag)*smoothstep(.36,.56,lace)*.75*(1.-river*.6);
         float rush=smoothstep(1.2,2.8,fast)*smoothstep(.50,.72,N((q*vec2(1.6,.32)+pull*1.7)/16.).r*.6+N((q*vec2(2.,.5)+pull*2.)/6.).g*.4);
-        float foam=clamp(shore*.55+ring+rush*.95,0.,1.);
+        float foam=clamp(shore*.72+ring+rush*.95,0.,1.);
         c=mix(c,vec3(.86,.95,.95)*day,foam);
-        float alpha=mix(.34,.93,k)+fr*.5+foam*.5;
-        gl_FragColor=vec4(c,clamp(alpha,0.,.97)*smoothstep(-.06,.03,deep));
+        float alpha=mix(mix(.12,.50,smoothstep(0.,.25,deep)),.93,smoothstep(.10,.95,deep))+fr*.5+foam*.6;
+        gl_FragColor=vec4(c,clamp(alpha,0.,.97)*smoothstep(-.012,.012,deep));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });

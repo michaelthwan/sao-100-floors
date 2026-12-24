@@ -1,8 +1,8 @@
 // 草和花的形狀與材質。一塊 4 公尺見方，每株的位置由塊的種子轉換，看不出重複。
 // position 存放：沿葉的比例、左右、先後次序。次序小的留到遠處才消失，切換精細度時不會跳動。
-import { SPAN, CELL } from './meadow-field.js?v=2';
-import { BED_GLSL, BEDS, bed } from './meadow-lands.js?v=1';
-import { useGround } from './terrain-colour.js?v=1';
+import { SPAN, CELL } from './meadow-field.js?v=3';
+import { BED_GLSL, BEDS, bed } from './meadow-lands.js?v=2';
+import { useGround } from './terrain-colour.js?v=2';
 
 const { PI, sin, cos, floor, hypot, sqrt } = Math;
 

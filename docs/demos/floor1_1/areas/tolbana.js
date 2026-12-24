@@ -1,34 +1,42 @@
 // 托爾巴納：兩座高台上的風車鎮。離迷宮塔最近，攻略會議在圓形劇場舉行。
 import * as THREE from 'three';
-import { BLOCK, groundMaps, groundSkin, maker, skin, spot, STONE } from './tolbana-kit.js?v=1';
-import { DECKS, HOUSES, MILLS, ORIGIN, SPOTS, edge } from './tolbana-plan.js?v=1';
-import { house, roofY } from './tolbana-house.js?v=1';
-import { walls } from './tolbana-wall.js?v=2';
-import { girth, hub, mill, sails } from './tolbana-mill.js?v=1';
-import { theatre } from './tolbana-stage.js?v=1';
-import { yard } from './tolbana-yard.js?v=2';
-import { millroom, tavern } from './tolbana-inside.js?v=1';
-import { distant } from './tolbana-far.js?v=2';
-import { smoke } from './horunka-skin.js?v=2';
+import { BLOCK, groundMaps, groundSkin, maker, skin, spot, STONE } from './tolbana-kit.js?v=11';
+import { DECKS, FOLD, HOUSES, MILLS, ORIGIN, SHEEP, SPOTS, SQUARE, edge } from './tolbana-plan.js?v=10';
+import { house, roofY } from './tolbana-house.js?v=11';
+import { walls } from './tolbana-wall.js?v=11';
+import { girth, hub, mill, sails } from './tolbana-mill.js?v=11';
+import { theatre } from './tolbana-stage.js?v=11';
+import { yard } from './tolbana-yard.js?v=11';
+import { water } from './tolbana-fountain.js?v=1';
+import { millroom, tavern } from './tolbana-inside.js?v=11';
+import { distant } from './tolbana-far.js?v=11';
+import { smoke } from './horunka-skin.js?v=3';
 import { crowns } from './horunka-crown.js?v=1';
-import { flame } from './inn-kit.js?v=5';
+import { stepped } from './tolbana-lod.js?v=1';
+import { flame } from './inn-kit.js?v=6';
+import { flock } from './hamlets-beasts.js?v=2';
+import { villagers } from './villagers.js?v=1';
+import { idle } from './horunka-idle.js?v=1';
 
 const { sin, cos, PI, hypot, max, min, abs } = Math;
-// 近景分區塊，各自按距離切換細節。[中心 x, z, 半寬, 半深]
-const PARTS = [[-34, -58, 32, 50], [30, -58, 32, 50], [-34, 12, 32, 22], [30, 12, 32, 22], [0, 70, 66, 38], [112, -46, 42, 56], [112, 46, 42, 56], [0, 0, 66, 108], [105, 0, 48, 100]];   // 末兩項為兩座高台的外牆
+// 雜項分區塊收集，再由 tolbana-lod.js 切成小格。[中心 x, z, 半寬, 半深]
+const PARTS = [[-34, -58, 32, 50], [30, -58, 32, 50], [-34, 12, 32, 22], [30, 12, 32, 22], [0, 70, 66, 38], [112, -46, 42, 56], [112, 46, 42, 56]];
 const rest = () => new Promise(done => setTimeout(done));
 
 export async function build(kit) {
+  await idle();
   const [OX, OY, OZ] = ORIGIN, group = new THREE.Group(), clock = { value:0 }; group.position.set(OX, OY, OZ);
   const g = (x, z) => kit.height(x + OX, z + OZ) - OY, solids = [], lamps = [], tops = [], tufts = [];
-  const makers = PARTS.slice(0, 7).map((p, i) => maker(kit.randomizer(3300 + i * 17)));
-  const pick = (x, z) => { let best = 0, low = 1e9; PARTS.slice(0, 7).forEach(([a, b, w, d], i) => { const l = max(abs(x - a) / w, abs(z - b) / d); if (l < low) { low = l; best = i; } }); return makers[best]; };
+  const makers = PARTS.map((p, i) => maker(kit.randomizer(3300 + i * 17)));
+  const pick = (x, z) => { let best = 0, low = 1e9; PARTS.forEach(([a, b, w, d], i) => { const l = max(abs(x - a) / w, abs(z - b) / d); if (l < low) { low = l; best = i; } }); return makers[best]; };
   const lay = (h, list) => { for (const s of list) { const [x, z] = spot(h, s.x, s.z); solids.push({ ...s, x, z, turn:(s.turn ?? 0) + (h.turn ?? 0) }); } };
 
   // ---- 房屋。屋頂的斜坡可站人
   let bar;
+  const homes = [];
   for (const h of HOUSES) {
-    const m = pick(h.x, h.z), random = kit.randomizer(900 + h.seed * 37); let made; m.group(h.x, 0, h.z, h.turn, () => { made = house(m, h, random); });
+    const m = maker(kit.randomizer(3300 + h.seed * 17)), random = kit.randomizer(900 + h.seed * 37); let made; m.group(h.x, 0, h.z, h.turn, () => { made = house(m, h, random); });
+    homes.push([m, false]);
     for (const [x, y, z] of made.smoke) { const c = h.ridge === 'x' ? [x, z] : [z, -x], [a, b] = spot(h, ...c); if (h.seed % 2 || h.sign) tops.push([a, y, b]); }
     for (const [x, z, r, a] of made.lamps) lamps.push([...spot(h, x, z), r, a]);
     lay(h, made.solids); const R = made.R, y = made.H, up = h.up ? .3 : 0;
@@ -52,7 +60,7 @@ export async function build(kit) {
   const look = skin(kit, clock, [...windows, [mainMill.x, 1.3, mainMill.z - 4.4], [mainMill.x + 3.6, 2, mainMill.z + 2]], lit);
   // 陰影深度略為後移，避免石面出現條紋
   const depth = new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:5, polygonOffsetUnits:6 });
-  const near = new THREE.Group(), shells = makers.map((m, i) => { const mesh = new THREE.Mesh(m.finish(), look); mesh.name = 'tolbana-' + i; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; near.add(mesh); return mesh; });
+  const near = new THREE.Group(), shells = stepped([...homes, ...makers.map(m => [m, true])], look); { const o = shells.mesh; o.name = 'tolbana-near'; o.castShadow = o.receiveShadow = true; o.customDepthMaterial = depth; near.add(o); }
   const plate = maker(kit.randomizer(1)); for (const D of DECKS) plate.sheet(D.n, 3, (u, v) => { const e = edge(D, u, .1); return [D.x + (e[0] - D.x) * v, .05, D.z + (e[1] - D.z) * v, 0, 0]; }, '#ffffff', { tone:0 });
   const pg = plate.finish(); for (const n of ['color', 'aInfo', 'aFlat']) pg.deleteAttribute(n); const pn = pg.attributes.normal; for (let i = 0; i < pn.count; i++) pn.setXYZ(i, 0, 1, 0);
   // 圓盤由中心展開，面朝上
@@ -60,7 +68,7 @@ export async function build(kit) {
   const ground = new THREE.Mesh(pg, groundSkin(kit, map, lit)); ground.name = 'tolbana-ground'; ground.receiveShadow = true;
   const crown = crowns(made.clumps, clock, kit.randomizer(62)); crown.name = 'tolbana-crowns';
   const plume = smoke(kit, clock, tops); plume.name = 'tolbana-smoke'; plume.renderOrder = 3; plume.boundingSphere = plume.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(43, 14, 0), 150);
-  near.add(ground, crown, plume);
+  const pool = water(kit, clock, SQUARE.x, SQUARE.z); near.add(ground, crown, plume, pool);
 
   // ---- 風車翼：六個實例，遠近共用
   const w = maker(kit.randomizer(9)); sails(w); const wheel = new THREE.InstancedMesh(w.finish(), look, MILLS.length); wheel.name = 'tolbana-sails'; wheel.castShadow = true; wheel.customDepthMaterial = depth; wheel.receiveShadow = true; wheel.frustumCulled = false;
@@ -81,18 +89,22 @@ export async function build(kit) {
     { name:'tolbana-tavern', x:OX + B.x, z:OZ + B.z, w:B.w - .6, d:B.d - .6, turn:B.turn, y0:OY - .3, y1:OY + 2.85, hide:[], lights:[lit3(B, 4.3, .8, -.9, '#ff8a3c', 16, 10), lit3(B, .1, 1.9, 1.6, '#ffb060', 12, 10), lit3(B, -2.5, 1.9, -2.6, '#ffb466', 7, 7)] },
     { name:'tolbana-mill', x:OX + MH.x, z:OZ + MH.z, w:6.6, d:6.6, turn:PI, y0:OY - .3, y1:OY + 3.2, hide:[], lights:[lit3(MH, 0, 1.7, 1.8, '#ffb060', 6, 10), lit3(MH, 0, 1.6, 4, '#ffe6c0', 3, 6)] },
   ];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), steps = shells.map(s => s.geometry.userData.steps), level = shells.map(() => -1), sailSteps = wheel.geometry.userData.steps; let state = -1, sailLevel = -1;
+  // ---- 鎮民和東面台地的羊
+  const folk = villagers(kit, 'tolbana', [OX, OZ]), flockmates = flock(kit, [OX, OZ, OY], [['sheep', SHEEP]], [FOLD], clock, 'tolbana'); folk.group.position.set(-OX, -OY, -OZ); group.add(folk.group); near.add(...flockmates.meshes);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), sailSteps = wheel.geometry.userData.steps; let state = -1, sailLevel = -1;
   function update(dt, elapsed, camera) {
     const p = camera.position, x = p.x - OX, z = p.z - OZ, y = max(0, p.y - OY - 12), k = kit.detail.value, away = hypot(max(0, abs(x - 43) - 105), max(0, abs(z) - 105), y), next = away > 330 * k ? 1 : 0;
     if (next !== state) { state = next; near.visible = !next; far.visible = !!next; kit.refreshShadow(); }
     const s = away > 330 * k ? 0 : away > 70 * k ? 1 : 2; if (s !== sailLevel) { sailLevel = s; wheel.geometry.setDrawRange(0, sailSteps[s]); }
     // 在起點之鎮和極遠處不需要動畫
     if (!calm.matches && away < 1300) { clock.value = elapsed; turnSails(elapsed); }
+    folk.update(dt, elapsed, camera, away < 130 * k);
     if (state) { inner.visible = false; return; }
-    for (let i = 0; i < shells.length; i++) { const c = PARTS[i], gap = hypot(max(0, abs(x - c[0]) - c[2]), max(0, abs(z - c[1]) - c[3]), y), v = gap < 7 * k ? 2 : gap < 23 * k ? 1 : 0; if (v !== level[i]) { level[i] = v; shells[i].geometry.setDrawRange(0, steps[i][v]); } }
-    plume.visible = away < 220 * k;
+    flockmates.hold(calm.matches); flockmates.update(dt, p, hypot(x - FOLD.at[0], z - FOLD.at[1], y) < 170 * k);
+    shells.update(x, p.y - OY, z, k);
+    plume.visible = away < 220 * k; pool.visible = hypot(x - SQUARE.x, z - SQUARE.z, y) < 150 * k;
     const a = hypot(x - B.x, z - B.z) < 26 && p.y < OY + 12, b = hypot(x - mainMill.x, z - mainMill.z) < 24 && p.y < OY + 12; inner.visible = a || b; barMesh.visible = flames.visible = a; millMesh.visible = b; if (a) fire.clock.value = calm.matches ? 3 : elapsed;
   }
   const world = solids.map(s => ({ ...s, x:s.x + OX, z:s.z + OZ, y0:s.y0 + OY, y1:s.y1 + OY }));
-  return { group, world:true, solids:world, rooms, update, facts:{ near:steps.map(s => s.map(v => v / 3)), far:far.geometry.userData.steps[2] / 3, sail:sailSteps.map(v => v / 3), lamps:lamps.length, solids:solids.length } };
+  return { group, world:true, solids:world, rooms, movers:[...folk.movers, ...flockmates.movers], folk:folk.people, herd:flockmates.list, update, facts:{ near:shells.tris, cells:shells.cells, far:far.geometry.userData.steps[2] / 3, sail:sailSteps.map(v => v / 3), lamps:lamps.length, solids:solids.length } };
 }

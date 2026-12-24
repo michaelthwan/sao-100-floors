@@ -1,7 +1,7 @@
 // 外緣欄杆和雲瀑台的造型。岩石和樹在 rim-wild.js。+Z 朝樓層外，單位公尺。
 import * as THREE from 'three';
 import { C } from './wayside-kit.js?v=2';
-import { lamp } from './water-shapes.js?v=1';
+import { lamp } from './water-shapes.js?v=2';
 
 const { sin, cos, PI, max, min } = Math, TAU = PI * 2;
 export const SPAN = 1500 * 0 + 1487 * TAU / 1080;    // 每段欄杆長約 8.65 公尺

@@ -1,5 +1,5 @@
 // 塔身：二十四面，每面一個開間，開間之間是扶壁。由下而上為基座、大盲拱、外廊、窗層、高窗、承托上層的冠。
-import { BAYS, BLOCK, CARVED, GLASS, HALF, STEP, TONE, apex, arch } from './labyrinth-tools.js?v=1';
+import { BAYS, BLOCK, CARVED, GLASS, HALF, STEP, TONE, apex, arch } from './labyrinth-tools.js?v=2';
 
 const { sin, cos, PI, min, max } = Math;
 export const LEDGES = [10, 37, 50.5, 73.5, 87, 97];

@@ -7,7 +7,7 @@ export function createUi(play) {
   let timer = 0, text = '';
   use.onclick = () => play.use();
   $('panel-close').onclick = () => play.close();
-  play.on('notice', t => { notice.textContent = t; notice.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => notice.classList.remove('on'), 3600); });
+  play.on('notice', t => { notice.textContent = t; notice.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => notice.classList.remove('on'), Math.max(3600, t.length * 190)); });
   play.on('panel', name => { if (name) return; panel.hidden = true; $('panel-body').replaceChildren(); document.getElementById('view').focus(); });
   // 視窗開啟時，按鍵不傳到場景；Tab 留在視窗內
   panel.addEventListener('keydown', e => {

@@ -1,6 +1,6 @@
 // 旅館的建模工具和材質。整棟只用一個材質，表面種類寫在頂點上，所以外觀和室內各只佔一次繪製。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=5';
+import { noiseGLSL } from './houses-skin.js?v=9';
 
 // 表面種類
 export const PAINT = 0, PLASTER = 1, STONE = 2, TILE = 3, PLANK = 4, WOOD = 5, METAL = 6, GLAZE = 7, CLOTH = 8;

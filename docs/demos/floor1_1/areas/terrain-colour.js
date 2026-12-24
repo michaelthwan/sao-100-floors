@@ -1,5 +1,5 @@
 // 城外地面的顏色。地形、草地和小物共用，草的根部才會融入地面。
-//   import { useGround } from './terrain-colour.js?v=1';
+//   import { useGround } from './terrain-colour.js?v=2';
 //   const ground = useGround(kit);
 //   JS：  const grass = ground.colour(x, z, color)   // color 為 THREE.Color（線性），傳回 0 至 1 的長草程度
 //   GLSL：Object.assign(shader.uniforms, ground.uniforms)，著色器前加 ground.glsl，
@@ -7,7 +7,7 @@
 // 適用整層：草原、北面林地、雷傑爾沙地、遺跡乾土、湖河岸、山岩。路、岸、沙、岩上的長草程度趨近 0。
 // 顏色是未受光的底色（albedo），直接當作 diffuseColor。
 import * as THREE from 'three';
-import { TRAILS, forestPlan } from './forest-plan.js?v=1';
+import { TRAILS, forestPlan } from './forest-plan.js?v=2';
 
 const { floor, hypot, sqrt, min, max, exp, imul } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };

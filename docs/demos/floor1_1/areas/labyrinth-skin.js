@@ -1,7 +1,7 @@
 // 迷宮塔的材質：一個材質畫全部石材、窗、藤和符紋；另有火焰和地上的光。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=5';
-import { CARVED, BLOCK, SLAB, GLASS, METAL, IVY, RUNE, STEP } from './labyrinth-tools.js?v=1';
+import { noiseGLSL } from './houses-skin.js?v=9';
+import { CARVED, BLOCK, SLAB, GLASS, METAL, IVY, RUNE, STEP } from './labyrinth-tools.js?v=2';
 
 const f = v => v.toFixed(2);
 // fires：[x, y, z, 半徑]，半徑為負時是藍火。ledges：簷口的高度。hall：大廳的尺寸和火把間距
@@ -64,8 +64,9 @@ export function towerSkin(kit, clock, fires, ledges, hall) {
           float damp=fabNoise(q*.33+20.)*.6+fabNoise(q*1.7+5.)*.4, low=1.-smoothstep(3.,17.,vAt.y);
           float moss=room?0.:smoothstep(.57,.70,damp+(surf==${SLAB}?.02:.17*low+(top?.10:-.09))+.10*run);
           if(cap) moss=.62*smoothstep(.46,.74,fabNoise(q*.035+4.)*.6+fabNoise(q*.12+9.)*.4);
+          if(vShut<-.5) moss*=.32;   // 石像較潔淨，造型才看得清
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.155,.055)*(.65+.8*fabNoise(q*4.)*tidy(px*3.)+.25),moss*.72);
-          diffuseColor.rgb*=1.-.80*vShut;
+          diffuseColor.rgb*=1.-.80*max(vShut,0.);
           if(!room) diffuseColor.rgb*=mix(.62,1.,smoothstep(2.9,5.4,vAt.y+(top?3.:0.)));
         } else if(surf==${GLASS}){ diffuseColor.rgb=vec3(.018,.026,.036); rough=.3; }
         else if(surf==${METAL}){ metal=.6; rough=.5+.25*fabNoise(q*3.); diffuseColor.rgb*=.7+.5*fabNoise(q*1.7); }

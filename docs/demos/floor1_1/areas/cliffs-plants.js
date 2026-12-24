@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { shapeSet } from './woods-shapes.js?v=1';
-import { smooth, noise, LAYERS } from './cliffs-plan.js?v=4';
+import { smooth, noise, LAYERS } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, hypot, max, min } = Math;
 

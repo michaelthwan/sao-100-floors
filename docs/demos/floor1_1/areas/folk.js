@@ -2,8 +2,10 @@
 // 全部人物一次繪製，影子一次，名牌一次。遠處的人不顯示。
 import * as THREE from 'three';
 import { CAST } from '../play/cast.js?v=1';
-import { createDialogue } from '../play/dialogue.js?v=2';
-import { OUTLOOK, LEVELS, body } from './folk-cast.js?v=3';
+import '../play/cast-far.js?v=1';
+import { createDialogue } from '../play/dialogue.js?v=3';
+import { OUTLOOK, LEVELS, body } from './folk-cast.js?v=4';
+import { FAR } from './folk-far.js?v=1';
 import { WIDE, folkMaterial, shadeMaterial } from './folk-skin.js?v=2';
 import { buildNames } from './folk-names.js?v=2';
 
@@ -19,6 +21,7 @@ const HOLD = {
   rest:[.02, .20, .03, .24, .02, .15, .02, .15], both:[-.28, 1.62, -.28, 1.62, .62, 1.25, .62, 1.25], crossed:[.42, 1.62, .52, 1.66, .10, 1.12, .10, 1.10], clasp:[.10, 1.02, .12, 1.05, .00, .60, .00, .60],
   think:[.42, 1.60, .55, 2.18, .06, 1.12, .02, .42], tell:[.10, .60, .22, 1.10, .04, .25, .10, .15], spear:[.02, .20, .10, 1.00, .02, .15, .00, .00], cane:[.04, .30, .10, .62, .03, .2, .00, .00], ladle:[.10, 1.05, .18, 1.10, .00, .62, .10, .12],
 };
+Object.assign(OUTLOOK, FAR);
 const REACH = [5.2, 12, 25, 45, 80], SIGHT = 140, INSIDE = 45;
 const limit = (v, k) => max(-k, min(k, v)), wrap = a => a - PI * 2 * round(a / (PI * 2)), ease = t => t * t * (3 - 2 * t);
 

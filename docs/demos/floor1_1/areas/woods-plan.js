@@ -1,6 +1,6 @@
 // 樹林的位置。只有計算，不含模型。其他區可引用 trail(x, z) 避開林中小徑。座標為世界座標。
 import { NEPENTS, HERBS, CAST, STANDS } from '../play/cast.js?v=1';
-import { along } from '../terrain.js?v=3';
+import { along } from '../terrain.js?v=4';
 
 const { hypot, sin, cos, floor, max, min, PI } = Math;
 // 林中小徑：由霍倫卡西面入林，繞過每個採集點，最深處是老樹

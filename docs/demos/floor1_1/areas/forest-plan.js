@@ -1,7 +1,7 @@
 // 橢圓草原以外的樹林位置。只有計算，不含模型。座標為世界座標，單位公尺。
 // 其他區可用 forestPlan(kit)：trees 為每棵樹 { x, z, y, r（樹幹半徑）, kind }；nearTree(x, z, 半徑) 查附近有沒有樹；trail(x, z) 為到林中小徑的距離。
-import { along } from '../terrain.js?v=3';
-import { KEEP as SHORE, TRAILS as SHORE_WAYS } from './water-plan.js?v=1';
+import { along } from '../terrain.js?v=4';
+import { KEEP as SHORE, TRAILS as SHORE_WAYS } from './water-plan.js?v=2';
 import { KEEP as RUINS } from './ruins-plan.js?v=1';
 
 const { hypot, sin, cos, floor, max, min, abs, PI, atan2 } = Math, TAU = PI * 2;

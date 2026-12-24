@@ -1,8 +1,8 @@
 // 地壘的碰撞和落石位置。崖面分五段高度，每段一排沿崖面的長方體；頂部以 8 公尺方格填滿。
 import * as THREE from 'three';
-import { MOUTH, ZC, smooth, noise } from './cliffs-plan.js?v=4';
-import { fallLines } from './cliffs-water.js?v=4';
-import { tunnel } from './cliffs-tunnel.js?v=4';
+import { MOUTH, ZC, smooth, noise } from './cliffs-plan.js?v=5';
+import { fallLines } from './cliffs-water.js?v=5';
+import { tunnel } from './cliffs-tunnel.js?v=5';
 
 const { min, max, abs, hypot, atan2, PI, cos, sin } = Math;
 const BANDS = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 8]];

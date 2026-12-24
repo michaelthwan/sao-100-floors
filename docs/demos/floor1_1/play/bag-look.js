@@ -11,6 +11,12 @@ const ICONS = {
   letter:'<path d="M4 8h24v17H4z" fill="#f7efd9" stroke="#b8a677"/><path d="M4 8l12 10L28 8" fill="none" stroke="#b8a677" stroke-width="1.500"/><circle cx="16" cy="18" r="3.500" fill="#b5352f"/>',
   ovule:'<path d="M16 4q10 9 6 18-6 9-12 0Q6 13 16 4z" fill="#d9e59a" stroke="#8fa04c"/><circle cx="16" cy="18" r="4" fill="#f0a24c"/>',
   anneal_blade:'<path d="M16 2l3 4v15h-6V6z" fill="#b9c6cf" stroke="#74858f"/><path d="M9 21h14v2.500H9z" fill="#c79a4b"/><path d="M14.500 23.500h3V30h-3z" fill="#5d4330"/>',
+  old_chart:'<path d="M5 8l7-3 8 3 7-3v19l-7 3-8-3-7 3z" fill="#ead9ac" stroke="#a98a58"/><path d="M12 5v19M20 8v19" stroke="#c9b07a"/><path d="M8 20q5-8 9-4t7-6" stroke="#a5432e" stroke-width="1.500" stroke-dasharray="2 2" fill="none"/>',
+  cowbell:'<path d="M11 9h10l4 15H7z" fill="#c79a4b" stroke="#8a6528"/><path d="M12 9q4-8 8 0" stroke="#6f4f35" stroke-width="2.500" fill="none"/><circle cx="16" cy="26" r="2.500" fill="#6d5a34"/>',
+  wind_note:'<path d="M7 4h18v24H7z" fill="#f7efd9" stroke="#b8a677"/><path d="M10 12h9q4-1 2-4M10 17h12M10 22h7" stroke="#2b8a86" stroke-width="1.800" fill="none"/>',
+  seal_bell:'<circle cx="16" cy="16" r="12" fill="#c79a4b" stroke="#8a6528" stroke-width="1.500"/><path d="M13 12h6l3 9H10z" fill="#7a5a22"/><path d="M13.500 12q2.500-5 5 0" stroke="#7a5a22" stroke-width="1.500" fill="none"/>',
+  seal_wind:'<circle cx="16" cy="16" r="12" fill="#7fb0ac" stroke="#2f6d6a" stroke-width="1.500"/><path d="M12 9h8l1 15H11z" fill="#255a57"/><path d="M14 12v7M18 12v7" stroke="#7fb0ac" stroke-width="1.500"/>',
+  third_plate:'<path d="M7 6h18v20H7z" fill="#b87a4a" stroke="#7a4a2c" stroke-width="1.500"/><path d="M12 11v10M16 11v10M20 11v10" stroke="#5a3218" stroke-width="2"/><circle cx="16" cy="4" r="2" fill="none" stroke="#7a4a2c" stroke-width="1.500"/>',
 };
 const CSS = `
 #play #bag-open { position:fixed; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); min-height:44px; padding:6px 14px; border-color:#ffffff85; background:#102f49e6; color:white }

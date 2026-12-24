@@ -1,7 +1,7 @@
 // 黑鐵宮外觀和前庭。北面（Z 負向）朝向廣場。
 import * as THREE from 'three';
 import { archLine, at, sculptor, plated, leafy, side, steady, KIND } from './palace-tools.js?v=4';
-import { buildCourt } from './palace-court.js?v=4';
+import { buildCourt } from './palace-court.js?v=5';
 import { buildHall, FLOOR } from './palace-hall.js?v=5';
 import { palaceSolids } from './palace-solids.js?v=4';
 
@@ -186,6 +186,7 @@ export async function build(kit) {
       if (!still.matches) state.time.value = court.sway.value = elapsed;
       eye.copy(camera.position).sub(group.position);
       hall.update(eye, elapsed);
+      court.plants.update(eye);
     },
   };
 

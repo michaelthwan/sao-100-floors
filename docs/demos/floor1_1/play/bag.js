@@ -1,5 +1,5 @@
 // 背包視窗，以及物品的效果。B 鍵、畫面按鈕和觸控都可打開。
-import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=1';
+import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=2';
 
 const GROUPS = { food:'食物', tool:'用具', herb:'材料', key:'任務物品' };
 const PACE = 1.2, GLOW = 20;

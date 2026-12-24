@@ -1,6 +1,6 @@
 // 草地的地面資料。以鏡頭為中心的 192 公尺方格，每公尺一點，分塊填入並循環使用。
 // field：高度、疏密、高矮、花。tone：地面顏色（開方儲存）。
-import { createLands } from './meadow-lands.js?v=1';
+import { createLands } from './meadow-lands.js?v=2';
 import { CAST, NEPENTS, HERBS } from '../play/cast.js?v=1';
 
 const { min, max, floor, hypot, imul } = Math;
@@ -16,7 +16,7 @@ function noise(x, z) {
 
 // 其他區的配置只用來避開，讀不到時照常鋪草
 async function others(plan) {
-  const [way, village, woods] = await Promise.all(['./wayside-spots.js?v=1', './horunka-plan.js?v=1', './woods-plan.js?v=1'].map(f => import(f).catch(() => null)));
+  const [way, village, woods] = await Promise.all(['./wayside-spots.js?v=1', './horunka-plan.js?v=2', './woods-plan.js?v=2'].map(f => import(f).catch(() => null)));
   return { spots:(way?.bare ?? way?.keep)?.(plan) ?? [], village:village?.HOUSES && village.toRect ? village : null, trail:woods?.trail ?? null };
 }
 

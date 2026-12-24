@@ -1,10 +1,10 @@
 // 城外的地面：整層的草坡、土路、沙地、林地和山，以及溪水和岸石。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
+import { useGround } from './terrain-colour.js?v=2';
 import { buildGround } from './terrain-mesh.js?v=1';
 import { buildWater } from './terrain-water.js?v=1';
-import { buildTiles } from './terrain-tiles.js?v=1';
-import { buildStones } from './terrain-stones.js?v=1';
+import { buildTiles } from './terrain-tiles.js?v=2';
+import { buildStones } from './terrain-stones.js?v=2';
 
 function groundMaterial(kit, ground) {
   const f = v => v.toFixed(2), gates = kit.town.gates.map(g => g * Math.PI / 180);

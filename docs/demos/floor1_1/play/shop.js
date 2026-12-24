@@ -1,6 +1,6 @@
 // 三間店的買賣。規則用共用商店核心，畫面為一個視窗。由對話選項打開。
 import { createShop } from '../../../shared/shop/shop.js';
-import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=1';
+import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=2';
 
 // sells 為出售的物品。buys 為收購的物品和基準價，實付一半
 const SHOPS = {

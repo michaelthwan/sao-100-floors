@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { blow } from '../../floor-001/vegetation/wind.js';
-import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=1';
-import { createAir } from './woods-air.js?v=1';
+import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=2';
+import { createAir } from './woods-air.js?v=2';
 import { KINDS, FADE, shapeSet } from './woods-shapes.js?v=1';
 
 const THIN = 560;   // 此距離外只留一半的樹

@@ -16,4 +16,4 @@
 /* 視窗開啟時收起其他按鈕 */
 #play:has(#panel:not([hidden])) > button { display:none }
 @media (pointer:coarse) { #play #use { bottom:max(196px,calc(env(safe-area-inset-bottom) + 196px)) } }
-@media (max-width:760px) { #notice { top:200px } }
+@media (max-width:760px) { #notice { top:272px } }

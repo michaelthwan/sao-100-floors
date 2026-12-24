@@ -1,5 +1,6 @@
 // 體塊和零件的形狀。零件的 +Z 向外，原點在牆面。
 import * as THREE from 'three';
+import { townOak } from './garden-trees.js?v=9';
 
 // ---- 體塊。頂點記錄「尺寸倍數 + 公尺偏移」，著色器按每塊的尺寸展開。
 // part：0 牆，1 平頂，2 壓頂石，3 山牆，4 屋瓦，5 簷底，6 木料，7 勒腳
@@ -28,7 +29,9 @@ function shell() {
       }
     }
   }
-  function walls(top) {
+  function walls(top, bottom) {
+    // 外挑樓層的底面
+    if (bottom) face([[-1, 0, -1, 0, -.15, 0], [1, 0, -1, 0, -.15, 0], [1, 0, 1, 0, -.15, 0], [-1, 0, 1, 0, -.15, 0]], [0, -1, 0], 5);
     for (const s of [1, -1]) {
       face([[-1, 0, s, 0, -.15, 0], [1, 0, s, 0, -.15, 0], [1, 1, s, 0, top, 0], [-1, 1, s, 0, top, 0]], [0, 0, s], 0);
       face([[s, 0, -1, 0, -.15, 0], [s, 0, 1, 0, -.15, 0], [s, 1, 1, 0, top, 0], [s, 1, -1, 0, top, 0]], [s, 0, 0], 0);
@@ -49,7 +52,7 @@ const lid = (m, y, off) => [[-m, 1, -m, off, y, off], [m, 1, -m, -off, y, off], 
 
 export function flatHouse(level) {
   const s = shell();
-  s.walls(level ? -.05 : 0);
+  s.walls(level ? -.05 : 0, level);
   if (!level) { s.face(lid(1, 0, 0), [0, 1, 0], 1); return s.finish(); }
   if (level === 1) s.ring([[.09, -.16], [.09, 0], [-.28, 0], [-.28, -.42]], 1, [2, 2, 0]);
   else {
@@ -62,15 +65,15 @@ export function flatHouse(level) {
 }
 
 export function gableHouse(level) {
-  const s = shell(), E = .42, G = .3, T = .13;
-  s.walls(0);
+  const s = shell(), E = .62, G = .46, T = .13;
+  s.walls(0, level);
   for (const e of [1, -1]) {
     s.face([[e, 1, -1, 0, 0, 0], [e, 1, 1, 0, 0, 0], [e, 1, 0, 0, 0, 0, 1]], [e, 0, 0], 3);
     const low = (x, y) => [x, 1, e, x * G, y, e * E, 0, -E], high = (x, y) => [x, 1, 0, x * G, y, 0, 1];
     s.face([low(-1, T), low(1, T), high(1, T), high(-1, T)], [0, 1, e], 4, 1);
     if (!level) continue;
     s.face([low(-1, 0), low(1, 0), high(1, 0), high(-1, 0)], [0, -1, -e], 5, 1);
-    s.face([low(-1, 0), low(1, 0), low(1, T), low(-1, T)], [0, 0, e], 4);
+    s.face([low(-1, 0), low(1, 0), low(1, T), low(-1, T)], [0, 0, e], 5);
     for (const q of [1, -1]) s.face([low(q, -.03), high(q, -.03), high(q, T), low(q, T)], [q, 0, 0], level > 1 ? 6 : 5);
   }
   if (level > 1) {
@@ -93,8 +96,9 @@ export function gableHouse(level) {
 }
 
 // ---- 零件。color 為固定顏色，aMark = [染色方式, 光滑度]，染色 1 用 a 色，2 用 b 色。
-const STONE = '#e3d9c4', WOOD = '#7a5a3e', DARK = '#4b3829', IRON = '#4f5b65', GLASS = '#2b3c49';
-function maker() {
+export const IRON = '#4f5b65';
+const STONE = '#e3d9c4', WOOD = '#7a5a3e', DARK = '#4b3829', GLASS = '#2b3c49';
+export function maker() {
   const at = [], normal = [], colour = [], mark = [], leaf = [], c = new THREE.Color(), e = new THREE.Euler(), m = new THREE.Matrix4();
   function add(geo, hex, { tint = 0, gloss = 0, glow = 0, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, smooth = false, spray = false } = {}) {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -149,7 +153,7 @@ function maker() {
   return { add, box, quad, both, drum, bush, finish };
 }
 // 牆洞的四個側面，向內 depth
-function reveal(m, w, h, depth, hex, floorToo = true) {
+export function reveal(m, w, h, depth, hex, floorToo = true) {
   const x = w / 2, o = { tint:1 };
   m.quad([-x, h, -depth], [-x, h, 0], [-x, 0, 0], [-x, 0, -depth], hex, o);
   m.quad([x, h, 0], [x, h, -depth], [x, 0, -depth], [x, 0, 0], hex, o);
@@ -157,7 +161,34 @@ function reveal(m, w, h, depth, hex, floorToo = true) {
   if (floorToo) m.quad([-x, 0, 0], [x, 0, 0], [x, 0, -depth], [-x, 0, -depth], hex, o);
 }
 
-const CROWN = [[0, 3.1, 0, 1.1, 17], [.85, 2.75, .2, .75, 10], [-.75, 2.8, -.3, .8, 11], [.1, 2.7, .85, .72, 10], [-.1, 2.85, -.85, .7, 10], [.15, 3.85, .05, .7, 11]];
+// 院樹。法線由樹冠中心向外；一簇簇的深淺，上亮下暗
+const roundOut = (x, y, z) => { const a = x, b = (y - 2.6) * .8 + .35, c = z, l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+const clump = (x, y, z) => .80 + .24 * Math.min(1, Math.max(0, (y - 1.7) / 2.3)) + .19 * Math.sin(x * 3.1 + y * 2.3) * Math.sin(z * 3.4 - y * 1.7 + 1);
+// 中、遠距離的樹冠：裡面是深色的團，外面疊滿大小深淺不一的葉簇，輪廓才會參差。
+const PUFFS = [[0, 3.05, 0, 1.22, 1.02], [.82, 2.75, .40, .86, .74], [-.80, 2.85, -.25, .90, .78], [-.05, 2.62, -.90, .74, .66]];
+function crown(m, puffs, sprigs, size, core = .84) {
+  const put = (at, light) => {
+    const g = new THREE.BufferGeometry(), x = (at[0][0] + at[1][0] + at[2][0]) / 3, y = (at[0][1] + at[1][1] + at[2][1]) / 3, z = (at[0][2] + at[1][2] + at[2][2]) / 3, q = clump(x, y, z) * light;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(at.flatMap(v => roundOut(...v)), 3));
+    m.add(g, new THREE.Color(q * 1.16, q * 1.03, q * .74), { tint:1, smooth:true });
+  };
+  for (const [x, y, z, r, h] of puffs) {
+    const p = new THREE.IcosahedronGeometry(core, 0).attributes.position, at = [];
+    for (let i = 0; i < p.count; i++) at.push([x + p.getX(i) * r, y + p.getY(i) * h, z + p.getZ(i) * r]);
+    for (let i = 0; i < at.length; i += 3) put(at.slice(i, i + 3), .50);
+  }
+  let k = .43;
+  const rnd = () => { k = Math.sin(k * 91.7 + 12.9898) * 43758.5453; k -= Math.floor(k); return k; }, all = puffs.reduce((n, p) => n + p[3] ** 2, 0);
+  for (const [n, [x, y, z, r, h]] of puffs.entries()) for (let i = 0, count = Math.round(sprigs * r * r / all); i < count; i++) {
+    const up = 1 - 1.8 * (i + .5) / count, t = i * 2.4 + n, q = Math.sqrt(1 - up * up), away = .80 + rnd() * .30, s = size * (.7 + rnd() * .6), turn = rnd() * 6.3, open = i % 3 === 0, light = .54 + rnd() * .42;
+    const out = [Math.cos(t) * q, up, Math.sin(t) * q], side = [-Math.sin(t), 0, Math.cos(t)], rise = [-Math.cos(t) * up, q, -Math.sin(t) * up], c = [x + out[0] * r * away, y + up * h * away, z + out[2] * r * away];
+    if (puffs.some((o, j) => j !== n && Math.hypot((c[0] - o[0]) / o[3], (c[1] - o[1]) / o[4], (c[2] - o[2]) / o[3]) < .72)) continue;   // 藏在別的團裡
+    // 三分之一的葉簇翹起伸出輪廓，兩面都畫；其餘貼着表面，只畫朝外的一面
+    const tip = (a, l, lift) => [0, 1, 2].map(e => c[e] + (side[e] * Math.cos(turn + a) + rise[e] * Math.sin(turn + a)) * l * s + out[e] * lift * s);
+    const at = [tip(0, 1.2, open ? 1.0 : .28), tip(1.9 + rnd() * .5, .85, -.12), tip(3.9 + rnd() * .5, .85, open ? -.3 : .1)];
+    put([at[0], at[2], at[1]], light); if (open) put(at, light * .9);
+  }
+}
 
 // 常春藤。每片葉有三個尖角，共 3 個三角形，葉尖大致向下。
 const LEAF = [[-.28, -.26, 0], [.28, -.26, 0], [0, .58, .05], [.08, -.40, .02], [.50, .06, -.05], [.06, .32, .03], [-.06, .32, .03], [-.50, .06, -.05], [-.08, -.40, .02]];
@@ -363,38 +394,25 @@ export const PARTS = {
     m.add(new THREE.ExtrudeGeometry(s, { depth:1.47, bevelEnabled:false }).translate(0, 0, -.735).rotateY(Math.PI / 2), '#cfc5b0', { tint:1 });
     return m.finish();
   },
+  // 枝幹和枝葉取自公園的橡樹中級形狀，樹冠按中心取法線，明暗才像一團。
   tree() {
     const m = maker();
-    m.drum(0, 0, 0, .19, 1.9, '#80634a', 7, .11); m.add(new THREE.CylinderGeometry(.04, .08, 1.3, 5), '#80634a', { x:.32, y:2.1, rz:-.7 }); m.add(new THREE.CylinderGeometry(.04, .08, 1.2, 5), '#80634a', { x:-.26, y:2.15, z:.12, rz:.6 });
     for (let i = 0; i < 10; i++) { const t = i * .628; m.box(Math.cos(t) * .8, .1, Math.sin(t) * .8, .58, .24, .2, '#cbbfa8', { skip:'ds', ry:-t + Math.PI / 2 }); }
     m.drum(0, .12, 0, .74, .03, '#7a6248', 10);
-    // 葉片多數貼着樹冠表面，少數略向外伸，輪廓才會圓。法線取自樹冠中心，明暗才會像一團。
-    let k = .61;
-    const rnd = () => { k = Math.sin(k * 91.7 + 12.9898) * 43758.5453; k -= Math.floor(k); return k; }, out = new THREE.Vector3(), turn = new THREE.Quaternion(), front = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0);
-    for (const [x, y, z, r, n] of CROWN) for (let i = 0; i < n; i++) {
-      const h = 1 - (i + .5) / n * 1.75, t = i * 2.4 + x * 5, q = Math.sqrt(Math.max(0, 1 - h * h)), flat = i % 3 !== 2;
-      out.set(Math.cos(t) * q, h, Math.sin(t) * q);
-      const size = .66 + r * .46 + rnd() * .2, g = new THREE.PlaneGeometry(size * .87, size), uv = g.attributes.uv;
-      // 只取貼圖中的枝葉。左上角的實心方格留給樹幹，取到便會成為浮在空中的黑片。
-      for (let j = 0; j < 4; j++) uv.setXY(j, .16 + uv.getX(j) * .80, .08 + uv.getY(j) * .92);
-      if (flat) g.rotateZ(rnd() * 6.28).rotateX((rnd() - .5) * .9).rotateY((rnd() - .5) * .9).applyQuaternion(turn.setFromUnitVectors(front, out));
-      else g.rotateX((rnd() - .5) * .8).rotateY(rnd() * 6.28).applyQuaternion(turn.setFromUnitVectors(up, out));
-      const away = r * (flat ? .80 : .62);
-      leafy(g.translate(x + out.x * away, y + out.y * away * .94, z + out.z * away), .60 + .26 * Math.min(1, Math.max(0, (y + out.y * r - 2.1) / 1.9)));
-    }
-    // 樹冠底部和內部的大葉片，由樹下仰望時看到的也是枝葉
-    for (let i = 0; i < 10; i++) {
-      const t = i * 2.4, low = i < 6, far = low ? .28 + .11 * i : .3, g = new THREE.PlaneGeometry(1.3, 1.5), uv = g.attributes.uv;
-      for (let j = 0; j < 4; j++) uv.setXY(j, .16 + uv.getX(j) * .80, .08 + uv.getY(j) * .92);
-      g.rotateZ(t * 1.7); if (low) g.rotateX(Math.PI / 2 + (rnd() - .5) * .7); else g.rotateY(t).rotateX((rnd() - .5) * .8);
-      leafy(g.translate(Math.cos(t) * far, low ? 2.34 + i * .09 : 3, Math.sin(t) * far), low ? .56 : .5);
-    }
-    function leafy(g, deep) {
-      const face = g.toNonIndexed(), p = face.attributes.position, nn = face.attributes.normal;
-      for (let j = 0; j < p.count; j++) {
-        const v = new THREE.Vector3(p.getX(j), (p.getY(j) - 2.7) * .8 + .35, p.getZ(j)).normalize(); nn.setXYZ(j, v.x, v.y, v.z);
-      }
-      m.add(face, new THREE.Color(deep, deep, deep * .94), { tint:1, smooth:true, spray:true });
+    const oak = townOak(0, 1).toNonIndexed(), p = oak.attributes.position, n = oak.attributes.normal, u = oak.attributes.uv, k = .86, wide = .92, wood = [], leaf = [];
+    for (let i = 0; i < p.count; i += 3) (u.getX(i) < .05 && u.getX(i + 1) < .05 && u.getX(i + 2) < .05 ? wood : leaf).push(i);
+    const take = (list, way) => {
+      const g = new THREE.BufferGeometry(), at = [], face = [], map = [];
+      for (const f of list) for (let i = f; i < f + 3; i++) { const x = p.getX(i) * k * wide, y = p.getY(i) * k, z = p.getZ(i) * k * wide; at.push(x, y, z); face.push(...way(x, y, z, i)); map.push(u.getX(i), u.getY(i)); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(face, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(map, 2));
+      return g;
+    };
+    m.add(take(wood, (x, y, z, i) => [n.getX(i), n.getY(i), n.getZ(i)]), '#80634a', { smooth:true });
+    // 每一簇葉有自己的深淺和冷暖
+    for (const f of leaf) {
+      const x = (p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3 * k, y = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3 * k, z = (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3 * k, out = Math.hypot(x, (y - 2.8) * 1.1, z);
+      const deep = clump(x, y, z) * (.58 + .20 * Math.min(1, out / 1.7)), warm = .06 * Math.sin(x * 2.3 + z * 1.9 + y);
+      m.add(take([f], roundOut), new THREE.Color(deep * (1.16 + warm), deep * 1.03, deep * (.74 - warm)), { tint:1, smooth:true, spray:true });
     }
     return m.finish(true);
   },
@@ -491,18 +509,20 @@ export const PLAIN = {
     m.box(0, .2, .69, 1.5, .24, .2, '#8f8a4c', { skip:'d' });
     return m.finish();
   }]],
-  tree:[[95, () => {
+  tree:[[70, () => {
     const m = maker();
-    m.drum(0, 0, 0, .19, 2.4, '#80634a', 4, .12, { open:true });
-    [[0, 3.2, 0, 1.55, 1.25], [.8, 2.75, .45, .95, .8], [-.75, 2.8, -.3, 1, .85]].forEach(([x, y, z, r, h], i) => {
-      const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, n = g.attributes.normal;
-      for (let j = 0; j < p.count; j++) n.setXYZ(j, p.getX(j), p.getY(j) + .2, p.getZ(j));
-      m.add(g.scale(r, h, r), ['#d2d2c6', '#bebeb2', '#c8c8bc'][i], { tint:1, x, y, z, ry:i, smooth:true });
-    });
+    m.drum(0, 0, 0, .22, 2.3, '#80634a', 5, .13, { open:true });
+    for (const [t, l] of [[.4, 1.0], [2.6, 1.0], [4.5, .9]]) m.add(new THREE.CylinderGeometry(.045, .09, l, 3, 1, true).translate(0, l / 2, 0), '#80634a', { x:0, y:1.55, z:0, rz:-.75, ry:t });
+    crown(m, PUFFS, 150, .44);
+    return m.finish();
+  }], [130, () => {
+    const m = maker();
+    m.drum(0, 0, 0, .2, 2.4, '#80634a', 3, .13, { open:true });
+    crown(m, PUFFS.slice(0, 3), 26, .78, .92);
     return m.finish();
   }], [250, () => {
-    const m = maker(), g = new THREE.CylinderGeometry(.95, 1.25, 1.1, 5, 1, true), t = new THREE.ConeGeometry(.95, .75, 5, 1, true);
-    m.add(g, '#cfcfc3', { tint:1, y:2.65 }); m.add(t, '#dcdcd0', { tint:1, y:3.57 });
+    const m = maker();
+    crown(m, [[.1, 2.95, .1, 1.45, 1.15]], 3, .9, 1);
     m.quad([-.14, 0, 0], [.14, 0, 0], [.14, 2.2, 0], [-.14, 2.2, 0], '#80634a');
     return m.finish();
   }]],

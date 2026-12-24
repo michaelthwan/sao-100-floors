@@ -1,29 +1,33 @@
 // 霍倫卡村：木架灰泥農舍、井邊廣場、菜田、風車和一間可進入的村屋。
 import * as THREE from 'three';
-import { flame } from './inn-kit.js?v=5';
-import { maker, WOOD } from './horunka-tools.js?v=1';
-import { groundSkin, smoke, villageSkin } from './horunka-skin.js?v=2';
-import { BARN, CENTRE, GROUND, HOME, HOUSES, MILL, SPAN, paintGround } from './horunka-plan.js?v=1';
-import { house, roof } from './horunka-house.js?v=1';
-import { sails, yard } from './horunka-yard.js?v=1';
+import { flame } from './inn-kit.js?v=6';
+import { maker, WOOD } from './horunka-tools.js?v=2';
+import { groundSkin, smoke, villageSkin } from './horunka-skin.js?v=3';
+import { BARN, CENTRE, GROUND, HOME, HOUSES, MILL, SPAN } from './horunka-plan.js?v=2';
+import { house, roof } from './horunka-house.js?v=2';
+import { away } from './houses-away.js?v=1';
+import { sails, yard } from './horunka-yard.js?v=2';
 import { crowns } from './horunka-crown.js?v=1';
-import { IX, IZ, home } from './horunka-home.js?v=1';
-import { useGround } from './terrain-colour.js?v=1';
+import { IX, IZ, home } from './horunka-home.js?v=2';
+import { useGround } from './terrain-colour.js?v=2';
+import { idle } from './horunka-idle.js?v=1';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const DOOR = [0, 1.35];   // 村屋正門：在東牆的位置、寬
 
 export async function build(kit) {
+  await idle();
   const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE;
   group.name = 'horunka'; group.position.set(CX, GROUND, CZ);
   const g = (x, z) => kit.height(x + CX, z + CZ) - GROUND;
-  const skin = villageSkin(kit, clock, [[HOME.x + 5.4, 1.2, 0], [HOME.x + 2.4, 1.6, 3.8], [HOME.x - 2, 1.6, 3.8], [HOME.x + 1.2, 1.6, -3.8], [HOME.x + 5.4, 1.6, 2.5]]);
+  const skin = villageSkin(kit, clock, [[HOME.x + 5.4, 1.2, 0], [HOME.x + 2.4, 1.6, 3.8], [HOME.x - 2, 1.6, 3.8], [HOME.x + 1.2, 1.6, -3.8], [HOME.x + 5.4, 1.6, 2.5]], 1);
   const solids = [], tops = [], lamps = [];
   const place = (h, x, z) => { const c = cos(h.turn ?? 0), s = sin(h.turn ?? 0); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
   // 屋頂的兩面斜坡可站人，由飛行落下時不會陷進屋內
   const ramps = (h, R) => { const over = R.up; for (const s of [1, -1]) { const [x, z] = place(h, 0, s * R.W / 2); solids.push({ kind:'ramp', x, z, w:R.L * 2, d:R.W, turn:(h.turn ?? 0) + (s > 0 ? 0 : PI), y0:R.low + over, y1:R.top + over }); } };
 
-  // ---- 農舍
+  // ---- 農舍。地面遮罩在背景執行緒計算
+  const size = 512, painted = away('paintGround', size);
   const o = maker(kit.randomizer(4104));
   for (const h of HOUSES) {
     const random = kit.randomizer(700 + h.seed * 31);
@@ -62,7 +66,7 @@ export async function build(kit) {
   shell.name = 'horunka-village'; shell.castShadow = shell.receiveShadow = true;
 
   // ---- 地面
-  const size = 512, mask = new THREE.DataTexture(paintGround(size), size, size); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true;
+  const mask = new THREE.DataTexture(await painted, size, size); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true;
   const plate = new THREE.PlaneGeometry(SPAN, SPAN, 40, 40).rotateX(-PI / 2), pp = plate.attributes.position;
   for (let i = 0; i < pp.count; i++) pp.setY(i, g(pp.getX(i), pp.getZ(i)) + .015);
   plate.computeVertexNormals();

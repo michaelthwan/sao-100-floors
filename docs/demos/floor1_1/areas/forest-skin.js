@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { blow } from '../../floor-001/vegetation/wind.js';
-import { FADE } from './forest-shapes.js?v=3';
+import { FADE } from './forest-shapes.js?v=4';
 
 export function forestSkin(kit, eye, scale) {
   const m = new THREE.MeshLambertMaterial({ map:leafMaterial(false).map, vertexColors:true, side:THREE.DoubleSide, alphaTest:.42 });

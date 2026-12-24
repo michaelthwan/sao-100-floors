@@ -1,8 +1,9 @@
 // 浮空城的外緣：草和岩石的斷口、下方的石環、六根承托上層的巨柱。
 // 分成 72 段，每段有近、中、遠三級，全部放進一個 BatchedMesh。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
-import { planRim, polar, smooth, noise, PILLARS, PILLAR_R } from './rim-plan.js?v=1';
+import { useGround } from './terrain-colour.js?v=2';
+import { RELIEF } from './cliffs-rock.js?v=5';
+import { planRim, polar, smooth, noise, PILLARS, PILLAR_R } from './rim-plan.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, min, max, abs, floor } = Math, TAU = PI * 2;
 export const PARTS = 72;
@@ -210,7 +211,7 @@ function skin(kit, ground, plan) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { rimNoise:ground.uniforms.gr_Noise, rimLamp:kit.lamp, rimDay:kit.daylight });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 info; varying vec2 rimInfo, rimUv; varying vec3 rimAt, rimUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nrimInfo=info; rimUv=uv; rimAt=position; rimUp=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 rimInfo, rimUv; varying vec3 rimAt, rimUp; uniform sampler2D rimNoise; uniform float rimLamp; uniform vec3 rimDay; float rimShine,rimLit;').replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 rimInfo, rimUv; varying vec3 rimAt, rimUp; uniform sampler2D rimNoise; uniform float rimLamp; uniform vec3 rimDay; float rimShine,rimLit;' + RELIEF).replace('#include <color_fragment>', `#include <color_fragment>
       {
         float kind=rimInfo.x, eye=length(vViewPosition), close=1.-smoothstep(60.,260.,eye); rimShine=0.; rimLit=0.;
         vec4 wide=texture2D(rimNoise,rimUv/310.), fine=texture2D(rimNoise,rimUv/47.);
@@ -222,8 +223,11 @@ function skin(kit, ground, plan) {
         }
         else if(kind<1.5){
           // 岩層：橫向色帶、直向裂隙，朝上的面長草
-          float steep=1.-smoothstep(.5,.85,rimUp.y), bend=wide.r*6., band=texture2D(rimNoise,vec2(rimUv.x/900.,(rimUv.y+bend)/62.)).g, crack=texture2D(rimNoise,rimUv/vec2(38.,300.)).b, grit=texture2D(rimNoise,rimAt.xz/11.+rimAt.y/13.).a;
-          float chip=texture2D(rimNoise,rimUv/vec2(9.,14.)).r*.6+texture2D(rimNoise,rimUv/vec2(3.7,4.9)).b*.4; diffuseColor.rgb*=mix(.80+.36*grit,(.80+.48*band+.22*smoothstep(.18,.55,crack))*(1.+.5*(chip-.5)*close),steep);
+          float steep=1.-smoothstep(.5,.85,rimUp.y), bend=wide.r*6., band=texture2D(rimNoise,vec2(rimUv.x/900.,(rimUv.y+bend)/62.)).g, stain=texture2D(rimNoise,vec2(rimUv.x/95.,rimUv.y/210.)).b, grit=texture2D(rimNoise,rimAt.xz/11.+rimAt.y/13.).a;
+          // 岩層厚薄不一，層間有內凹的陰線。線條隨岩層彎曲，部分地方斷開
+          float lie=(rimAt.y+bend*.75+.22*fine.r)/2.7, row=floor(lie), own=fract(sin(row*12.9)*437.5), at=fract(lie), thin=fwidth(lie), seam=(1.-smoothstep(.0,.16+.14*own+thin,at))*smoothstep(.30,.55,fine.g+.25*own)*(1.-smoothstep(.10,.35,thin));
+          diffuseColor.rgb*=mix(.80+.36*grit,(.80+.34*band+.24*own+.10*stain)*(1.-.34*seam),steep);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.10,.94,.76),steep*.6*smoothstep(.45,.75,own*.6+wide.b*.5));
           float moss=smoothstep(.55,.85,rimUp.y)*smoothstep(.42,.62,fine.g)*smoothstep(-14.,-1.,rimAt.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.27,.07)*(.7+.6*grit),moss*.8);
         } else if(kind<2.5){
           // 遠級的石環：拱窗改由著色器畫，位置與近級相同
@@ -232,12 +236,22 @@ function skin(kit, ground, plan) {
           vec2 q=rimUv/vec2(3.6,1.6); float row=floor(q.y); q.x+=.5*mod(row,2.)+.13*sin(row*2.3); vec2 cell=floor(q), f=abs(fract(q)-.5)*vec2(3.6,1.6), w=fwidth(rimUv)*.7+.03;
           float seam=max(smoothstep(1.8-.09-w.x,1.8-.03,f.x),smoothstep(.8-.09-w.y,.8-.03,f.y))*close;
           float own=fract(sin(dot(cell,vec2(12.9,78.2)))*437.5);
-          diffuseColor.rgb*=(.80+.34*wide.b)*mix(1.,.86+.26*own,close)*(1.-.42*seam)*(.88+.24*texture2D(rimNoise,rimUv/9.).a);
+          diffuseColor.rgb*=(.80+.34*wide.b)*mix(1.,.86+.26*own,close)*(1.-.34*seam)*(.88+.24*texture2D(rimNoise,rimUv/9.).a);
           float run=texture2D(rimNoise,rimUv/vec2(26.,260.)).r; diffuseColor.rgb*=1.-.20*smoothstep(.45,.85,run)*(1.-smoothstep(.4,.8,abs(rimUp.y)));
         } else {
           // 金屬板和鉚釘
           vec2 q=rimUv/vec2(5.,3.2), f=abs(fract(q)-.5)*vec2(5.,3.2); float seam=max(smoothstep(2.40,2.47,f.x),smoothstep(1.50,1.57,f.y))*close; vec2 rv=abs(fract(rimUv/vec2(.72,3.2)+vec2(0.,.09))-.5)*vec2(.72,3.2); float rivet=(1.-smoothstep(.05,.09,length(rv)))*(1.-smoothstep(20.,60.,eye));
           diffuseColor.rgb*=(.84+.3*wide.g)*(1.-.4*seam)*(1.+.25*rivet)*(.9+.2*fine.a); float rust=smoothstep(.55,.8,texture2D(rimNoise,rimUv/vec2(19.,150.)).b); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.12,.07),rust*.35*(1.-rimInfo.y)); rimShine=1.-rust;
+        }
+      }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      if(rimInfo.x>.5&&rimInfo.x<1.5){
+        // 近看的岩面：v 沿剖面量度，凸出的岩架和直壁都不會把紋理拉長
+        float eye=length(vViewPosition), close=1.-smoothstep(60.,150.,eye);
+        if(close>0.){
+          float r=length(rimAt.xz); vec2 q=vec2(rimUv.x,rimAt.y-.8*(r-1500.)); vec3 out1=vec3(rimAt.x,0.,rimAt.z)/r, h=cliffRelief(q,max(length(fwidth(q)),eye*.0006));
+          vec3 n=normalize(normalize(rimUp)-(vec3(-out1.z,0.,out1.x)*h.y+normalize(mix(vec3(0.,1.,0.),-out1,smoothstep(.3,.8,rimUp.y)))*h.z)*.85*close);
+          diffuseColor.rgb*=mix(1.,clamp(1.+2.1*h.x,.55,1.28),close);
+          normal=normalize((viewMatrix*vec4(n,0.)).xyz);
         }
       }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.52,rimShine);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -245,7 +259,7 @@ function skin(kit, ground, plan) {
         // 雲海由下方反射的天光
         totalEmissiveRadiance+=diffuseColor.rgb*rimDay*vec3(.13,.15,.18)*(1.-smoothstep(-.4,.6,rimUp.y))*(1.-smoothstep(-20.,20.,rimAt.y)*.5);`);
   };
-  m.customProgramCacheKey = () => 'rim-body';
+  m.customProgramCacheKey = () => 'rim-body-3';
   return m;
 }
 

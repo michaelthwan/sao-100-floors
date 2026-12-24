@@ -1,9 +1,9 @@
 // 城外的草、花、蝴蝶。以 4 公尺的塊鋪在鏡頭四周，每幀只交出看得見的塊。
-import { createField, CELL } from './meadow-field.js?v=2';
-import { groundColour } from './terrain-colour.js?v=1';
-import { bed, BEDS } from './meadow-lands.js?v=1';
-import { along } from '../terrain.js?v=3';
-import { createPlants } from './meadow-plants.js?v=2';
+import { createField, CELL } from './meadow-field.js?v=3';
+import { groundColour } from './terrain-colour.js?v=2';
+import { bed, BEDS } from './meadow-lands.js?v=2';
+import { along } from '../terrain.js?v=4';
+import { createPlants } from './meadow-plants.js?v=3';
 
 const { hypot, floor, ceil, sqrt, min, max } = Math;
 
@@ -33,6 +33,8 @@ export async function build(kit) {
   const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 3.2);
   const put = (l, x, z, seed, born) => { if (l.count < l.most) { const a = l.cell.array, i = l.count++ * 4; a[i] = x; a[i + 1] = z; a[i + 2] = seed; a[i + 3] = born; } };
   function hide() { for (const l of layers) l.mesh.visible = false; motes.mesh.visible = false; }
+  const ease = t => { t = min(1, max(0, t)); return t * t * (3 - 2 * t); };
+  const rough = (x, z) => { const i = floor(x), j = floor(z), a = ease(x - i), b = ease(z - j), h = field.hash; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
   // 等全部區載入後，讀取建築的位置並避開
   const known = new Set();
   let asked = 0, boxes = null;
@@ -56,7 +58,7 @@ export async function build(kit) {
     });
     if (solids.length || extra.length) field.avoid(solids, extra);
     // 樹林區已算好配置，這裡只取用結果
-    if (found.includes('forest')) import('./forest-plan.js?v=1').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
+    if (found.includes('forest')) import('./forest-plan.js?v=2').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
     // 兩村的小路和田
     const { medai, raizel } = kit.terrain.PADS;
     if (found.includes('hamlets') && !areas.hamlets.bare) for (const [file, [u, v]] of [['medai', medai], ['raizel', raizel]]) import(`./hamlets-${file}.js?v=1`).then(({ paint }) => field.avoid([], [(px, pz) => {
@@ -65,11 +67,16 @@ export async function build(kit) {
       return p ? min(1, 1.25 * max(p[0], p[1], p[2])) : 0;
     }])).catch(() => {});
     // 湖邊小徑兩側 3 公尺、小屋和碼頭
-    if (found.includes('water')) import('./water-plan.js?v=1').then(({ TRAILS = [], KEEP = [] }) => field.avoid([], [(px, pz) => {
+    if (found.includes('water')) import('./water-plan.js?v=2').then(({ TRAILS = [], KEEP = [] }) => field.avoid([], [(px, pz) => {
       let k = 0;
       // 先看外框，多數地點不必逐段計算
-      for (const [line, x0, x1, z0, z1] of boxes ??= TRAILS.map(l => [l, min(...l.map(p => p[0])) - 4, max(...l.map(p => p[0])) + 4, min(...l.map(p => p[1])) - 4, max(...l.map(p => p[1])) + 4])) if (px > x0 && px < x1 && pz > z0 && pz < z1) k = max(k, 1 - min(1, max(0, along(line, px, pz) - 3)));
-      for (const [u, v, r] of KEEP) k = max(k, 1 - min(1, max(0, hypot(px - u, pz - v) - r)));
+      for (const [line, x0, x1, z0, z1] of boxes ??= TRAILS.map(l => [l, min(...l.map(p => p[0])) - 4, max(...l.map(p => p[0])) + 4, min(...l.map(p => p[1])) - 4, max(...l.map(p => p[1])) + 4])) if (px > x0 && px < x1 && pz > z0 && pz < z1) k = max(k, 1 - min(1, max(0, (along(line, px, pz) - 1.3 - 2.2 * rough(px / 3.4, pz / 3.4)) / 1.7)));
+      for (const [u, v, r] of KEEP) {
+        const d = hypot(px - u, pz - v) / r; if (d > 1.3) continue;
+        // 屋旁被踩短的草：由中央向外漸密，外圍彎曲，夾著零星草叢
+        const worn = 1 - ease((d + .55 * (rough(px / 6.5, pz / 6.5) - .5) - .35) / .7);
+        k = max(k, ease((worn + .7 * (rough(px / 1.9 + 9, pz / 1.9) - .5) - .18) / .62));
+      }
       return k;
     }])).catch(() => {});
     if (found.includes('ruins') && !areas.ruins.bare) import('./ruins-plan.js?v=1').then(({ KEEP }) => field.avoid([], [(px, pz) => KEEP.some(([u, v, r]) => hypot(px - u, pz - v) < r) ? .7 : 0])).catch(() => {});

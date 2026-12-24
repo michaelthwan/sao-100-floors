@@ -1,9 +1,9 @@
 // 梅達伊和雷傑爾共用的材質、牆體、院子雜物、燈暈和地面遮罩。
 import * as THREE from 'three';
-import { groundSkin, villageSkin } from './horunka-skin.js?v=2';
-import { PAINT, PLASTER, STONE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=1';
-import { flowers, lantern, leaf } from './horunka-house.js?v=1';
-import { useGround } from './terrain-colour.js?v=1';
+import { groundSkin, villageSkin } from './horunka-skin.js?v=3';
+import { PAINT, PLASTER, STONE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
+import { flowers, lantern, leaf } from './horunka-house.js?v=2';
+import { useGround } from './terrain-colour.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, asin, max, min, sqrt, floor, round, ceil, abs } = Math;
 export const OAK = '#6b4a2e', DARK = '#54391f', PALE = '#94704a', ROCK = '#a79b86', IRON = '#3c4247', GREY = '#8b7a63';

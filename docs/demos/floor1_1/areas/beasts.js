@@ -2,9 +2,9 @@
 // 傳回的 nepent(i) 為第 i 株（次序同 cast.js 的 NEPENTS），見下方 plants。
 import * as THREE from 'three';
 import { NEPENTS } from '../play/cast.js?v=1';
-import { beast, clamp, smooth } from './beasts-shapes.js?v=1';
-import { createGround, createAnimal, createFlock } from './beasts-mind.js?v=1';
-import { nepentGeometry, nepentMotion } from './beasts-nepent.js?v=1';
+import { beast, clamp, smooth } from './beasts-shapes.js?v=2';
+import { createGround, createAnimal, createFlock } from './beasts-mind.js?v=2';
+import { nepentGeometry, nepentMotion } from './beasts-nepent.js?v=2';
 import { birdGeometry } from './life-birds.js?v=4';
 
 const { hypot, sin, cos, min, max, exp } = Math;
@@ -18,7 +18,7 @@ export async function build(kit) {
   group.add(wild);
   const ground = createGround(kit);
   // 樹和石的位置由樹林區計算，種子固定，兩邊結果相同
-  try { const plan = (await import('./woods-plan.js?v=1')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
+  try { const plan = (await import('./woods-plan.js?v=2')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
 
   // ---- 野豬和狼。每種有近、遠兩個網格
   const m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), big = new THREE.Vector3(), v = new THREE.Vector3(), hidden = new THREE.Vector3();

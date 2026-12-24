@@ -1,7 +1,7 @@
 // 黑鐵宮四周的前庭：石板、草坪、樹籬、矮牆和樹。
 import * as THREE from 'three';
 import { at } from './palace-tools.js?v=4';
-import { treeLibrary } from '../../floor-001/vegetation/trees.js';
+import { createPlanting } from './garden-trees.js?v=9';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 
 const { sin, sqrt, max, hypot, atan2, ceil, PI } = Math;
@@ -92,15 +92,12 @@ export function buildCourt(kit, S, group) {
     solids.push({ kind:'drum', x:s * 11.9, z, r:.55, y0:0, y1:5 });
   }
 
-  // ---- 沿用第 1 層的橡樹，樹葉隨風輕擺
-  const { geometry, material } = treeLibrary()('oak', 0, 1);
-  const mesh = new THREE.InstancedMesh(geometry, material, trees.length), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4();
-  trees.forEach(([x, z, k], i) => mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(x, .18, z), q.setFromAxisAngle(up, i * 2.4), new THREE.Vector3(k, k * (1 + .12 * sin(i * 5)), k))));
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  group.add(mesh);
+  // ---- 和公園的橡樹同一批繪製，樹葉隨風輕擺
+  const plants = createPlanting(kit.detail, kit.aim, kit.lamp, kit.warm);
+  for (const [x, z, k] of trees) plants.plant('oak', x, .18, z, k);
+  group.add(plants.finish());
   for (const [x, z, k] of trees) solids.push({ kind:'drum', x, z, r:.3 * k, y0:0, y1:4 });
-  return { sway:windClock, solids };
+  return { sway:windClock, solids, plants };
 
   // 燈罩、底托和銅蓋
   function lamp(m) {

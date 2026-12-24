@@ -1,7 +1,7 @@
 // 塔前：破損的廣場、弧形柱列、參道和前線玩家的營地。座標以塔心為原點，高度貼著 kit.height。
 import * as THREE from 'three';
-import { BLOCK, CARVED, CENTRE, METAL, SLAB, TONE } from './labyrinth-tools.js?v=1';
-import { brazier } from './labyrinth-gate.js?v=1';
+import { BLOCK, CARVED, CENTRE, METAL, SLAB, TONE } from './labyrinth-tools.js?v=2';
+import { brazier } from './labyrinth-gate.js?v=2';
 import { builder } from './wayside-kit.js?v=2';
 import { crate, firepit, logseat, pennon, stores, tent, tripod } from './wayside-shapes.js?v=2';
 

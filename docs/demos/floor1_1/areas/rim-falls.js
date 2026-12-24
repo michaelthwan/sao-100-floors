@@ -1,7 +1,7 @@
 // 河水流出樓層、落入雲海的瀑布和水霧。水幕、水霧和彩虹合成一次繪製。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
-import { polar } from './rim-plan.js?v=1';
+import { useGround } from './terrain-colour.js?v=2';
+import { polar } from './rim-plan.js?v=2';
 
 const { sin, cos, PI, hypot, min, max, sqrt } = Math;
 

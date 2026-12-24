@@ -8,14 +8,14 @@ export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return 
 const V = THREE.Vector3;
 
 // 一節：由 a 到 b 的錐狀膠囊，半徑 ra 至 rb
-const bone = (ax, ay, az, ra, bx, by, bz, rb, k = .06, wide = 1) => ({ ax, ay, az, ra, dx:bx - ax, dy:by - ay, dz:bz - az, rb, k, wide });
-const both = (...a) => [bone(...a), bone(-a[0], a[1], a[2], a[3], -a[4], ...a.slice(5))];
+export const bone = (ax, ay, az, ra, bx, by, bz, rb, k = .06, wide = 1) => ({ ax, ay, az, ra, dx:bx - ax, dy:by - ay, dz:bz - az, rb, k, wide });
+export const both = (...a) => [bone(...a), bone(-a[0], a[1], a[2], a[3], -a[4], ...a.slice(5))];
 function reach(b, x, y, z) {
   const px = (x - b.ax) / b.wide, py = y - b.ay, pz = z - b.az, dx = b.dx / b.wide;
   const t = clamp((px * dx + py * b.dy + pz * b.dz) / (dx * dx + b.dy * b.dy + b.dz * b.dz || 1));
   return hypot(px - dx * t, py - b.dy * t, pz - b.dz * t) - b.ra - (b.rb - b.ra) * t;
 }
-function field(bones) {
+export function field(bones) {
   return (x, y, z) => {
     let d = 9;
     for (const b of bones) { const e = reach(b, x, y, z), h = max(b.k - abs(d - e), 0) / b.k; d = min(d, e) - h * h * b.k * .25; }
@@ -23,7 +23,7 @@ function field(bones) {
   };
 }
 // 把距離場變成網格。每格一個頂點，再推回真正的表面
-function skin(f, lo, hi, cell) {
+export function skin(f, lo, hi, cell) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 1), [nx, ny, nz] = n, at = (i, j, k) => i + nx * (j + ny * k);
   const val = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], index = [];
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[at(i, j, k)] = f(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);

@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { treeGeometry } from '../../floor-001/vegetation/trees.js';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { buildProps } from './street-props.js?v=12';
-import { buildPeople } from './street-people.js?v=43';
+import { buildProps } from './street-props.js?v=14';
+import { buildPeople } from './street-people.js?v=44';
+import { createPlanting } from './garden-trees.js?v=9';
+import { fader, fadeSkin, moonlit } from './tree-fade.js?v=1';
 import { buildRoads, INDOORS } from './street-roads.js?v=3';
 
 const { sin, cos, PI } = Math;
@@ -143,10 +145,11 @@ function buildGreenery(kit, paths) {
   kind('hedge', [8, 30], [0, 1, 2].map(l => hedge(random, l)));
   for (const [x, z, r] of town.trees) {
     if (Math.abs(x) >= aveS + 5 || z <= poolS || z >= 0) continue;
-    const size = r / 2.6 * spread(1.14, 1.32);
+    const size = r / 2.6 * spread(1.14, 1.32), mid = z + 3;
+    if (!BARE.some(([s, at]) => s * x > 0 && Math.abs(at - z) < .5)) {
     items.push({ kind:'oak' + [0, 3, 0, 1][random() * 4 | 0], x, y:LAWN - .02, z, size, turn:spread(0, 7), tint:[spread(.22, .30), .35, spread(.86, .97)] });
     solids.push({ kind:'drum', x, z, r:.30 * size, y0:0, y1:3 });
-    const mid = z + 3;
+    }
     if (mid < -98 && paths.every(p => Math.abs(p - mid) > 2.5)) { const s = spread(.40, .52); items.push({ kind:(random() < .7 ? 'shrub' : 'broom') + (random() * 2 | 0), x:x + Math.sign(x) * .9, y:LAWN - 1.72 * s, z:mid + spread(-.4, .4), size:s, turn:spread(0, 7), tint:[.25, .3, .93] }); }
   }
   const ends = [poolS + .3, ...paths.flatMap(p => [p - 1.75, p + 1.75]), -96.3];
@@ -159,44 +162,56 @@ function buildGreenery(kit, paths) {
   // 樹葉材質原為 InstancedMesh 而寫，改讀 BatchedMesh 的矩陣。
   material.onBeforeCompile = shader => {
     patch(shader);
+    fadeSkin(shader);
+    moonlit(shader, kit.lamp);
     shader.vertexShader = shader.vertexShader.replaceAll('#ifdef USE_INSTANCING', '#ifdef USE_BATCHING').replaceAll('instanceMatrix', 'batchingMatrix');
   };
-  const all = Object.values(kinds).flatMap(k => k.list);
-  const mesh = new THREE.BatchedMesh(items.length, all.reduce((n, g) => n + g.attributes.position.count, 0), all.reduce((n, g) => n + g.index.count, 0), material);
+  const all = Object.values(kinds).flatMap(k => k.list), SPARE = 14;
+  const mesh = new THREE.BatchedMesh(items.length + SPARE, all.reduce((n, g) => n + g.attributes.position.count, 0), all.reduce((n, g) => n + g.index.count, 0), material);
   mesh.name = 'street-green'; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   for (const k of Object.values(kinds)) k.ids = k.list.map(g => mesh.addGeometry(g));
   const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion(), tint = new THREE.Color();
   items.forEach((t, i) => {
     mesh.addInstance(kinds[t.kind].ids[2]); t.level = 2;
     mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, t.y, t.z), spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t.turn), new THREE.Vector3(t.size * (t.long ?? 1), t.size, t.size)));
-    mesh.setColorAt(i, tint.setHSL(...t.tint));
+    mesh.setColorAt(i, t.colour = new THREE.Color().setHSL(...t.tint)); t.matrix = matrix.clone();
   });
+  const blend = fader(mesh, Array.from({ length:SPARE }, () => { const id = mesh.addInstance(kinds.hedge.ids[2]); mesh.setColorAt(id, tint); return id; }));
   const seen = new THREE.Vector3(1e9, 0, 0);
   let tight = 0;
   return { mesh, solids, update(camera) {
+    blend.tick();
     const k = kit.detail.value * (kit.phone ? .65 : 1);
     if (k === tight && camera.distanceToSquared(seen) < 1) return;
+    const hard = k !== tight || camera.distanceToSquared(seen) > 400;
     tight = k;
     seen.copy(camera);
     items.forEach((t, i) => {
       const { steps, ids } = kinds[t.kind], d = Math.hypot(t.x - camera.x, 2 - camera.y, t.z - camera.z);
       let level = 0;
       while (level < 2 && d > steps[level] * tight + (t.level > level ? -.8 : .8)) level++;
-      if (level !== t.level) { mesh.setGeometryIdAt(i, ids[level]); t.level = level; }
+      if (level !== t.level) { blend.swap(i, ids[t.level], ids[level], t.matrix, t.colour, hard); t.level = level; }
     });
   } };
 }
 
+// 精細店鋪正面讓出的行道樹：[哪一側, z]
+const BARE = [[1, -110.1], [1, -104.1], [-1, -110.1], [-1, -104.1], [1, -140.1], [1, -134.1]];
+
 export async function build(kit) {
   const group = kit.townGroup(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const roads = buildRoads(kit), props = buildProps(kit, roads), green = buildGreenery(kit, props.paths), people = buildPeople(kit, props.taken, [...props.solids, ...green.solids], { roads, indoors:INDOORS, lamps:props.lamps });
-  group.add(...buildGround(kit, props.paths, props.panel), green.mesh, ...props.parts, ...people.parts);
+  // 廣場樹壇的橡樹
+  const grove = createPlanting(kit.detail, kit.aim, kit.lamp, kit.warm);
+  for (const t of props.trees) grove.plant('oak', ...t);
+  group.add(grove.finish(), ...buildGround(kit, props.paths, props.panel), green.mesh, ...props.parts, ...people.parts);
   const local = new THREE.Vector3();
   let wind = 0;
   function update(dt, elapsed, camera) {
     local.copy(camera.position).sub(group.position);
     if (!calm.matches) { wind += dt; windClock.value = elapsed; }
     green.update(local);
+    grove.update(local);
     props.update(wind, local);
     people.update(dt, local.x, local.y, local.z, calm.matches);
   }

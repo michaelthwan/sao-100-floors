@@ -1,6 +1,7 @@
 // 任務的畫面：左上的追蹤行、目標記號、地圖上的點，和任務視窗（J）。
-import { QUESTS } from './quests.js?v=2';
+import { QUESTS } from './quests.js?v=3';
 import { CAST } from './cast.js?v=1';
+import { DOOR } from './cast-far.js?v=1';
 
 const CSS = `
 #quest-line { position:fixed; left:12px; top:58px; max-width:min(300px,62vw); padding:2px 0 3px 11px; border-left:3px solid #ffd98a; color:white; text-shadow:0 1px 3px #081420,0 0 9px #081420c0; line-height:1.45; pointer-events:none }
@@ -57,8 +58,9 @@ export function createQuestUi(kit, quests) {
         step(`採月見草 ${done ? 3 : Math.min(3, play.count('herb'))}／3`, done || play.count('herb') >= 3);
         step('慢慢走近開花的小食人花，取得胚珠', done || play.count('ovule') > 0);
       }
-      step(`交給${CAST[q.to].name}`, done);
-      box.append(list, make('p', `報酬　${q.col} 珂爾${q.item ? '、' + play.ITEMS[q.item].name : ''}`));
+      if (q.find) step(q.find.list + (q.find.n > 1 ? ` ${done ? q.find.n : play.count(q.find.item)}／${q.find.n}` : ''), done || play.count(q.find.item) >= q.find.n);
+      step(q.place ? `把印放進${q.place}` : q.find ? `回去找${CAST[q.to].name}` : `交給${CAST[q.to].name}`, done);
+      box.append(list, make('p', done && q.later ? q.later : `報酬　${q.col} 珂爾${q.item ? '、' + play.ITEMS[q.item].name : ''}`));
       if (on) { const b = make('button', id === now ? '追蹤中' : '追蹤這個任務'); b.type = 'button'; b.dataset.track = id; b.disabled = id === now; b.onclick = () => { quests.track(id); }; box.append(b); }
       body.append(box);
     }
@@ -73,6 +75,24 @@ export function createQuestUi(kit, quests) {
     if (e.code !== 'KeyJ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.getElementById('plan').open || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     if (play.panel === 'quests') { e.preventDefault(); play.close(); } else if (!play.panel) { e.preventDefault(); show(); }
   }, true);
+
+  // ---- 封住的門。版面和對話視窗相同：數字鍵選擇，Esc 離開
+  const PICKS = { place:'放上兩枚印', read:'看凹槽旁的小字' };
+  function door(step) {
+    const box = ui.open('door', '封住的門', { look:'talk' }), { lines, picks } = quests.door(step);
+    const page = i => {
+      const list = make('div', '', 'picks'), last = i >= lines.length - 1, ready = performance.now() + 160;
+      const all = last ? [...picks.map(p => [PICKS[p], () => door(p)]), ['離開', () => play.close()]] : [['繼續', () => page(i + 1)]];
+      all.forEach(([words, run], n) => { const b = make('button'); b.type = 'button'; b.append(make('kbd', String(n + 1)), make('span', words)); b.onclick = () => { if (performance.now() >= ready) run(); }; list.append(b); });
+      box.replaceChildren(make('p', lines[i], 'say'), list); list.firstChild.focus({ preventScroll:true });
+    };
+    page(0);
+  }
+  play.target({ id:'sealed-door', x:DOOR.at[0], y:DOOR.y, z:DOOR.at[1], range:3.4, prompt:'查看封住的門', use:() => door() });
+  document.getElementById('panel').addEventListener('keydown', e => {
+    const n = play.panel === 'door' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    if (n) { e.preventDefault(); document.querySelectorAll('#panel .picks button')[n - 1]?.click(); }
+  });
 
   // ---- 地圖上的點
   const dots = new Map(quests.IDS.map(id => { const d = make('b', '', 'quest-dot'); d.hidden = true; map.append(d); return [id, d]; }));

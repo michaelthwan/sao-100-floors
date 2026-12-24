@@ -61,9 +61,15 @@ export function createWalk(kit, base) {
     return best;
   }
 
+  // 會走動的人和牲口：{ x, z, y, r, tall }，世界座標，y 為腳底。每步只看身邊的幾個
+  const movers = [], around = [];
+  function gather(x, z) { around.length = 0; for (const m of movers) if (!m.off && abs(m.x - kit.TX - x) < 3 && abs(m.z - kit.TZ - z) < 3) around.push(m); }
+  const inWay = (m, y) => m.y + m.tall > y + STEP && m.y < y + TALL;
+
   // 是否有物件和人重疊
-  function hits(x, z, y, skin = .002) {
+  function hits(x, z, y, skin = .002, alive = true) {
     const r = RADIUS - skin;
+    if (alive) for (const m of around) if (inWay(m, y) && hypot(x + kit.TX - m.x, z + kit.TZ - m.z) < m.r + r) return true;
     if (hypot(x + kit.TX, z + kit.TZ) > edge + .01) return true;
     for (let l = head(x, z); l; l = next[l]) {
       const o = item[l] * F;
@@ -83,6 +89,11 @@ export function createWalk(kit, base) {
     if (out > edge) { X = (X + kit.TX) * edge / out - kit.TX; Z = (Z + kit.TZ) * edge / out - kit.TZ; }
     for (let pass = 0; pass < 8; pass++) {
       deep = 0;
+      for (const m of around) {
+        if (!inWay(m, y)) continue;
+        const dx = X + kit.TX - m.x, dz = Z + kit.TZ - m.z, far = hypot(dx, dz) || 1e-6, gap = m.r + RADIUS - far;
+        if (gap > 0) { deep = max(deep, gap); X += dx / far * gap; Z += dz / far * gap; }
+      }
       for (let l = head(X, Z); l; l = next[l]) {
         const o = item[l] * F;
         if (!blocks(o, y)) continue;
@@ -174,6 +185,7 @@ export function createWalk(kit, base) {
   // 由 p（眼睛位置，世界座標）移動 dx、dz，回傳新的地面高度
   function step(p, dx, dz, dt) {
     let x = p.x - kit.TX, z = p.z - kit.TZ;
+    gather(x, z);
     const moved = !(abs(p.x - lastX) < 1e-4 && abs(p.z - lastZ) < 1e-4 && abs(p.y - lastY) < 1e-3);
     if (moved || !checked) {
       if (moved) { feet = p.y - EYE; fall = 0; lag = 0; fresh = true; }
@@ -219,8 +231,8 @@ export function createWalk(kit, base) {
   }
 
   return {
-    add, step,
+    add, step, follow:list => { movers.push(...list); },
     // 供測試和其他模組查詢，座標為鎮座標
-    blocked:(x, z, y = 0) => hits(x, z, y), ground, get count() { return count; }, get feet() { return feet; }, get grounded() { return grounded; },
+    blocked:(x, z, y = 0) => hits(x, z, y, .002, false), ground, get count() { return count; }, get feet() { return feet; }, get grounded() { return grounded; },
   };
 }

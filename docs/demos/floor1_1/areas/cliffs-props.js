@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { builder, makeMaterial, C as SHARED } from './wayside-kit.js?v=2';
 import { buildLetters } from './wayside-letters.js?v=1';
-import { MOUTH } from './cliffs-plan.js?v=4';
-import { ARCH } from './cliffs-rock.js?v=4';
+import { MOUTH } from './cliffs-plan.js?v=5';
+import { ARCH } from './cliffs-rock.js?v=5';
 
 const { sin, cos, PI, hypot, max } = Math;
 // 門面整天背光，石色調亮，和崖面相近

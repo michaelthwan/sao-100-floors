@@ -1,10 +1,11 @@
 // 城外的五個湖和一條河：水面、蘆葦、睡蓮、岸石、棧橋、小艇、漁屋和木拱橋。世界座標。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
-import { planWater, BRIDGE, TRAILS, JETTIES, HUTS, LEVEL, WALL } from './water-plan.js?v=1';
-import { buildSurface } from './water-surface.js?v=1';
+import { useGround } from './terrain-colour.js?v=2';
+import { trailMaterial } from './terrain-detail.js?v=1';
+import { planWater, BRIDGE, TRAILS, JETTIES, HUTS, LEVEL, WALL } from './water-plan.js?v=2';
+import { buildSurface } from './water-surface.js?v=2';
 import { createSet, glowMesh } from './water-set.js?v=1';
-import * as shape from './water-shapes.js?v=1';
+import * as shape from './water-shapes.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, min, max, abs, ceil } = Math, rad = PI / 180;
 
@@ -26,7 +27,7 @@ function trails(kit) {
   const g = new THREE.BufferGeometry();
   for (const [name, data, size] of [['position', xyz, 3], ['normal', normal, 3], ['color', colour, 4]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
   g.setIndex(index);
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors:true, transparent:true, depthWrite:false, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }));
+  const m = new THREE.Mesh(g, trailMaterial(useGround(kit), kit));
   m.receiveShadow = true; m.name = 'water-trails';
   return m;
 }
@@ -90,10 +91,10 @@ export async function build(kit) {
       const mood = sin(s * .021 + seed) + .7 * sin(s * .057 + seed * 2.3) + .3 * sin(s * .13 + seed), pick = random();
       const at1 = wet => { const [x, z, turn] = at(s, wet); return [x, z, turn]; };
       if (mood > -.1) {
-        const [x, z, turn] = at1(spread(-3.6, -2.4)); if (clear(x, z)) set.put('reeds' + (random() * 3 | 0), x, z, turn + spread(-.2, .2), { y:max(.25, height(x, z) - .1), size:spread(.8, 1.2) });
+        const [x, z, turn] = at1(spread(-3.6, -2.4)); if (clear(x, z) && height(x, z) < 1.12) set.put('reeds' + (random() * 3 | 0), x, z, turn + spread(-.2, .2), { y:max(.25, height(x, z) - .1), size:spread(.8, 1.2) });
         if (mood > .8) { const [u, v] = at1(spread(-5.4, -4.4)); if (clear(u, v) && random() < .6) set.put('reeds1', u, v, turn + PI, { y:.2, size:spread(.9, 1.15) }); }
       } else if (pick < .62) { const [x, z, turn] = at1(spread(-2.5, 1.5)); if (clear(x, z)) set.put('stones' + (random() * 3 | 0), x, z, turn + spread(-.4, .4), { size:spread(.6, 1.25) }); }
-      if (mood > -.2 && random() < .34) { const [x, z] = at1(spread(-13, -7)); if (clear(x, z, 1)) set.put('lilies' + (random() < .35 ? 1 : 0), x, z, random() * 6, { y:LEVEL + .012 }); }
+      if (mood > -.2 && random() < .34) { const [x, z] = at1(spread(-13, -7)); if (clear(x, z, 1) && [0, 1, 2, 3].every(q => height(x + 2.4 * cos(q * 1.57), z + 2.4 * sin(q * 1.57)) < .82)) set.put('lilies' + (random() < .35 ? 1 : 0), x, z, random() * 6, { y:LEVEL + .012 }); }
     }
   }
   // 局部 +Z 朝水

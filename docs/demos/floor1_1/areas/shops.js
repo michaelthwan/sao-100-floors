@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { STANDS } from '../play/cast.js?v=1';
 import { createParts } from './shops-parts.js?v=1';
 import { buildStand, buildFar, BLOCKS, STYLE, SIGN } from './shops-stands.js?v=1';
-import { createShops } from '../play/shop.js?v=1';
-import { createBag } from '../play/bag.js?v=2';
+import { createShops } from '../play/shop.js?v=2';
+import { createBag } from '../play/bag.js?v=3';
 
 const { sin, cos, PI, hypot } = Math;
 const NEAR = 26, FAR = 230;   // 換細模和顯示的距離，再乘細節倍數

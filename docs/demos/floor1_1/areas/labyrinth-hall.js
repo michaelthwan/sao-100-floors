@@ -1,7 +1,7 @@
 // 入口大廳，36×50 公尺：兩列石柱、尖肋拱頂、藍火把，北端有石階和封住的門。室內材質不受天光。
 import * as THREE from 'three';
-import { BLOCK, CARVED, METAL, RUNE, TONE, arch } from './labyrinth-tools.js?v=1';
-import { FLOOR, GATE } from './labyrinth-gate.js?v=1';
+import { BLOCK, CARVED, METAL, RUNE, TONE, arch } from './labyrinth-tools.js?v=2';
+import { FLOOR, GATE } from './labyrinth-gate.js?v=2';
 
 const { sin, cos, PI, abs } = Math, TAU = PI * 2;
 export const HALL = { half:18, south:156, north:106, col:9, first:148.5, gap:8.5, count:4, torchX:7.2, torchY:FLOOR + 6.2, spring:20, aisle:17.4 };

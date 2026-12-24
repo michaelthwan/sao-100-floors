@@ -1,6 +1,6 @@
 // 城內七塊綠地的樹，和東面的教堂。
 import * as THREE from 'three';
-import { createPlanting } from './garden-trees.js?v=8';
+import { createPlanting } from './garden-trees.js?v=9';
 import { buildChurch } from './parks-church.js?v=9';
 import { furnish } from './parks-interior.js?v=15';
 
@@ -26,7 +26,7 @@ function clearance(town) {
 }
 
 export async function build(kit) {
-  const { town } = kit, group = kit.townGroup(), plants = createPlanting(kit.detail, kit.aim), kept = [], solids = [], clear = clearance(town);
+  const { town } = kit, group = kit.townGroup(), plants = createPlanting(kit.detail, kit.aim, kit.lamp, kit.warm), kept = [], solids = [], clear = clearance(town);
   const inPatch = (x, z, k) => town.patches.some(([a, b, p, q]) => ((x - a) / p) ** 2 + ((z - b) / q) ** 2 < k);
   for (const [x, z, r] of town.trees) {
     if (!inPatch(x, z, 1.4)) continue;

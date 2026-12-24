@@ -1,5 +1,5 @@
 // 野獸的行動。每隻腳著地後固定在世界座標，直到下次提起，所以不會滑步。
-import { clamp, smooth } from './beasts-shapes.js?v=1';
+import { clamp, smooth } from './beasts-shapes.js?v=2';
 import { CAST, NEPENTS, HERBS } from '../play/cast.js?v=1';
 
 const { hypot, sin, cos, atan2, PI, abs, min, max, floor } = Math;

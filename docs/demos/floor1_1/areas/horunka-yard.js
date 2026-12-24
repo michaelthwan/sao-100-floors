@@ -1,8 +1,8 @@
 // 村中的院子：水井、水槽、風車、菜田、圍欄、草堆、晾衣繩、樹和雜物。座標以村中心為原點。
 import * as THREE from 'three';
-import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=1';
-import { FIELDS, MILL, SHED, TREES, WELL, toLine, ROAD } from './horunka-plan.js?v=1';
-import { flowers, lantern, leaf, woodpile } from './horunka-house.js?v=1';
+import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
+import { FIELDS, MILL, SHED, TREES, WELL, toLine, ROAD } from './horunka-plan.js?v=2';
+import { flowers, lantern, leaf, woodpile } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, max, min, sqrt, floor } = Math;
 const OAK = '#6b4a2e', DARK = '#5e422d', PALE = '#8e6a45', ROCK = '#9c9180', IRON = '#3c4247', GREY = '#8b7a63';

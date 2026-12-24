@@ -1,7 +1,7 @@
 // 可進入的室內：酒館和南端大風車的底層。座標以建築中心為原點，門在 +Z（酒館）或門的方向（風車）。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE } from './tolbana-kit.js?v=1';
-import { sack } from './tolbana-mill.js?v=1';
+import { spun, PAINT, PLASTER, STONE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE } from './tolbana-kit.js?v=11';
+import { sack } from './tolbana-mill.js?v=11';
 const { sin, cos, PI, floor, round, max } = Math, WALL = '#e6cf9f';
 const candle = (m, x, y, z) => { m.drum(x, y, z, .06, .025, '#a27a3a', 8, .07, { surf:METAL }); m.drum(x, y + .02, z, .02, .13, '#f3e6c6', 6); m.lathe(x, y + .15, z, [[.003, 0], [.014, .02], [.001, .07]], '#ffb050', 5, { glow:5 }); };
 

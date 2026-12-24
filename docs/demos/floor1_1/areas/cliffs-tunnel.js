@@ -1,5 +1,5 @@
 // 北之洞窟的走向和斷面。模型和碰撞共用。
-import { MOUTH, smooth, noise } from './cliffs-plan.js?v=4';
+import { MOUTH, smooth, noise } from './cliffs-plan.js?v=5';
 
 const { min, max, abs, sin, PI, exp } = Math;
 export const NICHE = { z:-322, side:1, deep:9 }, HALL = -292;

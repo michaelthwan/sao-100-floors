@@ -2,7 +2,7 @@
 // 操作：數字鍵 1 至 9 選擇，Enter 繼續，Esc 離開；滑鼠和觸控直接按選項，按台詞也可繼續。
 // 記錄：旗標 met_<人物> 為見過面；play.data('folk') 為每人聊到第幾句。
 import { CAST } from './cast.js?v=1';
-import { LINES } from './dialogue-lines.js?v=2';
+import { LINES } from './dialogue-lines.js?v=3';
 
 const STYLE = `
 #panel.talk .say { display:grid; align-items:center; min-height:84px; margin:0 0 12px; padding:2px 0 12px; border:0; border-bottom:1px solid #d9d2bf; color:#26323b; font-size:18px; line-height:1.75; white-space:pre-line; overflow-wrap:anywhere }
@@ -37,7 +37,7 @@ export function createDialogue(play, ui, hour, { speak = () => {} } = {}) {
     play.setData('folk', m);
     return all[0].lines;
   }
-  const DEEDS = { mira:'lunch', ralf:'lunch', gerrit:'letter', oswin:'letter', wife:'cure', selka:'cure', hanna:'cure', irene:'cure', tomas:'cure', fenn:'cure', dorn:'letter' };
+  const DEEDS = { mira:'lunch', ralf:'lunch', gerrit:'letter', oswin:'letter', wife:'cure', selka:'cure', hanna:'cure', irene:'cure', tomas:'cure', fenn:'cure', dorn:'letter', ivan:'wind', nora:'bell', jamila:'wind', greta:'door' };
   function greet(id) {
     const text = LINES[id];
     if (!play.flag('met_' + id)) { play.setFlag('met_' + id); return text.first; }

@@ -1,7 +1,9 @@
 // 草原網格以外的整層地面。64 公尺一塊，放進一個 BatchedMesh，只佔一次繪製。
 // 粗的兩級載入時全部算好；細的兩級按鏡頭位置在背景計算，放進固定數目的格位循環使用。
 import * as THREE from 'three';
-import { forestPlan } from './forest-plan.js?v=1';
+import { forestPlan } from './forest-plan.js?v=2';
+import { useGround } from './terrain-colour.js?v=2';
+import { refineGround } from './terrain-detail.js?v=1';
 import { CHUNK, buildPair, findRocks } from './terrain-tile.js?v=1';
 
 const { hypot, max, min, floor } = Math;
@@ -14,7 +16,7 @@ function office(kit) {
   const done = ({ key, near, made }) => { const k = key + '/' + near, f = waiting.get(k); waiting.delete(k); f?.(made); };
   const local = job => setTimeout(() => done({ ...job, made:buildPair(kit.terrain, job.x, job.z, job.near, job.rocks) }));
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=1', import.meta.url), { type:'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=2', import.meta.url), { type:'module' });
     worker.onmessage = e => done(e.data);
     worker.onerror = e => { console.warn('[terrain] 改用主執行緒計算地形', e.message ?? ''); worker = null; for (const f of [...waiting.values()]) f.again(); };
     worker.postMessage({ plan:{ ...kit.plan, town:{ at:kit.plan.town.at, radius:kit.plan.town.radius } } });
@@ -35,6 +37,7 @@ function geometryOf(m) {
 function around(kit) { try { return forestPlan(kit); } catch { return null; } }
 
 export async function buildTiles(kit, material, skip) {
+  refineGround(material, useGround(kit), kit);   // 草原和其餘陸地共用同一個材質
   const { plan, TX, TZ, R } = kit, T = kit.terrain, trees = around(kit), rocks = findRocks(T, plan).filter(r => !trees || !trees.nearTree(r.x, r.z, r.a * 1.15 + 1) && trees.trail(r.x, r.z) > r.a + 2.5), by = new Map(), desk = office(kit), tiles = [];
   const X0 = skip.x0, Z0 = skip.z0, half = plan.radius;
   for (const r of rocks) { const k = floor((r.x - X0) / CHUNK) + '/' + floor((r.z - Z0) / CHUNK); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }

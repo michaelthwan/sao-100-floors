@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { stoneMaterial, mixedMaterial, floorMaterial, sealMaterial, STONE, TILE } from './plaza-materials.js?v=5';
 import { collector, join, slab } from './plaza-tools.js?v=4';
 import { buildBay, buildEnd, SPRING, STEP } from './plaza-arcade.js?v=4';
+import { lands, onShadow } from './shadow-pass.js?v=1';
 import { buildTower, DAIS } from './plaza-tower.js?v=5';
 
 const { sin, cos, PI, asin, hypot } = Math;
@@ -26,23 +27,41 @@ export async function build(kit) {
   }
   const arcade = [true, false].map(fine => {
     const mesh = new THREE.InstancedMesh(buildBay(kit, { fine, mid, step }), stone, spots.length);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
     mesh.setColorAt(0, spots[0].tint);
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), P + 8);
     group.add(mesh);
     return mesh;
   });
-  const near = new Uint8Array(spots.length).fill(2);
+  // 投影用簡模，只收影子落在陰影圖內的格。平日數量為零，不佔繪製次數
+  const cast = new THREE.InstancedMesh(arcade[1].geometry, stone, spots.length);
+  let falling = 0;
+  cast.castShadow = true; cast.frustumCulled = false; cast.count = 0; cast.setColorAt(0, spots[0].tint);
+  cast.onBeforeShadow = () => { cast.count = falling; };
+  cast.onAfterShadow = () => { cast.count = 0; };
+  group.add(cast);
+  const REACH = 13;   // 一格的包圍半徑，由 9 公尺高量起
+  onShadow(kit, planes => {
+    falling = 0;
+    for (const s of spots) if (lands(planes, s.x + kit.TX, 9, s.z + kit.TZ, REACH)) cast.setMatrixAt(falling++, s.place);
+    cast.instanceMatrix.needsUpdate = true;
+  });
+  const view = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(new THREE.Vector3(), REACH);
+  const near = new Uint8Array(spots.length).fill(3);
   function sort(camera) {
     const x = camera.position.x - kit.TX, z = camera.position.z - kit.TZ, y = camera.position.y - 8;
     let changed = false;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (let i = 0; i < near.length; i++) {
-      const s = spots[i], is = hypot(s.x - x, s.z - z, y) < NEAR * kit.detail.value ? 1 : 0;
+      // 1 為細模，0 為簡模，2 為畫面外
+      const s = spots[i], is = (ball.center.set(s.x + kit.TX, 9, s.z + kit.TZ), !frustum.intersectsSphere(ball)) ? 2 : hypot(s.x - x, s.z - z, y) < NEAR * kit.detail.value ? 1 : 0;
       if (near[i] !== is) { near[i] = is; changed = true; }
     }
     if (!changed) return;
     const n = [0, 0];
     spots.forEach((s, i) => {
+      if (near[i] === 2) return;
       const k = near[i] ? 0 : 1;
       arcade[k].setMatrixAt(n[k], s.place);
       arcade[k].setColorAt(n[k]++, s.tint);
@@ -55,7 +74,7 @@ export async function build(kit) {
   }
 
   // ---- 不重複的石件、屋頂、金屬和雜色小件
-  const S = collector(), T = collector(), M = collector(), C = collector(), G = collector(), W = collector(), D = collector(), B = collector();
+  const S = collector(), K = collector(), L = collector(), T = collector(), M = collector(), C = collector(), G = collector(), W = collector(), D = collector(), B = collector();
   buildRoof(T, S);
   for (const [from, to] of sides) {
     buildEnd(kit, S, T, turnAt(from, P - 4.5), 1);
@@ -64,7 +83,8 @@ export async function build(kit) {
   }
   lanterns();
   drain();
-  buildTower(kit, { S, T, M, C, G:W, D, B });
+  const own = { S:collector(), T:collector(), M:collector(), C, G:W, D, B };
+  buildTower(kit, own);
   const solid = (geometry, mat) => {
     const mesh = new THREE.Mesh(geometry, mat);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -72,8 +92,22 @@ export async function build(kit) {
     return mesh;
   };
   const a = new THREE.Color(TILE), b = new THREE.Color(STONE);
-  solid(join([{ set:S }, { set:T, tint:[a.r / b.r, a.g / b.g, a.b / b.b], mark:2 }]), stone);
-  solid(join([{ set:M, trait:[.6, 0, 0] }, { set:C, trait:[0, 0, 0] }, { set:G, trait:[0, 2.6, 0] }, { set:W, trait:[0, 1.3, 0] }, { set:D, trait:[0, 1.1, 1] }, { set:B, trait:[0, 2.5, 2] }]), mixedMaterial(kit));
+  // 一個網格分三段：[不投影的][兩者都要的][鐘塔]。陰影略去第一段；鐘塔在畫面外時略去最後一段。
+  const amount = (...sets) => sets.reduce((n, set) => n + set.lists.position.length / 3, 0), look = new THREE.Matrix4(), sight = new THREE.Frustum();
+  const tower = new THREE.Box3().setFromArray([own.S, own.T, own.M, C, W, D, B].flatMap(set => { const b = new THREE.Box3().setFromArray(set.lists.position); return b.isEmpty() ? [] : [...b.min.toArray(), ...b.max.toArray()]; })).translate(new THREE.Vector3(kit.TX, 0, kit.TZ)).expandByScalar(.5);
+  const middle = tower.getCenter(new THREE.Vector3()), size = tower.getSize(new THREE.Vector3()).length() / 2; let falls = true;
+  function staged(mesh, skip, ring, end = Infinity) {
+    onShadow(kit, planes => { falls = lands(planes, middle.x, middle.y, middle.z, size); });
+    mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(skip, (falls ? end : ring) - skip);
+    mesh.onBeforeRender = (renderer, scene, camera) => {
+      sight.setFromProjectionMatrix(look.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      mesh.geometry.setDrawRange(0, sight.intersectsBox(tower) ? Infinity : ring);
+    };
+  }
+  // 台階兩級各十六公分，影子只有一格左右。水溝蓋、燈罩、窗玻璃和鐘面貼着其他構件，也不必投影
+  const roof = [a.r / b.r, a.g / b.g, a.b / b.b];
+  staged(solid(join([{ set:K }, { set:S }, { set:T, tint:roof, mark:2 }, { set:own.S }, { set:own.T, tint:roof, mark:2 }]), stone), amount(K), amount(K, S, T));
+  staged(solid(join([{ set:G, trait:[0, 2.6, 0] }, { set:L, trait:[.6, 0, 0] }, { set:M, trait:[.6, 0, 0] }, { set:own.M, trait:[.6, 0, 0] }, { set:C, trait:[0, 0, 0] }, { set:W, trait:[0, 1.3, 0] }, { set:D, trait:[0, 1.1, 1] }, { set:B, trait:[0, 2.5, 2] }]), mixedMaterial(kit)), amount(G, L), amount(G, L, M), amount(G, L, M, own.M, C));
   group.add(buildFloor());
   const seal = buildSeal();
   group.add(seal);
@@ -110,7 +144,7 @@ export async function build(kit) {
         for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setZ(i, p.getZ(i) - (p.getZ(i) * sign > 0 ? sign * .03 : 0));
         const m = turnAt((t + end) / 2, r + sign * slip);
         m.multiply(new THREE.Matrix4().makeTranslation(0, (top - .1) / 2 - drop, 0));
-        S.add(g, tone('#f0e7d3', .1), m, y => y < .06 ? .8 : 1, true);
+        K.add(g, tone('#f0e7d3', .1), m, y => y < .06 ? .8 : 1, true);
         t = end;
       }
     }
@@ -139,13 +173,13 @@ export async function build(kit) {
     const a = 79.4, b = 79.8, n = 144;
     for (let i = 0; i < n; i++) {
       const t = i / n * PI * 2, u = (i + 1) / n * PI * 2, at = (q, r, y) => [sin(q) * r, y, -cos(q) * r];
-      S.quad(at(t, a, -.12), at(u, a, -.12), at(u, b, -.12), at(t, b, -.12), '#a19c91');
-      S.quad(at(t, a, .02), at(u, a, .02), at(u, a, -.12), at(t, a, -.12), '#a39b8a');
-      S.quad(at(u, b, .02), at(t, b, .02), at(t, b, -.12), at(u, b, -.12), '#b8ae99');
+      K.quad(at(t, a, -.12), at(u, a, -.12), at(u, b, -.12), at(t, b, -.12), '#a19c91');
+      K.quad(at(t, a, .02), at(u, a, .02), at(u, a, -.12), at(t, a, -.12), '#a39b8a');
+      K.quad(at(u, b, .02), at(t, b, .02), at(t, b, -.12), at(u, b, -.12), '#b8ae99');
     }
     for (let k = 0; k < 16; k++) for (let i = -5; i <= 5; i++) {
       const t = k * PI / 8 + i * .11 / a;
-      M.add(slab(.05, .04, .4, 'xXY'), '#59646c', turnAt(t, (a + b) / 2));
+      L.add(slab(.05, .04, .4, 'xXY'), '#59646c', turnAt(t, (a + b) / 2));
     }
   }
 

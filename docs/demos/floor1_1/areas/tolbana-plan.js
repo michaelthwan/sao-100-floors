@@ -124,3 +124,6 @@ const floor3 = v => Math.floor(v * 3);
 export const SPOTS = scatter();
 // 廣場的攤位：角度、布篷顏色、貨物
 export const STALLS = [[.45, '#c9503a', 'fruit'], [2.75, '#d79a3c', 'cloth'], [3.45, '#3f7a80', 'pots'], [4.35, '#8a4a6a', 'bread'], [5.05, '#5f7a48', 'fruit'], [1.95, '#c9503a', 'pots'], [1.15, '#4b5f86', 'cloth']].map(([a, hex, goods]) => ({ x:SQUARE.x + cos(a) * 11.4, z:SQUARE.z + sin(a) * 11.4, turn:atan2(-cos(a), -sin(a)), hex, goods }));
+// 東面台地南端的小羊圈。門在北面，朝向巷道
+export const FOLD = Object.assign([0, 1, 2, 3, 4, 5, 6].map(i => { const a = PI + .45 + i * (PI * 2 - .42) / 6; return [104 + sin(a) * 6.6, 86 + cos(a) * 6]; }), { at:[104, 86] });
+export const SHEEP = [[102, 84.6, .8], [106, 87.4, -1.9, 1.05], [103, 88.6, 2.6, .95], [106.6, 84.2, .2, .66]];

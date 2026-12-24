@@ -1,8 +1,8 @@
 // 遠處的樹林。每格 192 公尺，三種精細度：逐棵的簡單樹、連成一片的樹冠、更遠的粗樹冠。全部一次繪製。
 // 樹冠的頂點取自實際的樹，因此和近處的樹位置相同。交界以網點漸變。
 import * as THREE from 'three';
-import { noise } from './forest-plan.js?v=1';
-import { REACH, FADE, farShape } from './forest-shapes.js?v=3';
+import { noise } from './forest-plan.js?v=2';
+import { REACH, FADE, farShape } from './forest-shapes.js?v=4';
 
 const { floor, hypot, min, max, sin, cos, sqrt } = Math, TILE = 192, STEP = 12;
 export const MID = 470, WIDE = 740;   // 簡單樹、細樹冠的最遠距離

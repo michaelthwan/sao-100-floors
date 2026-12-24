@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { KINDS } from './woods-shapes.js?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GIANT } from './forest-plan.js?v=1';
+import { GIANT } from './forest-plan.js?v=2';
 
 const { sin, cos, PI, min, max, sqrt, abs, hypot } = Math, TAU = PI * 2, GOLD = 2.39996;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), C = h => new THREE.Color(h);

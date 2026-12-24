@@ -35,33 +35,40 @@ export const PATHS = [
 export const TREES = [[-15.5, 8, 1.75], [32, -34, 1], [35.5, -39.5, .9], [-31, -39, 1.05], [-35, -46, .95], [-40, 34, 1.1], [-46, 27, .9], [24, 43, 1], [29, 38, .85], [-34, 12.5, .8], [37, 13, .8], [-54, -20, 1]];
 
 export function toLine(line, x, z) {
-  let best = 1e9;
+  let best = 1e9, near = 1e18;
   for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, t = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    best = min(best, hypot(x - ax - dx * t, z - az - dz * t));
+    const p = line[i - 1], q = line[i], ax = p[0], az = p[1], dx = q[0] - ax, dz = q[1] - az, t = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), u = x - ax - dx * t, v = z - az - dz * t, far = u * u + v * v;
+    // hypot 較慢，平方值明顯較遠時不必計算
+    if (far > near) continue;
+    best = min(best, hypot(u, v)); near = best * best * (1 + 1e-9);
   }
   return best;
 }
 // 點到有轉向的長方形的距離，內部為負
+const turns = new Map();
 export function toRect(r, x, z) {
-  const c = cos(r.turn ?? 0), s = sin(r.turn ?? 0), dx = x - r.x, dz = z - r.z, u = abs(dx * c - dz * s) - r.w / 2, v = abs(dx * s + dz * c) - r.d / 2;
+  const turn = r.turn ?? 0; let way = turns.get(turn); if (!way) turns.set(turn, way = [cos(turn), sin(turn)]);
+  const c = way[0], s = way[1], dx = x - r.x, dz = z - r.z, u = abs(dx * c - dz * s) - r.w / 2, v = abs(dx * s + dz * c) - r.d / 2;
   return max(u, v) > 0 ? hypot(max(u, 0), max(v, 0)) : max(u, v);
 }
 export const plaza = (x, z) => hypot((x + 10) / 15.5, (z + 3) / 12.5);
 // 地面遮罩，SPAN 公尺見方
 export function paintGround(size) {
   const data = new Uint8Array(size * size * 4), step = SPAN / size, solid = [...HOUSES, HOME, BARN, SHED], fade = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // 先用外框略去碰不到的小路、房屋和樹，結果不變
+  const boxed = (list, points, reach) => list.map(o => { const q = points(o), r = reach(o); return { o, a:min(...q.map(p => p[0])) - r, b:max(...q.map(p => p[0])) + r, c:min(...q.map(p => p[1])) - r, d:max(...q.map(p => p[1])) + r }; });
+  const ways = boxed(PATHS, p => p[1], p => p[0] * 1.5 + .01), homes = boxed(solid, h => [[h.x, h.z]], h => hypot(h.w, h.d) / 2 + 2.41), plots = boxed(FIELDS, f => [[f.x, f.z]], f => hypot(f.w, f.d) / 2 + .31), shade = boxed(TREES, t => [t], t => 1.9 * t[2] + .01);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const x = (i + .5) * step - SPAN / 2, z = (j + .5) * step - SPAN / 2, far = hypot(x, z), edge = 1 - fade(60, 66, far);
     if (far > 67) continue;
     const place = plaza(x, z), road = toLine(ROAD, x, z);
     let earth = max(1 - fade(.88, 1.2, place), (1 - fade(2.6, 4.6, road)) * (1 - fade(50, 60, far))), stone = max(1 - fade(.62, .86, place), 0), soil = 0, dark = 0;
-    for (const [w, line] of PATHS) earth = max(earth, 1 - fade(w * .55, w * 1.5, toLine(line, x, z)));
-    for (const h of solid) { const d = toRect(h, x, z); if (d < 2.4) { earth = max(earth, .62 * (1 - fade(.4, 2.2, d))); dark = max(dark, 1 - fade(-.2, 1.5, d)); } }
+    for (const q of ways) if (x > q.a && x < q.b && z > q.c && z < q.d) { const [w, line] = q.o; earth = max(earth, 1 - fade(w * .55, w * 1.5, toLine(line, x, z))); }
+    for (const q of homes) if (x > q.a && x < q.b && z > q.c && z < q.d) { const d = toRect(q.o, x, z); if (d < 2.4) { earth = max(earth, .62 * (1 - fade(.4, 2.2, d))); dark = max(dark, 1 - fade(-.2, 1.5, d)); } }
     const m = hypot(x - MILL.x, z - MILL.z) - MILL.r; earth = max(earth, .7 * (1 - fade(.4, 2, m))); dark = max(dark, 1 - fade(0, 1.4, m));
-    for (const t of TREES) dark = max(dark, .55 * (1 - fade(.2, 1.9 * t[2], hypot(x - t[0], z - t[1]))));
+    for (const q of shade) if (x > q.a && x < q.b && z > q.c && z < q.d) { const t = q.o; dark = max(dark, .55 * (1 - fade(.2, 1.9 * t[2], hypot(x - t[0], z - t[1])))); }
     const w = hypot(x - WELL[0], z - WELL[1]); dark = max(dark, 1 - fade(1, 2, w));
-    for (const f of FIELDS) { const d = toRect(f, x, z); soil = max(soil, 1 - fade(-.5, .3, d)); }
+    for (const q of plots) if (x > q.a && x < q.b && z > q.c && z < q.d) { const d = toRect(q.o, x, z); soil = max(soil, 1 - fade(-.5, .3, d)); }
     data.set([earth * edge * 255, stone * 255, soil * edge * 255, dark * edge * 255], (j * size + i) * 4);
   }
   return data;

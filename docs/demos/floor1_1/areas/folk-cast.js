@@ -7,7 +7,7 @@ import { S, P, RIG, figure } from './street-body.js?v=18';
 const { sin, cos, PI } = Math, CH = RIG.chin;
 
 // 隨身物：在人形座標上加零件，屬性和 street-body 的模型相同
-function extras(level, make) {
+export function extras(level, make) {
   const parts = [], fine = level === 0, seg = (a, b, c = 4) => [a, b, c][Math.min(level, 2)];
   const add = (slot, part, geometry, shade = 1) => {
     const g = geometry, n = g.attributes.position.count, look = new Float32Array(n * 3);

@@ -222,7 +222,7 @@ const share = h => { const k = [[0, .15], [5, .15], [7.2, 1], [16.8, 1], [18, .5
 export function buildPeople(kit, taken, solids = [], { roads = [], indoors = [], lamps = [] } = {}) {
   const { randomizer, aim } = kit, random = randomizer(1201), spread = (a, b) => a + (b - a) * random(), pick = list => list[random() * list.length | 0];
   const { R, plazaR, poolN, poolS } = kit, folk = [];
-  const seats = taken.filter(t => t.seat), solid = taken.filter(t => !t.seat);
+  const seats = taken.filter(t => t.seat), meets = taken.filter(t => t.crowd || t.readers), solid = taken.filter(t => !t.seat && !t.crowd && !t.readers);
   // ---- 走路路線。同一圈的人速度相同，圈與圈不相交，所以不會互相穿過。
   const loops = [], parties = [];
   const lane = (a, z0, z1, n, way) => loops.push({ a, z0, z1, n, way, speed:spread(.95, 1.3) });
@@ -278,9 +278,18 @@ export function buildPeople(kit, taken, solids = [], { roads = [], indoors = [],
     if (random() < .5) still.push({ x:t.guest[0] + ux * .95, z:t.guest[1] + uz * .95, turn:t.turn + PI + spread(-.35, .35), hold:pick(['look', 'think', 'clasp']), nod:.28, rank });
   }
   for (const s of seats) if (random() < s.chance) still.push({ x:s.x, z:s.z, turn:s.turn, sit:1, y:s.y ?? 0, rank:random() });
+  // 廣場各處：花壇旁的一群人、佈告欄前的讀者。另用一組亂數
+  const meet = randomizer(9173), vary = (a, b) => a + (b - a) * meet();
+  for (const t of meets) {
+    const rank = vary(.1, .95), n = t.crowd ?? t.readers, base = vary(0, 7), r = .50 + n * .11;
+    for (let i = 0; i < n; i++) {
+      if (t.readers) { const k = i - (n - 1) / 2; still.push({ x:t.x + k * .82 * cos(t.turn), z:t.z - k * .82 * sin(t.turn) + vary(-.15, .15), turn:t.turn + k * -.12, hold:['look', 'think', 'clasp', 'look'][i % 4], talk:i === 1 ? .5 : 0, rank }); continue; }
+      const a = base + i / n * PI * 2 + vary(-.2, .2); still.push({ x:t.x + r * cos(a), z:t.z + r * sin(a), turn:atan2(-cos(a), -sin(a)) + vary(-.2, .2), talk:i % 2 ? 0 : vary(.5, 1), group:n, rank });
+    }
+  }
   // 衛兵守在城門內側和廣場入口，日夜都在
   for (const [x, z, turn] of [[4.4, -R + 14.4, PI], [-4.4, -R + 14.4, PI], [7.4, -98.5, PI], [-7.4, -98.5, PI]]) still.push({ x, z, turn, type:7, hold:'spear', rank:0 });
-  const total = 380, avenue = still.length;
+  const total = 380, avenue = still.length - meets.reduce((n, t) => n + (t.crowd ?? t.readers), 0);
   const gap = (-R + 16) + (poolN + R - 22) / 7 - 2;
   gather(max(6, 26 - avenue / 3 | 0), zone(() => [pick([1, -1]) * spread(4.7, 8), gap + (poolN + R - 22) / 7 * (random() * 7 - 1 | 0) + spread(-1.3, 1.3)], (x, z) => { const p = (poolN + R - 22) / 7, k = ((z - gap) % p + p * 1.5) % p - p / 2; return Math.abs(x) > 4.5 && Math.abs(x) < 9.6 && Math.abs(k) < 1.8; }));
   gather(30, zone(() => [pick([1, -1]) * spread(7, 10), spread(poolS + 4, -100)], x => Math.abs(x) > 6.8 && Math.abs(x) < 10));

@@ -1,7 +1,7 @@
 // 地壘的岩體：崖面、崖腳碎石坡、頂部、天然拱、石柱和落石。
 // 頂點屬性 info = [遮蔽, 岩層比例（-1 崖腳坡、-2 頂部草地）, 色調, 沿崖面的公尺數]
 import * as THREE from 'three';
-import { LAYERS, ZC, MOUTH, smooth, noise } from './cliffs-plan.js?v=4';
+import { LAYERS, ZC, MOUTH, smooth, noise } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, min, max, abs, hypot, floor, round } = Math;
 
@@ -155,16 +155,8 @@ export function boulderShapes() {
   }));
 }
 
-export function rockSkin(kit, ground, P) {
-  const m = new THREE.MeshLambertMaterial(), f = v => v.toFixed(3);
-  const south = [P.mouthX(1), P.ground(P.mouthX(1), -222)], north = [P.mouthX(-1), P.ground(P.mouthX(-1), -378)];
-  const soft = LAYERS.filter(l => !l[2]).map(([a, b]) => `s=max(s,smoothstep(${f(a - .008)},${f(a + .008)},F)*(1.-smoothstep(${f(b - .008)},${f(b + .008)},F)));`).join('');
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { gr_Noise:ground.uniforms.gr_Noise, cliffDay:kit.daylight });
-    s.vertexShader = 'attribute vec4 info; varying vec4 cliffInfo; varying vec3 cliffAt, cliffUp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      cliffAt=(batchingMatrix*vec4(position,1.)).xyz; cliffInfo=info; cliffUp=normalize(mat3(batchingMatrix)*normal);`);
-    s.fragmentShader = `varying vec4 cliffInfo; varying vec3 cliffAt, cliffUp; uniform sampler2D gr_Noise; uniform vec3 cliffDay;
-      float cliffSoft(float F){ float s=0.; ${soft} return s; }
+// 岩面的裂縫和凹凸。外緣的岩壁（rim-body.js）也用這一段
+export const RELIEF = `
       // 近看的岩面用算式產生，不放大貼圖，才不會出現像素格。傳回 (值, 斜率)
       vec2 cliffHash(ivec2 p){ uint h=uint(p.x)*374761393u^uint(p.y)*668265263u; h=(h^(h>>13u))*1274126177u; h^=h>>16u; float a=float(h&65535u)*(6.2831853/65536.); return vec2(cos(a),sin(a)); }
       vec3 cliffNoise(vec2 p){
@@ -182,6 +174,18 @@ export function rockSkin(kit, ground, P) {
         float show=1.-smoothstep(.02,.09,px);
         return h+(cliffSeam(q+vec2(.5,0.),vec2(2.6,15.),.05,.035)+cliffSeam(q+vec2(9.,4.),vec2(12.,2.1),.045,.03))*show;
       }
+`;
+export function rockSkin(kit, ground, P) {
+  const m = new THREE.MeshLambertMaterial(), f = v => v.toFixed(3);
+  const south = [P.mouthX(1), P.ground(P.mouthX(1), -222)], north = [P.mouthX(-1), P.ground(P.mouthX(-1), -378)];
+  const soft = LAYERS.filter(l => !l[2]).map(([a, b]) => `s=max(s,smoothstep(${f(a - .008)},${f(a + .008)},F)*(1.-smoothstep(${f(b - .008)},${f(b + .008)},F)));`).join('');
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { gr_Noise:ground.uniforms.gr_Noise, cliffDay:kit.daylight });
+    s.vertexShader = 'attribute vec4 info; varying vec4 cliffInfo; varying vec3 cliffAt, cliffUp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      cliffAt=(batchingMatrix*vec4(position,1.)).xyz; cliffInfo=info; cliffUp=normalize(mat3(batchingMatrix)*normal);`);
+    s.fragmentShader = `varying vec4 cliffInfo; varying vec3 cliffAt, cliffUp; uniform sampler2D gr_Noise; uniform vec3 cliffDay;
+      float cliffSoft(float F){ float s=0.; ${soft} return s; }
+      ${RELIEF}
       // 碎石：每格一顆，傳回 (高度, 斜率, 編號)
       vec4 cliffStones(vec2 p){
         vec2 c=floor(p); float one=9.; vec2 way=vec2(0.); vec2 who=c;

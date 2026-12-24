@@ -1,7 +1,7 @@
 // 可進入的村屋內部。座標以屋中心為原點，正門在 +X。婦人站在 (-2.5, 1.5)，由門到她面前留空。
 import * as THREE from 'three';
-import { PAINT, PLASTER, STONE, WOOD, METAL, GLAZE, CLOTH, LEAF, THATCH } from './horunka-tools.js?v=1';
-import { woodpile } from './horunka-house.js?v=1';
+import { PAINT, PLASTER, STONE, WOOD, METAL, GLAZE, CLOTH, LEAF, THATCH } from './horunka-tools.js?v=2';
+import { woodpile } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, floor } = Math, OAK = '#7d5836', DARK = '#55391f', PALE = '#a87f50', ROCK = '#a3967f', IRON = '#3c4247', WALL = '#e3cda0';
 export const IX = 5.24, IZ = 3.74, FLOOR = .05, CEIL = 2.7;

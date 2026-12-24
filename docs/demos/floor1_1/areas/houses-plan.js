@@ -1,11 +1,13 @@
 // 房屋的配置。每棟按固定佔地拆成一至數個體塊，再決定門窗、店面和屋頂雜物。
 // 結果全部寫入資料表，之後不再改動。單位為公尺，原點在廣場中心，北為 Z 負向。
+import { buried, restyle, trim, wallAt } from './houses-dress.js?v=6';
+import { SHOPS } from './fine-plots.js';
 const { sin, cos, PI, hypot, min, max, floor, abs, round } = Math;
 export const COLS = 6, MARGIN = .7, PARAPET = .42;
 
 // 牆色以白為主，約四成為米黃、赭、暖灰和灰粉。鄰近的房屋略帶同一種色調。
-const WHITES = [0xf3efe5, 0xeeeade, 0xe9e8e1, 0xf1e9d8, 0xe6e6df], HUES = [
-  [0xe6d3ab, 0xdcc394, 0xe9dcc0, 0xd3b27c], [0xcfc6b6, 0xbdb3a2, 0xd8d1c4, 0xb3aa9c], [0xdcb9a6, 0xcfa390, 0xe4cab9, 0xc6937f], [0xd6cdb0, 0xc5c5ab, 0xe2d6bd, 0xcdb48e]];
+const WHITES = [0xf8f1e2, 0xf6ecd8, 0xf5efe2, 0xf7e9cf, 0xf3ead8], HUES = [
+  [0xe6d3ab, 0xdcc394, 0xe9dcc0, 0xd3b27c], [0xf2dfb4, 0xe5c284, 0xf6ead0, 0xd9ac68], [0xe8baa2, 0xdc9f88, 0xf0d2bd, 0xd0896e], [0xf0dcae, 0xe6cf9c, 0xf5e8c8, 0xdcb880]];
 const BASES = [0x9a8c76, 0x8b8273, 0xa3937a, 0x857866, 0x94897c];
 const FLATS = [0xefeade, 0xded8ca, 0xc9c3b6, 0xb4b1a9], TILES = [0xbc5e39, 0xac5133, 0xc66e42, 0x9f4c32, 0xb86e4c, 0xac5e3f];
 const SHUTTERS = [0x5a7f98, 0x5d8a68, 0x46898c, 0xa9573d, 0x85633f, 0x7b8d9a, 0xc29a48];
@@ -17,6 +19,8 @@ const FLOWERS = [0xe2566b, 0xf2c84b, 0xf0f0ea, 0xb06fc4, 0xee8a4a];
 export const KINDS = {
   awning:900, tree:760, dormer:520, chimney:430, pergola:175, laundry:172, balcony:170, shop:150, hatch:150, ivy:135,
   well:130, crates:95, pots:90, band:112, window:0, door:0, shutters:0, hood:0, kerb:85, lantern:75, pipe:75,
+  // 近景的石木細節
+  gate:0, blinds:0, arch:78, lintel:78, truss:112, quoin:92, sill:100, post:84, brace:84, footing:56, patch:60, scar:52, gash:60, damp:64, nook:64, bracket:80, sign:95, deck:150, tiles:46, stair:150,
 };
 export const NEAR = 112;
 for (const k in KINDS) KINDS[k] ||= NEAR;
@@ -24,10 +28,15 @@ const ORDER = Object.keys(KINDS).sort((a, b) => KINDS[b] - KINDS[a]);
 
 // 改建為旅館的一棟，面向北門大路，近水池花園
 const INN = { house:236, eave:5.95, rise:2.7 };
+// 讓給精細店鋪的地，見 fine-plots.js。只擋住雜物和門，不畫也不設碰撞
+const plotOf = p => ({ ...p.ground, a:0, c:1, s:0, y0:0, inn:true }), CLEARED = Object.fromEntries(SHOPS.filter(p => p.house !== null).map(p => [p.house, p]));
 // 一扇窗的亮度。著色器用同一條算式，遠近才會一致。
 const glowOf = (v, k) => { const t = v.seed * .98 * 57 + k * .371; return .3 + .7 * (t - floor(t)); };
 
-export function planTown(town, randomizer) {
+// 房屋和炊煙各要一份，同一座城只算一次。
+export const planTown = (town, randomizer) => town[KEPT] ??= layOut(town, randomizer);
+const KEPT = Symbol.for('house-plan');
+function layOut(town, randomizer) {
   const R = town.radius, [palaceZ, palaceW] = town.palace;
   const inside = (x, z, poly) => {
     let odd = false;
@@ -51,9 +60,12 @@ export function planTown(town, randomizer) {
   // 到最近街道邊緣的距離，街道內為負
   const toStreet = (x, z, skip) => {
     let best = 99;
-    for (const s of streets) if (s !== skip) {
-      const u = (x - s.x0) * s.dx + (z - s.z0) * s.dz, v = abs((x - s.x0) * s.dz - (z - s.z0) * s.dx);
-      best = min(best, hypot(max(0, -u, u - s.l), v) - s.half);
+    for (let i = 0; i < streets.length; i++) {
+      const s = streets[i]; if (s === skip) continue;
+      const u = (x - s.x0) * s.dx + (z - s.z0) * s.dz, v = abs((x - s.x0) * s.dz - (z - s.z0) * s.dx), w = max(0, -u, u - s.l);
+      // 較遠的街道不必開方
+      if (max(v, w) - s.half > best + 1e-6) continue;
+      best = min(best, hypot(w, v) - s.half);
     }
     return best;
   };
@@ -67,13 +79,15 @@ export function planTown(town, randomizer) {
   }
 
   // ---- 體塊
-  const volumes = [], owners = [], lamps = [];
+  // plots 為原本的佔地，門、碰撞和遮擋都按它計算；volumes 為要畫的體塊
+  const volumes = [], plots = [], owners = [], lamps = [];
   let inn;
   town.houses.forEach(([x, z, w, d, lean, high, roof], i) => {
+    if (CLEARED[i]) { const v = plotOf(CLEARED[i]); volumes.push(v); plots.push(v); return; }
     if (i === INN.house) {
       // 旅館自己建模，這裡只留佔地
       const a = lean * PI / 180, v = { x, z, a, c:cos(a), s:sin(a), w, d, h:INN.eave, y0:0, rise:INN.rise, inn:true };
-      volumes.push(v); inn = v;
+      volumes.push(v); plots.push(v); inn = v;
       return;
     }
     const r = randomizer(i * 7919 + 13), pick = list => list[floor(r() * list.length)], a = lean * PI / 180;
@@ -93,7 +107,8 @@ export function planTown(town, randomizer) {
         fh:wallH / floors, shed:!!more.shed, wall:more.wall ?? house.wall, roof:tile ? pick(TILES) : FLATS[min(roof, 3)] ?? pick(FLATS), style:(house.shutters && !more.shed ? 1 : 0) + (more.shed ? 0 : quoin + stone + dado + frame), seed:r() };
       v.sill = max(.72, min(1.02, v.fh * .35)); v.wh = max(.8, min(1.42, v.fh - v.sill - .48)); v.ww = house.ww;
       v.cols = [v.w, v.d].map(l => max(1, min(COLS, floor((l - MARGIN) / house.pitch))));
-      volumes.push(v); house.volumes.push(v);
+      v.plot = { x:v.x, z:v.z, a:b, c:v.c, s:v.s, w:v.w, d:v.d, y0, h, rise, top:y0 + h - (rise ? 0 : PARAPET) };
+      volumes.push(v); house.volumes.push(v); plots.push(v.plot);
       return v;
     };
     // 相鄰房屋有少量重疊，高度錯開才不會閃爍
@@ -134,10 +149,11 @@ export function planTown(town, randomizer) {
       house.hut = put(cx + u, cz + t, sw, sd, 2.05 + r() * .35, r() < .3, { y0:main.y0 + main.h - PARAPET - .02, shed:true });
     }
   });
+  for (const p of SHOPS) if (p.house === null) { const v = plotOf(p); volumes.push(v); plots.push(v); }
 
   // ---- 某點上方最高的體塊
   const grid = new Map(), cell = 9, spot = (i, j) => i * 4096 + j;
-  for (const v of volumes) {
+  for (const v of plots) {
     const e = hypot(v.w, v.d) / 2;
     for (let i = floor((v.x - e) / cell); i <= floor((v.x + e) / cell); i++) for (let j = floor((v.z - e) / cell); j <= floor((v.z + e) / cell); j++) {
       const k = spot(i, j);
@@ -147,32 +163,52 @@ export function planTown(town, randomizer) {
   }
   const cover = (x, z, m = 0) => {
     let top = 0;
-    for (const v of grid.get(spot(floor(x / cell), floor(z / cell))) ?? []) {
-      const a = x - v.x, b = z - v.z;
+    const list = grid.get(spot(floor(x / cell), floor(z / cell))); if (!list) return 0;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i], a = x - v.x, b = z - v.z;
       if (abs(a * v.c + b * v.s) < v.w / 2 + m && abs(b * v.c - a * v.s) < v.d / 2 + m) top = max(top, v.y0 + v.h + v.rise * .6);
     }
     return top;
   };
 
+  // 由一點向外走，通道至少 0.9 公尺闊。四面被房屋圍住的小院走不進去，不放石階
+  const seen = new Uint16Array(256 * 256), trail = new Uint16Array(4096); let turnNo = 0;
+  const reached = (x, z) => {
+    let n = 1; trail[0] = 128 * 256 + 128; seen[trail[0]] = ++turnNo;
+    for (let q = 0; q < n; q++) for (const to of [1, -1, 256, -256]) {
+      const c = trail[q] + to; if (n > 600) return true;
+      if (seen[c] === turnNo) continue;
+      seen[c] = turnNo; if (!cover(x + ((c & 255) - 128) * .5, z + ((c >> 8) - 128) * .5, .45)) trail[n++] = c;
+    }
+    return false;
+  };
+
+  // ---- 臨街房屋的外形。plots 只更新高度，佔地不變。
+  const drop = v => { volumes.splice(volumes.indexOf(v), 1); plots.splice(plots.indexOf(v.plot), 1); for (const list of grid.values()) { const k = list.indexOf(v.plot); if (k >= 0) list.splice(k, 1); } };
+  const site = { toStreet, foreign, cover, volumes, drop };
+  let fronts0 = 0, pitched0 = 0;
+  owners.forEach((house, i) => { if (restyle(house, i, site)) { fronts0++; if (house.volumes.some(v => v.rise && !v.shed && !v.bay)) pitched0++; } });
+
   // ---- 門窗。面的次序為 +z、-z、+x、-x，和著色器相同。
   const FACE = [[0, 1, 0], [0, -1, PI], [1, 0, PI / 2], [-1, 0, -PI / 2]];
   function cells(v) {
     const list = [];
-    FACE.forEach(([fx, fz, turn], face) => {
-      const across = face < 2 ? v.w : v.d, deep = (face < 2 ? v.d : v.w) / 2, n = v.cols[face < 2 ? 0 : 1], span = across - MARGIN;
-      for (let c = 0; c < n; c++) {
-        const u = (c + .5) / n * span - span / 2, lx = fx ? fx * deep : u, lz = fz ? fz * deep : u;
+    // 轉了屋脊的體塊按原來的次序列出，門才會留在原位
+    for (const face of v.flip && !v.y0 ? [2, 3, 1, 0] : [0, 1, 2, 3]) {
+      const [fx, fz, turn] = FACE[face], across = face < 2 ? v.w : v.d, deep = (face < 2 ? v.d : v.w) / 2, n = v.cols[face < 2 ? 0 : 1], span = across - MARGIN;
+      for (let k = 0; k < n; k++) {
+        const c = v.flip && !v.y0 && face > 1 ? n - 1 - k : k, u = (c + .5) / n * span - span / 2, lx = fx ? fx * deep : u, lz = fz ? fz * deep : u;
         const x = v.x + lx * v.c - lz * v.s, z = v.z + lx * v.s + lz * v.c, nx = fx * v.c - fz * v.s, nz = fx * v.s + fz * v.c;
-        list.push({ v, face, c, x, z, nx, nz, turn:turn - v.a, wide:span / n });
+        list.push({ v, face, c, u, x, z, nx, nz, turn:turn - v.a, wide:span / n });
       }
-    });
+    }
     return list;
   }
   const clear = (e, y, reach) => {
     for (let t = .3; t <= reach; t += .45) if (cover(e.x + e.nx * t, e.z + e.nz * t) > y) return t - .3;
     return reach;
   };
-  const white = 0xffffff;
+  const white = 0xffffff, r2 = e => spark(floor(e.x * 7), floor(e.z * 7), 5);
   let sealed = 0;
   for (const house of owners) {
     const { r } = house, add = (kind, x, y, z, turn, sx = 1, sy = 1, sz = 1, a = white, b = white, lit = 0) => house.parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, lit, seed:r() });
@@ -186,14 +222,15 @@ export function planTown(town, randomizer) {
       e.rank = e.open + (e.road < 2.5 ? 5 : 0) + (foreign(e.x + e.nx * 4, e.z + e.nz * 4) ? 4 : 0) + r();
     }
     low.sort((a, b) => b.rank - a.rank);
-    const doors = [], taken = new Set();
+    const doors = [], taken = new Set(), rects = new Map();
+    const mark = (e, hw, y0, y1) => { if (!rects.has(e.v)) rects.set(e.v, [[], [], [], []]); rects.get(e.v)[e.face].push([e.u, hw, y0, y1]); };
     for (const e of low) {
       if (doors.length > 1 || e.open < (doors.length ? 1.6 : .75)) break;
       if (doors.some(o => o.v === e.v) || e.wide < 1.5 || foreign(e.x + e.nx * .66, e.z + e.nz * .66)) continue;
       doors.push(e); taken.add(e);
       e.v.mask[e.face] += (e.c + 1) * 2 ** 18;
       const tall = min(2.15, e.v.fh - .22);
-      on(e, 'door', 0, 0, 1, tall / 2.1, 1, house.door, e.v.wall);
+      on(e, house.gate ? 'gate' : 'door', 0, 0, 1, tall / 2.1, 1, house.door, house.stone); mark(e, .98, 0, tall + .5);
       if (e.open > 2 && r() < .5) {
         const side = r() < .5 ? .86 : -.86, y = min(2.1, e.v.fh - .5);
         on(e, 'lantern', y, .02, 1, 1, 1, white, white, side, 1);
@@ -205,35 +242,57 @@ export function planTown(town, randomizer) {
     if (!doors.length) sealed++;
     // 店面
     let shops = 0;
+    const signs = [];   // 最後才放，免得改動店面用的亂數
     for (const e of low) {
       if (taken.has(e) || shops > 1 || e.open < 3.2 || e.wide < 1.9 || e.v.fh < 2.4) continue;
       if (r() > (e.road < 3 ? .5 : .13)) continue;
       const wide = min(1.12, (e.wide - .1) / 2.4), tip = foreign(e.x + e.nx * 1.4, e.z + e.nz * 1.4) ? .56 : 1;
       if (doors.some(o => o.v === e.v && o.face === e.face && abs(o.c - e.c) === 1) && e.wide < 2.2) continue;
-      taken.add(e); shops++;
+      taken.add(e); shops++; mark(e, 1.32 * wide, 0, 2.75);
+      if (r2(e) < .75 && !e.v.over && e.v.floors > 1) signs.push(() => on(e, 'sign', e.v.fh + .32, .02, 1, 1, 1, house.cloth, white, wide * 1.36));
       on(e, 'shop', 0, 0, wide, min(1, e.v.fh / 2.75), 1, house.door, house.cloth, 0, r() < .72 ? .55 + r() * .45 : 0);
       on(e, 'awning', min(2.42, e.v.fh - .12), .04, wide, 1, tip, shops > 1 ? CLOTHS[floor(r() * 8)] : house.cloth);
       if (r() < .5 && tip === 1) on(e, 'crates', 0, .75, .8, .8, .8, white, house.flower, (r() - .5) * 1.2);
+    }
+    for (const put of signs) put();
+    // 屋外石階：牆前要有闊落的空地，離街道和門口都要夠遠
+    let stair = null;
+    if (house.street && house.stone && r2(house) < .42) for (const v of house.volumes) if (!stair && !v.y0 && !v.shed && !v.over && v.floors > 1 && abs(v.fh - 2.8) < .5) for (let face = 0; face < 4 && !stair; face++) {
+      const len = face < 2 ? v.w : v.d; if (len < 5.2) continue;
+      const u = max(-len / 2 + 2.5, min(len / 2 - 2.5, (spark(floor(v.x), face, 9) - .5) * len)), lo = u - 2.1, hi = u + 2.1;
+      if ((rects.get(v)?.[face] ?? []).some(q => q[0] + q[1] > lo && q[0] - q[1] < hi) || house.bay?.host === v && house.bay.hostFace === face) continue;
+      let ok = true;
+      for (let k = -2.3; k <= 2.3; k += .57) for (const t of [.2, .8, 1.5, 2.4, 3.4, 4.3]) { const [x, z] = wallAt(v, face, u + k, t); if (cover(x, z) || foreign(x, z, .5) || t < 2 && toStreet(x, z) < .5) { ok = false; break; } }
+      if (ok && reached(...wallAt(v, face, u - 2.6, .55))) stair = { v, face, u };
+    }
+    if (stair) {
+      const { v, face, u } = stair, [x, z] = wallAt(v, face, u);
+      add('stair', x, 0, z, FACE[face][2] - v.a, 1, v.fh / 2.7, 1, house.stone, house.stone); rects.has(v) || rects.set(v, [[], [], [], []]);
+      rects.get(v)[face].push([u, 2.1, 0, v.fh], [u + 1.2, .8, v.fh, v.fh + 2.1]);
     }
     for (const e of all) {
       const { v } = e;
       for (let f = 0; f < v.floors; f++) {
         const y = f * v.fh, sill = y + v.sill;
+        if (stair && e.v === stair.v && e.face === stair.face && (f === 0 ? abs(e.u - stair.u) < 2.7 : f === 1 && abs(e.u - stair.u - 1.2) < 1.85)) continue;
         if (f === 0 && taken.has(e) || r() < (v.shed ? .45 : .09)) continue;
         const open = clear(e, v.y0 + sill + .1, f ? 3.2 : 1.2);
-        if (open < .4) continue;
+        if (open < .4 || buried(house, v, e.x + e.nx * .15, e.z + e.nz * .15, v.y0 + sill + .3)) continue;
         const bit = 2 ** (f * COLS + e.c), lamp = !v.shed && r() < house.home ? glowOf(v, f * COLS + e.c) : 0;
         v.mask[e.face] += bit;
         if (lamp) v.lit[e.face] += bit;
         on(e, 'window', sill, 0, v.ww, v.wh / 1.2, 1, v.wall, r() < .35 ? 0xe8dfcc : 0xc8d4d8, 0, lamp);
-        if (v.style & 1) on(e, 'shutters', sill, .012, v.ww, v.wh / 1.2, 1, house.shutter);
-        if (house.hood && f === v.floors - 1) on(e, 'hood', sill + v.wh + .1, 0, v.ww, 1, 1, house.timber ? 0x8a6a4a : 0xe3d9c4);
-        if (f && !v.shed && open > 2 && r() < .1 && !foreign(e.x + e.nx, e.z + e.nz)) on(e, 'balcony', y + v.sill - .72, 0, min(1.1, (e.wide - .1) / 2), 1, 1, house.flower);
+        const stone = v.shed ? '' : house.opening, frame = floor(v.style / 16) % 2 && (f || v.style > 63) && stone ? 'lintel' : stone;
+        mark(e, (stone ? .78 : .66) * v.ww + (v.style & 1 ? .28 : 0), y + v.sill - .24, sill + v.wh + (frame === 'arch' ? .34 : .28));
+        if (frame) on(e, frame, sill, 0, v.ww, v.wh / 1.2, 1, house.stone, white, 0, lamp);
+        if (v.style & 1) on(e, frame === 'arch' ? 'blinds' : 'shutters', sill, .012, v.ww, v.wh / 1.2, 1, house.shutter);
+        if (house.hood && !frame && f === v.floors - 1) on(e, 'hood', sill + v.wh + .1, 0, v.ww, 1, 1, house.timber ? 0x8a6a4a : 0xe3d9c4);
+        if (f && !v.shed && open > 2 && r() < .1 && !foreign(e.x + e.nx, e.z + e.nz)) on(e, v.rise || house.gate ? 'deck' : 'balcony', y + v.sill - .72, 0, min(1.1, (e.wide - .1) / 2), 1, 1, house.flower);
         else if (open > .8 && r() < .16) on(e, 'pots', sill - .2, .2, .92 * v.ww, .6, .52, house.flower);
       }
     }
     for (const v of house.volumes) {
-      if (v.shed) continue;
+      if (v.shed || v.bay || v.over) continue;
       // 樓層線腳、排水管、爬藤
       FACE.forEach(([fx, fz, turn], face) => {
         const half = (face < 2 ? v.d : v.w) / 2, long = face < 2 ? v.w : v.d, at = (u, out) => {
@@ -242,7 +301,7 @@ export function planTown(town, randomizer) {
         };
         const [mx, mz] = at(0, .5), free = cover(mx, mz) < v.y0 + v.fh;
         if (!free) return;
-        if (v.seed > .35) for (let f = 1; f < v.floors; f++) add('band', ...swapY(at(0, 0), v.y0 + f * v.fh - .06), turn - v.a, long + .1, 1, 1, house.timber || v.style & 16 ? 0x7d5f43 : 0xddd0b6);
+        if (v.seed > .35) for (let f = 1; f < v.floors; f++) !(v.style & 16) && add('band', ...swapY(at(0, 0), v.y0 + f * v.fh - .06), turn - v.a, long + .1, 1, 1, house.timber || v.style & 16 ? 0x7d5f43 : 0xddd0b6);
         if (v.y0) return;
         const end = (r() < .5 ? -1 : 1) * (long / 2 - .2);
         if (r() < .28) add('pipe', ...swapY(at(end, 0), 0), turn - v.a, 1, (v.h - (v.rise ? .15 : .6)) / 3);
@@ -252,14 +311,14 @@ export function planTown(town, randomizer) {
       if (v.rise) {
         if (r() < .85) {
           const lx = (r() < .5 ? -1 : 1) * v.w * (.2 + r() * .2), lz = (r() - .5) * v.d * .4;
-          add('chimney', ...swapY(place(lx, lz), v.y0 + v.h + v.rise * (1 - abs(lz) / v.d * 2) - .5), -v.a, .9 + r() * .3, 1, .9 + r() * .3, v.wall);
+          add('chimney', ...swapY(place(lx, lz), v.y0 + v.h + v.rise * (1 - abs(lz) / v.d * 2) - .5), -v.a, .9 + r() * .3, 1, .9 + r() * .3, v.wall, house.stone);
         }
-        if (v.w > 6 && r() < .42) for (const s of [1, -1]) if (r() < .7) for (const q of v.w > 9 ? [-.24, .24] : [0]) {
+        if (v.w > 6 && r() < .42 && !house.bay) for (const s of [1, -1]) if (r() < .7) for (const q of v.w > 9 ? [-.24, .24] : [0]) {
           const lz = s * v.d * .3;
-          add('dormer', ...swapY(place(q * v.w, lz), v.y0 + v.h + v.rise * .4), (s > 0 ? 0 : PI) - v.a, 1, 1, 1, v.wall, v.roof);
+          add('dormer', ...swapY(place(q * v.w, lz), v.y0 + v.h + v.rise * .4), (s > 0 ? 0 : PI) - v.a, 1, 1, 1, v.wall, v.roof, spark(floor(v.x * 9), floor(v.z * 9), q * 10 + s) < house.home * .6 ? .8 : 0);
         }
         const y = v.y0 + v.h + .28;
-        if (v.rise > 1.7) for (const s of [1, -1]) {
+        if (v.rise > 1.7 && !house.street) for (const s of [1, -1]) {
           const [x, z] = place(s * (v.w / 2 + .5), 0);
           if (cover(x, z) < y) add('hatch', ...swapY(place(s * v.w / 2, 0), y), s * PI / 2 - v.a, .85, .9, 1, house.shutter, v.wall);
         }
@@ -267,7 +326,7 @@ export function planTown(town, randomizer) {
         const spotAt = m => { const lx = (r() - .5) * (v.w - m), lz = (r() - .5) * (v.d - m), [x, z] = place(lx, lz); return bare(x, z) && [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([p, q]) => { const c = place(lx + p * m * .42, lz + q * m * .42); return cover(...c) < v.y0 + v.h + .2; }) ? [x, z] : null; };
         if (r() < .42) {
           const p = place((r() < .5 ? -1 : 1) * (v.w / 2 - .62), (r() - .5) * (v.d - 2));
-          if (bare(...p)) add('chimney', ...swapY(p, top - .1), -v.a, .8 + r() * .3, .95 + r() * .25, .8 + r() * .3, v.wall);
+          if (bare(...p)) add('chimney', ...swapY(p, top - .1), -v.a, .8 + r() * .3, .95 + r() * .25, .8 + r() * .3, v.wall, house.stone);
         }
         if (min(v.w, v.d) > 3.6 && r() < (v === house.main ? .26 : .5)) {
           const p = spotAt(3.4), s = min(1, min(v.w, v.d) / 4.4);
@@ -276,6 +335,7 @@ export function planTown(town, randomizer) {
         for (let i = 0; i < 2; i++) if (r() < .34) { const p = spotAt(1.6); if (p) add(r() < .7 ? 'pots' : 'crates', ...swapY(p, top), -v.a + (r() < .5 ? PI / 2 : 0), .9, .9, .9, r() < .5 ? house.flower : white, white); }
       }
     }
+    trim(house, site, rects);
   }
   function swapY([x, z], y) { return [x, y, z]; }
 
@@ -290,10 +350,19 @@ export function planTown(town, randomizer) {
     if (!nave(x, z)) clusters.get(k).parts.push({ kind, x, y, z, turn, sx, sy, sz, a, b, lit:0, seed });
   }
   const step = 1.5;
-  for (const s of streets) for (const side of [1, -1]) for (let u = step / 2; u < s.l; u += step) {
+  for (const s of streets) for (const side of [1, -1]) {
+   const spots = [];
+   for (let u = step / 2; u < s.l; u += step) {
     const x = s.x0 + s.dx * u - s.dz * side * s.half, z = s.z0 + s.dz * u + s.dx * side * s.half;
-    if (hypot(x, z) > R - 8 || foreign(x, z, .6) || cover(x, z, .35) || toStreet(x, z, s) < .2) continue;
+    spots.push(hypot(x, z) > R - 8 || foreign(x, z, .6) || cover(x, z, .35) || toStreet(x, z, s) < .2 ? null : [x, z]);
+   }
+   for (const [i, spot] of spots.entries()) if (spot) {
+    const [x, z] = spot; let a = i, b = i;
+    while (spots[a - 1]) a--; while (spots[b + 1]) b++;
+    // 路口中間孤立的兩三塊不放。亂數照抽，其他東西的位置不變
+    if (b - a < 3) { random(); random(); random(); continue; }
     scatter('kerb', x, 0, z, -Math.atan2(s.dz, s.dx), 1, .85 + random() * .3, 1, random() < .5 ? 0xffffff : 0xe9e6de);
+   }
   }
   let yards = 0;
   for (let gx = -R; gx < R; gx += 4.2) for (let gz = -R; gz < R; gz += 4.2) {
@@ -313,14 +382,20 @@ export function planTown(town, randomizer) {
   const solids = [];
   // 門前一公尺內的小雜物不設碰撞，免得有門走不進
   const fronts = new Set(), half = (x, z) => floor(x / .5) * 4096 + floor(z / .5);
-  for (const o of owners) for (const p of o.parts) if (p.kind === 'door' && p.y < .6) for (const t of [.35, .7, 1]) for (const u of [-.4, 0, .4]) fronts.add(half(p.x + sin(p.turn) * t + cos(p.turn) * u, p.z + cos(p.turn) * t - sin(p.turn) * u));
+  for (const o of owners) for (const p of o.parts) if ((p.kind === 'door' || p.kind === 'gate') && p.y < .6) for (const t of [.35, .7, 1]) for (const u of [-.4, 0, .4]) fronts.add(half(p.x + sin(p.turn) * t + cos(p.turn) * u, p.z + cos(p.turn) * t - sin(p.turn) * u));
   const barring = p => { for (const u of [-.75, -.4, 0, .4, .75]) for (const t of [-.45, 0, .45]) if (fronts.has(half(p.x + cos(p.turn) * u * p.sx + sin(p.turn) * t, p.z - sin(p.turn) * u * p.sx + cos(p.turn) * t))) return true; return false; };
-  for (const v of volumes) if (!v.inn) solids.push({ kind:'box', x:v.x, z:v.z, w:v.w, d:v.d, turn:-v.a, y0:v.y0, y1:v.y0 + v.h - (v.rise ? 0 : PARAPET) });
+  for (const v of plots) if (!v.inn) solids.push({ kind:'box', x:v.x, z:v.z, w:v.w, d:v.d, turn:-v.a, y0:v.y0, y1:v.top });
   for (const o of owners) for (const p of o.parts) if (p.y < .1) {
     if (p.kind === 'well') solids.push({ kind:'drum', x:p.x, z:p.z, r:1, y0:0, y1:.95 });
     else if (p.kind === 'tree') solids.push({ kind:'drum', x:p.x, z:p.z, r:.3 * p.sx, y0:0, y1:3 });
     else if (p.kind === 'crates' && !barring(p)) solids.push({ kind:'box', x:p.x, z:p.z, w:1.35 * p.sx, d:.75 * p.sz, turn:p.turn, y0:0, y1:.8 });
     else if (p.kind === 'pots' && !barring(p)) solids.push({ kind:'box', x:p.x, z:p.z, w:p.sx, d:.45 * p.sz, turn:p.turn, y0:0, y1:.7 });
+    else if (p.kind === 'stair') {
+      // 十級石階，每級一個方塊，可以走上去；平台兩邊有欄杆
+      const c = cos(p.turn), n = sin(p.turn), box = (x0, x1, z0, z1, y0, y1) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2; solids.push({ kind:'box', x:p.x + c * x + n * z, z:p.z - n * x + c * z, w:x1 - x0, d:z1 - z0, turn:p.turn, y0, y1 }); };
+      for (let j = 0; j < 10; j++) box(-1.95 + j * .26, j === 9 ? 1.95 : -1.69 + j * .26, 0, 1.15, 0, ((j + 1) * .27 + .008) * p.sy);
+      const top = 2.7 * p.sy; box(.5, 1.95, 1.0, 1.08, top, top + .95); box(1.84, 1.92, 0, 1.08, top, top + .95);
+    }
     else if (p.kind === 'shop') solids.push({ kind:'box', x:p.x + sin(p.turn) * .22, z:p.z + cos(p.turn) * .22, w:2.4 * p.sx, d:.45, turn:p.turn, y0:0, y1:2.3 });
   }
 
@@ -328,11 +403,12 @@ export function planTown(town, randomizer) {
   const parts = [], counts = {};
   for (const o of owners) {
     o.spans = [];
+    const sorted = new Map(); for (const p of o.parts) { const list = sorted.get(p.kind); list ? list.push(p) : sorted.set(p.kind, [p]); }
     for (const kind of ORDER) {
-      const mine = o.parts.filter(p => p.kind === kind);
-      if (mine.length) { o.spans.push({ kind, from:parts.length, count:mine.length }); parts.push(...mine); counts[kind] = (counts[kind] ?? 0) + mine.length; }
+      const mine = sorted.get(kind);
+      if (mine) { o.spans.push({ kind, from:parts.length, count:mine.length }); parts.push(...mine); counts[kind] = (counts[kind] ?? 0) + mine.length; }
     }
     delete o.parts;
   }
-  return { volumes, owners, parts, counts, streets, foreign, toStreet, green, cover, sealed, yards, lamps, solids, inn };
+  return { volumes, owners, parts, counts, streets, foreign, toStreet, green, cover, sealed, yards, lamps, solids, inn, fronts:fronts0, pitched:pitched0 };
 }

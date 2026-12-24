@@ -1,6 +1,6 @@
 // 正門：四重尖拱、兩座角塔、刻著迷宮圖的大圓盤、寬階和守門石像。
 import * as THREE from 'three';
-import { BLOCK, CARVED, GLASS, IVY, METAL, RUNE, SLAB, TONE, arch } from './labyrinth-tools.js?v=1';
+import { BLOCK, CARVED, GLASS, IVY, METAL, RUNE, SLAB, TONE, arch } from './labyrinth-tools.js?v=2';
 
 const { sin, cos, PI, abs, max, hypot } = Math, TAU = PI * 2;
 export const FLOOR = 6.2, GATE = { hw:6.8, spring:19, front:168, back:156 }, STAIR = { half:16, top:177, steps:16, rise:.2, run:.55 };
@@ -60,7 +60,7 @@ export function gate(m, far = false) {
     for (const x of [13.4, 18.6]) m.block(s * x, FLOOR + 2, 35.4, 166, 168.9, 168.8, 1.2, 1.1, TONE.pale, { surf:CARVED });
     for (const h of [10, 22]) { const a = arch(s * 16, 1.6, h, h + 6, 5); m.band(arch(s * 16, 2, h - .3, h + 6, 5), a, 168.6, .6, TONE.pale); m.panel(a, 168.06, TONE.deep, { extra:.45 }); m.block(s * 16, h - 1, h, 167, 169, 169.4, 3.6, 4.2, TONE.pale, under); }
     // 龕內的小像
-    for (const h of [10, 22]) { m.lathe(s * 16, h, 168.7, [[.85, 0], [.6, 1.6], [.72, 3], [.5, 3.9], [.2, 4.2]], TONE.warm, 7, { surf:CARVED, smooth:false }); m.lathe(s * 16, h + 4.1, 168.75, [[.2, 0], [.42, .4], [.3, .95], [0, 1.15]], TONE.warm, 7, { surf:CARVED }); }
+    for (const h of [10, 22]) { m.lathe(s * 16, h, 168.7, [[.85, 0], [.6, 1.6], [.72, 3], [.5, 3.9], [.2, 4.2]], TONE.warm, 14, { surf:CARVED }); m.lathe(s * 16, h + 4.1, 168.75, [[.2, 0], [.42, .4], [.3, .95], [0, 1.15]], TONE.warm, 12, { surf:CARVED }); }
   }
   m.block(0, 53, 54, 166, 169, 169.3, 40.6, 41, TONE.pale, under);
   for (let i = -6; i <= 6; i++) m.block(i * 3, 51.6, 53, 166, 168.3, 169, 1, 1.2, TONE.pale, under);
@@ -82,38 +82,5 @@ export function stairs(m) {
   }
 }
 export function brazier(m, x, y, z, s = 1) {
-  m.lathe(x, y, z, [[.75, 0], [.6, .25], [.26, .5], [.22, 1.2], [.5, 1.5], [.95, 1.9], [1.02, 2.15], [.86, 2.12], [0, 1.95]].map(p => p.map(v => v * s)), '#5b656e', 10, { surf:METAL, smooth:false });
-}
-
-// 守門石像：披甲的守衛，雙手按劍，高約 11 公尺。broken 為由腰部折斷的樣子
-export function sentinel(m, x, y, z, turn, scale, broken = false) {
-  const S = TONE.pale, c = { surf:CARVED };
-  m.group(x, 0, z, turn, () => {
-    const k = scale, w = 3.1 * k;
-    m.block(0, .6, 4.2, -w - .7, w + .7, w + .6, w * 2 + 1.4, w * 2 + 1.2, TONE.dark); m.faces([[[w + .6, 4.2, -w - .7], [-w - .6, 4.2, -w - .7], [-w - .7, .6, -w - .7], [w + .7, .6, -w - .7]].reverse()], TONE.dark);
-    m.box(0, 4.5, 0, w * 2 + 1.8, .6, w * 2 + 1.8, S, c); m.box(0, (4.8 + y) / 2, 0, w * 2, y - 4.8, w * 2, TONE.wall, { surf:BLOCK }); m.box(0, y - .1, 0, w * 2 + .7, .5, w * 2 + .7, S, c);
-    const at = (h, rx, rz, fold, dz = 0) => a => [rx * k * sin(a) * (1 + fold * sin(a * 9 + h)), y + h * k, (rz * cos(a) * (1 + fold * sin(a * 9 + h)) + dz) * k];
-    const skin = (rows, nu = 40, hex = S) => m.sheet(nu, rows.length - 1, (u, v) => { const i = Math.round(v * (rows.length - 1)), p = at(...rows[i])((u - .5) * TAU); return [...p, u * 9, p[1]]; }, hex, c);
-    // 長袍、腰帶、胸甲
-    skin([[0, 2.25, 1.85, .13], [1.6, 1.95, 1.6, .12], [3.4, 1.6, 1.3, .09], [5, 1.3, 1.0, .03], [5.3, 1.5, 1.15, 0]]);
-    if (broken) {
-      for (let i = 0; i < 9; i++) m.rubble(m.spread(-1, 1) * k, y + 5 * k, m.spread(-.7, .7) * k, m.spread(.5, 1.1) * k, S);
-      return;
-    }
-    skin([[5.2, 1.5, 1.15, 0], [5.6, 1.3, 1.0, 0], [6.6, 1.55, 1.15, 0], [7.6, 1.75, 1.05, 0], [8.2, 1.3, .9, 0], [8.6, .6, .6, 0]], 20);
-    m.box(0, y + 5.35 * k, 1.15 * k, 1 * k, .6 * k, .3 * k, TONE.warm, c);
-    for (const s of [1, -1]) {
-      for (let i = 0; i < 3; i++) m.lathe(s * (1.75 + i * .16) * k, y + (7.95 - i * .42) * k, .05 * k, [[.92 - i * .1, -.5], [.8 - i * .1, -.05], [.42, .32], [0, .42]].map(p => p.map(v => v * k)), S, 9, { ...c, smooth:false, rz:-s * .5 });
-      m.rod([s * 2.15 * k, y + 7.2 * k, .1 * k], [s * 1.95 * k, y + 5.6 * k, .85 * k], .95 * k, 1, S, { ...c, round:7, end:.85 }); m.rod([s * 1.95 * k, y + 5.6 * k, .85 * k], [s * .3 * k, y + 5.75 * k, 2.05 * k], .85 * k, 1, S, { ...c, round:7, end:.8 }); m.box(s * .26 * k, y + 5.7 * k, 2.1 * k, .55 * k, .75 * k, .75 * k, S, c);
-    }
-    // 劍
-    m.box(0, y + 5.95 * k, 2.1 * k, .26 * k, 1.9 * k, .26 * k, TONE.warm, c); m.box(0, y + 4.95 * k, 2.1 * k, 2.5 * k, .32 * k, .42 * k, TONE.warm, c); m.lathe(0, y + 6.85 * k, 2.1 * k, [[.05, 0], [.34, .3], [.05, .62]].map(p => p.map(v => v * k)), TONE.warm, 8, c);
-    m.faces([[[-.38, 4.8, 2.1], [0, 4.8, 2.3], [0, .3, 2.25], [-.3, .9, 2.1]].reverse(), [[0, 4.8, 2.3], [.38, 4.8, 2.1], [.3, .9, 2.1], [0, .3, 2.25]].reverse(), [[-.38, 4.8, 2.1], [0, 4.8, 1.9], [0, .3, 1.95], [-.3, .9, 2.1]], [[0, 4.8, 1.9], [.38, 4.8, 2.1], [.3, .9, 2.1], [0, .3, 1.95]]].map(q => q.map(([a, b, d]) => [a * k, y + b * k, d * k])), '#4c5a68', { surf:METAL });
-    // 頭盔：面甲留一道光縫，頂有脊
-    m.lathe(0, y + 8.4 * k, 0, [[.62, 0], [.82, .3], [.86, 1], [.7, 1.6], [.35, 2], [0, 2.1]].map(p => p.map(v => v * k)), S, 9, { ...c, smooth:false });
-    m.box(0, y + 9.4 * k, .84 * k, 1.05 * k, .15 * k, .08 * k, TONE.blue, { surf:RUNE, glow:2 }); m.box(0, y + 9.05 * k, .86 * k, .14 * k, 1.1 * k, .16 * k, S, c); m.box(0, y + 10.2 * k, -.1 * k, .16 * k, 1.1 * k, 1.9 * k, S, c);
-    // 披風
-    m.sheet(16, 5, (u, v) => { const a = PI + (u - .5) * 2.4, q = 2.5 - 1 * v + .13 * sin(u * 26) * (1 - v * .7); return [q * sin(-a) * k * -1, y + (.3 + 7.5 * v) * k, q * .92 * cos(a) * k, u * 6, v * 7]; }, TONE.wall, c);
-    m.ivy(1.2 * k, y + 1, 2.35 * k, 2 * k, 3.6 * k, { up:true, lean:-.6 });
-  });
+  m.lathe(x, y, z, [[.75, 0], [.6, .25], [.26, .5], [.22, 1.2], [.5, 1.5], [.95, 1.9], [1.02, 2.15], [.86, 2.12], [0, 1.95]].map(p => p.map(v => v * s)), '#5b656e', 24, { surf:METAL });
 }

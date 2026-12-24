@@ -8,7 +8,9 @@ export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', '
   'terrain', 'meadow', 'woods', 'wayside', 'horunka', 'beasts',
   'water', 'forest', 'cliffs', 'rim', 'tolbana', 'labyrinth', 'hamlets', 'ruins',
   // 遊玩
-  'folk', 'shops', 'quests'];
+  'folk', 'shops', 'quests',
+  // 精細店鋪
+  'fine'];
 
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;

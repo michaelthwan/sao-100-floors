@@ -1,9 +1,9 @@
 // 高台外緣：砌石擋土牆、臨谷的岩面、矮牆、三個城門、下谷的石階和吊橋。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, CLOTH, BLOCK, ROCK, OAK, DARK, PALE, IRON, CREAM, GREY, CLIFF, ROPE } from './tolbana-kit.js?v=1';
-import { BRIDGE, DECKS, GATES, deckY, edge, mix, smooth } from './tolbana-plan.js?v=1';
-import { lamp, roof } from './tolbana-house.js?v=1';
-import { leaf } from './horunka-house.js?v=1';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, CLOTH, BLOCK, ROCK, OAK, DARK, PALE, IRON, CREAM, GREY, CLIFF, ROPE } from './tolbana-kit.js?v=11';
+import { BRIDGE, DECKS, GATES, deckY, edge, mix, smooth } from './tolbana-plan.js?v=10';
+import { lamp, roof } from './tolbana-house.js?v=11';
+import { leaf } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, round, floor } = Math;
 const hash = (i, j) => { const s = sin(i * 127.1 + j * 311.7) * 43758.5453; return s - floor(s); };

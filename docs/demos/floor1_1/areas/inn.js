@@ -1,7 +1,8 @@
 // 旅館「床與酒杯」。佔北門大路西側近水池花園的一棟，正門向東，對著大路。
 // 局部座標：+X 向東為正面，+Z 向南，原點在佔地中心。樓下為酒館，樓上有過道和一間客房。
 import * as THREE from 'three';
-import { CLOTH, GLAZE, METAL, PAINT, PLANK, PLASTER, STONE, TILE, WOOD, flame, innSkin, maker } from './inn-kit.js?v=5';
+import { CLOTH, GLAZE, METAL, PAINT, PLANK, PLASTER, STONE, WOOD, flame, innSkin, maker } from './inn-kit.js?v=6';
+import { showInn } from './inn-show.js';
 
 const FLOOR = .12, UP = 3.2, CEIL = 2.95, TOP = 5.75;
 const OAK = '#8a6440', DARK = '#54391f', PALE = '#b58c5a', IRON = '#3f464c', BRASS = '#c1934a', CREAM = '#eadbbb', ROCK = '#a89a82';
@@ -12,7 +13,7 @@ const SOUTH = [[-3.9, 1.3, 1, 2.3], [4.35, 1, 1, 2.3]], SOUTH2 = [[-3.9, 1, 4.05
 const NORTH = [[4.3, 1.1, 1, 2.3]], NORTH2 = [[-3.2, 1, 4.05, 5.35], [1, 1, 4.05, 5.35], [3.9, 1, 4.05, 5.35]];
 
 export function buildInn(kit, v, limestone) {
-  const { w, d, h:EAVE, rise:RISE } = v, X = w / 2, Z = d / 2, ix = X - .4, iz = Z - .4, slope = Math.hypot(1, RISE / Z);
+  const { w, d, h:EAVE, rise:RISE } = v, X = w / 2, Z = d / 2, ix = X - .4, iz = Z - .4;
   const group = new THREE.Group(), inner = new THREE.Group();
   group.name = 'inn'; group.position.set(v.x, 0, v.z); group.rotation.y = -v.a;
   const lights = [];
@@ -21,123 +22,23 @@ export function buildInn(kit, v, limestone) {
   const world = (x, z) => [v.x + x * v.c - z * v.s, v.z + x * v.s + z * v.c];
   const block = (x, z, bw, bd, y0, y1, ry = 0) => { const [a, b] = world(x, z); solids.push({ kind:'box', x:a, z:b, w:bw, d:bd, turn:-v.a + ry, y0, y1 }); };
 
-  // ================ 外觀
-  const o = maker(false), shade = maker(false);
-  const outer = '#e4cc9c', white = '#efe8d8';
+  // ================ 外觀：模型在 inn-out.js，換級在 inn-show.js。這裡只留室內要用的函式、燈和碰撞
+  const outside = showInn(kit, v), shade = maker(false), step = DOOR[1] / 2;
+  const ex = .5, ez = .5, th = .15, low = EAVE - ez * RISE / Z, high = EAVE + RISE;   // 屋面的碰撞，外觀的瓦面對準這幾個高度
   function shell(m, t, off, lowTone, highTone, y0, y1, y2) {
     const a = X - off, b = Z - off;
     m.wall('z', a, -b, b, y0, y1, t, EAST, lowTone); m.wall('z', a, -b, b, y1, y2, t, EAST2, highTone);
     m.wall('z', -a, -b, b, y0, y1, t, [], lowTone); m.wall('z', -a, -b, b, y1, y2, t, [], highTone);
     for (const [s, list, list2] of [[1, SOUTH, SOUTH2], [-1, NORTH, NORTH2]]) { m.wall('x', s * b, -a, a, y0, y1, t, list, lowTone); m.wall('x', s * b, -a, a, y1, y2, t, list2, highTone); }
   }
-  shell(o, .22, .11, outer, white, -.15, 3.02, EAVE);
-  // 石基座、轉角石
-  for (const s of [1, -1]) {
-    o.wall('x', s * (Z + .02), -X - .06, X + .06, -.15, .86, .14, [], ROCK, { surf:STONE });
-    o.wall('x', s * (Z + .03), -X - .1, X + .1, .86, .94, .2, [], '#c7b99e', { surf:STONE });
-    for (const x of [1, -1]) for (let i = 0; i < 6; i++) { const l = i % 2; o.box(x * (X - .13 + .0), 1.11 + i * .34, s * (Z - (l ? .2 : .13)), l ? .32 : .48, .31, l ? .5 : .32, ['#b8a98e', '#c6b89d', '#a99a80'][i % 3], { surf:STONE }); }
-  }
-  const step = DOOR[1] / 2;
-  for (const [a, b] of [[-Z, DOOR[0] - step], [DOOR[0] + step, Z]]) { o.box(X + .02, .355, (a + b) / 2, .14, 1.01, b - a, ROCK, { surf:STONE }); o.box(X + .03, .9, (a + b) / 2, .2, .08, b - a, '#c7b99e', { surf:STONE }); }
-  o.box(-X - .02, .355, 0, .14, 1.01, d, ROCK, { surf:STONE });
-  // 樓上木構架：樑、柱、斜撐
-  for (const s of [1, -1]) {
-    o.beam(0, 3.06, s * (Z + .03), w + .3, .24, .2, DARK); o.beam(0, EAVE - .1, s * (Z + .02), w + .1, .2, .16, DARK); o.beam(0, 3.93, s * (Z + .02), w, .13, .1, OAK);
-    o.beam(s * (X + .03), 3.06, 0, .2, .24, d + .3, DARK); o.beam(s * (X + .02), EAVE - .06, 0, .16, .22, d + .1, DARK); o.beam(s * (X + .02), 3.93, 0, .1, .13, d, OAK);
-    for (let i = 0; i < 15; i++) o.box(-5.6 + i * .8, 2.86, s * (Z + .1), .13, .16, .34, DARK);
-  }
-  for (const s of [1, -1]) for (const x of [-X + .06, -2.5, -1.2, 2.5, X - .06]) o.beam(x, 4.5, s * (Z + .02), .17, 2.7, .1, DARK);
-  o.fine(() => { for (const s of [1, -1]) for (const [x, k] of [[-4.95, 1], [5.1, -1], [-1.85, 1], [2.05 + .8, 1]]) if (!(k === 1 && x > 2)) o.beam(x, 3.5, s * (Z + .02), .1, .95, .09, OAK, { rz:k * .75 });
-  for (const z of [-Z + .06, -2.75, -.85, .95, 2.45, Z - .06]) o.beam(X + .02, 4.5, z, .1, 2.7, .17, DARK);
-  for (const [z, k] of [[.05, 1], [.05, -1], [3.45, 1], [-3.6, -1]]) o.beam(X + .025, 4.9, z, .09, 1.75, .12, OAK, { rx:k * .43 }); });
-  // 山牆
-  for (const s of [1, -1]) {
-    const tri = new THREE.Shape([[-Z, 0], [Z, 0], [0, RISE]].map(p => new THREE.Vector2(...p)));
-    o.add(new THREE.ExtrudeGeometry(tri, { depth:.22, bevelEnabled:false }).rotateY(Math.PI / 2), white, { surf:PLASTER, x:s > 0 ? X - .22 : -X, y:EAVE });
-    o.beam(s * (X + .02), EAVE + 1.1, 0, .1, 2, .18, DARK); o.beam(s * (X + .02), EAVE + 1.15, 0, .1, .16, 4.6, DARK);
-    for (const k of [1, -1]) o.beam(s * (X + .02), EAVE + .62, k * 1.15, .09, 1.35, .13, OAK, { rx:k * .7 });
-    for (const k of [1, -1]) { o.box(s * (X + .06), EAVE + 1.62, k * .34, .08, .52, .3, '#4f7466'); }
-  }
-  // 屋頂：瓦面、簷口、椽、脊瓦
-  const ex = .5, ez = .5, th = .15, low = EAVE - ez * RISE / Z, high = EAVE + RISE;
-  for (const s of [1, -1]) {
-    const n = (Z + ez) * slope, a = [-X - ex, low + th, s * (Z + ez)], b = [X + ex, low + th, s * (Z + ez)], c = [X + ex, high + th, 0], e = [-X - ex, high + th, 0], uv = [[a[0], 0], [b[0], 0], [b[0], n], [a[0], n]];
-    const face = (p, hex, more) => s > 0 ? o.quad(...p, hex, more) : o.quad(p[1], p[0], p[3], p[2], hex, { ...more, uv:more.uv && [more.uv[1], more.uv[0], more.uv[3], more.uv[2]] });
-    face([a, b, c, e], '#c2552b', { surf:TILE, uv });
-    const down = p => [p[0], p[1] - th, p[2]];
-    face([down(b), down(a), down(e), down(c)], DARK, { surf:WOOD });
-    face([down(a), down(b), b, a], '#a5482a', {});
-    o.fine(() => { for (let i = 0; i < 44; i++) { const x = -X - ex + .13 + i * .286; if (x < X + ex) o.add(new THREE.CylinderGeometry(.115, .125, .2, 7, 1, false, 0, Math.PI), ['#c9602f', '#b54d28', '#d0693a'][i % 3], { rx:Math.PI / 2 - s * .54, ry:0, rz:0, x, y:low + th - .01, z:s * (Z + ez - .05), along:1 }); }
-    for (let i = 0; i < 16; i++) o.beam(-X - .1 + i * .795, low + .10, s * (Z + .22), .11, .13, .62, DARK, { rx:s * Math.atan(RISE / Z) }); });
-    for (const x of [1, -1]) o.beam(x * (X + ex - .04), (low + high) / 2 + .01, s * (Z + ez) / 2, .09, .24, n, OAK, { rx:s * Math.atan(RISE / Z) });
-  }
-  for (let i = 0; i < 26; i++) o.add(new THREE.CylinderGeometry(.17, .2, .52, 8), i % 3 ? '#b9512c' : '#cd6636', { rz:Math.PI / 2, x:-X - ex + .25 + i * .487, y:high + th - .02 });
-  // 煙囪
-  o.box(-X + .62, 7.4, 0, 1, 4.6, 1.5, '#b3a489', { surf:STONE }); o.box(-X + .62, 9.72, 0, 1.24, .2, 1.74, '#c9bca2', { surf:STONE });
-  for (const z of [-.4, .4]) o.lathe(-X + .62, 9.8, z, [[.21, 0], [.17, .42], [.2, .46], [.14, .47], [.12, .2]], '#b9603a', 10);
-  // 窗：外框、窗櫺、窗台、花槽和百葉
-  function casement(axis, off, s, [u, wide, a, b], upper) {
-    const turn = axis === 'z' ? s * Math.PI / 2 : s > 0 ? 0 : Math.PI, hi = b - a, wood = '#6d4a2e';
-    o.group(axis === 'z' ? s * off : u, a, axis === 'z' ? u : s * off, turn, () => {
-      for (const k of [1, -1]) o.box(k * (wide / 2 - .04), hi / 2, -.16, .08, hi, .1, wood);
-      for (const y of [.04, hi - .04]) o.box(0, y, -.16, wide, .08, .1, wood);
-      o.box(0, hi / 2, -.16, .06, hi, .08, wood); o.box(0, hi * .66, -.16, wide, .045, .07, wood);
-      if (upper) for (let i = 1; i < 4; i++) o.box(0, hi * i / 4 + (i > 2 ? .03 : 0), -.16, wide, .018, .03, IRON, { surf:METAL });
-      o.box(0, -.07, .04, wide + .26, .12, .3, upper ? OAK : '#cbbda2', { surf:upper ? WOOD : STONE });
-      o.box(0, hi + .1, .02, wide + .3, .2, .12, upper ? DARK : '#cbbda2', { surf:upper ? WOOD : STONE });
-      if (!upper) for (const k of [1, -1]) o.box(k * (wide / 2 + .1), hi / 2, .01, .2, hi, .1, '#cbbda2', { surf:STONE });
-      const leaf = wide * .48;
-      if (upper) for (const k of [1, -1]) {
-        o.box(k * (wide / 2 + leaf / 2 + .05), hi / 2, .06, leaf, hi, .045, '#4f7466', { along:1 });
-        for (const y of [.14, hi - .14]) o.box(k * (wide / 2 + leaf / 2 + .05), y, .09, leaf * .92, .08, .03, '#456759');
-      }
-      if (upper || axis === 'x') {
-        o.box(0, -.2, .26, wide * .96, .2, .24, '#8a5a38');
-        for (let i = 0; i < 22; i++) { const x = (i / 21 - .5) * wide * .88, r = Math.sin(i * 12.98 + u * 7) * .5 + .5; o.add(new THREE.IcosahedronGeometry(.075 + r * .04, 0), ['#4d8a3c', '#5f9a46', '#74a84f'][i % 3], { x, y:-.06 + r * .1, z:.22 + (i % 3) * .05, rx:i, ry:i * 2 }); if (i % 2) o.add(new THREE.IcosahedronGeometry(.048, 0), ['#d8455a', '#f0c24c', '#f4ede2'][i % 5 % 3], { x:x + .02, y:.06 + r * .09, z:.28, ry:i }); }
-      }
-    });
-    // 遠處或室內隱藏時，用一片暗色封住開口；夜裡透出燈光
-    shade.group(axis === 'z' ? s * off : u, a, axis === 'z' ? u : s * off, turn, () => shade.quad([-wide / 2, 0, -.24], [wide / 2, 0, -.24], [wide / 2, hi, -.24], [-wide / 2, hi, -.24], '#2a2219', {}));
-  }
-  o.fine(() => {
-  for (const e of EAST) if (e !== DOOR) casement('z', X, 1, e, false);
-  for (const e of EAST2) casement('z', X, 1, e, true);
-  for (const [s, list, list2] of [[1, SOUTH, SOUTH2], [-1, NORTH, NORTH2]]) { for (const e of list) casement('x', Z, s, e, false); for (const e of list2) casement('x', Z, s, e, true); }
-  o.box(-3.2, 4.7, -Z + .3, 1.1, 1.4, .03, '#5d4a34', { surf:CLOTH });   // 另一間客房，窗簾拉上
-  });
+  // 室內隱藏時，用一片暗色封住門洞；夜裡透出燈光
   shade.group(X, 0, DOOR[0], Math.PI / 2, () => shade.quad([-step, 0, -.3], [step, 0, -.3], [step, 2.55, -.3], [-step, 2.55, -.3], '#2b2017', {}));
-  // 以下到室內之前都是細節
-  o.fine(() => {
-  // 正門：石框、門額、門階、雨篷和兩扇敞開的門
-  for (const s of [1, -1]) { for (let i = 0; i < 6; i++) o.box(X + .03, .22 + i * .43, DOOR[0] + s * (step + .13 + (i % 2) * .05), .2, .41, .26 + (i % 2) * .1, ['#c9bca2', '#bbad92', '#d3c7ae'][i % 3], { surf:STONE }); }
-  o.box(X + .04, 2.7, DOOR[0], .26, .32, DOOR[1] + .8, '#8a6440'); o.box(X - .2, 2.56, DOOR[0], .4, .04, DOOR[1], DARK);
-  o.box(X + .12, .05, DOOR[0], .75, .14, 2.3, '#bfb29a', { surf:STONE });
-  for (const s of [1, -1]) o.group(ix - .02, FLOOR, DOOR[0] + s * (step - .05), 0, () => {
-    for (let i = 0; i < 4; i++) o.box(-.1 - i * .2, 1.2, 0, .192, 2.36, .06, ['#466f63', '#4d786b', '#426a5e', '#4a7467'][i], { along:1 });
-    for (const y of [.35, 2]) { o.box(-.42, y, -s * .045, .76, .07, .02, IRON, { surf:METAL }); o.box(-.42, y - .09, s * .04, .78, .13, .04, '#3d6156'); }
-    o.add(new THREE.TorusGeometry(.07, .014, 6, 12), BRASS, { surf:METAL, x:-.72, y:1.08, z:-s * .06 });
-  });
-  // 招牌：床和酒杯
-  const sz = -1.62, sy = 2.62;
-  o.beam(X + .46, sy + .62, sz, .92, .06, .06, IRON, { surf:METAL }); o.beam(X + .28, sy + .4, sz, .05, .62, .05, IRON, { surf:METAL, rz:-.85 }); o.box(X + .04, sy + .45, sz, .05, .6, .14, IRON, { surf:METAL });
-  for (const x of [.22, .74]) o.box(X + x, sy + .52, sz, .02, .18, .02, IRON, { surf:METAL });
-  const board = new THREE.Shape([[-.42, -.34], [-.34, -.42], [.34, -.42], [.42, -.34], [.42, .3], [.3, .36], [0, .42], [-.3, .36], [-.42, .3]].map(p => new THREE.Vector2(...p)));
-  o.add(new THREE.ExtrudeGeometry(board, { depth:.07, bevelEnabled:false }).translate(0, 0, -.035), '#7a4f2e', { surf:WOOD, x:X + .48, y:sy, z:sz });
-  o.add(new THREE.ExtrudeGeometry(board, { depth:.09, bevelEnabled:false }).translate(0, 0, -.045).scale(.88, .88, 1), '#2f5a55', { x:X + .48, y:sy, z:sz });
-  const gold = { surf:PAINT, glow:-.25 };
-  for (const s of [1, -1]) o.group(X + .48, sy, sz + s * .055, s > 0 ? 0 : Math.PI, () => {
-    o.box(-.02, -.15, 0, .5, .05, .02, '#e6b65a', gold); o.box(-.26, -.09, 0, .035, .28, .02, '#e6b65a', gold); o.box(.22, -.14, 0, .035, .16, .02, '#e6b65a', gold);
-    o.box(-.17, -.09, 0, .12, .06, .02, '#fbf3dc', gold); o.box(.04, -.09, 0, .3, .07, .02, '#c8553d', gold);
-    o.box(.06, .13, 0, .17, .2, .02, '#e6b65a', gold); o.box(.06, .25, 0, .2, .06, .025, '#fbf3dc', gold); o.add(new THREE.TorusGeometry(.055, .014, 5, 10), '#e6b65a', { ...gold, x:.17, y:.13 });
-  });
-  // 門旁兩盞燈
-  });
   const lantern = (m, x, y, z, s, glow) => {
     m.drum(x, y, z, .075 * s, .2 * s, '#ffb868', 6, .095 * s, { glow, surf:PAINT }); m.drum(x, y + .2 * s, z, .14 * s, .11 * s, IRON, 6, .02, { surf:METAL }); m.drum(x, y - .04 * s, z, .06 * s, .045 * s, IRON, 6, .09 * s, { surf:METAL });
     for (let i = 0; i < 6; i++) m.box(x + Math.cos(i * 1.047) * .088 * s, y + .1 * s, z + Math.sin(i * 1.047) * .088 * s, .012, .21 * s, .012, IRON, { surf:METAL });
   };
-  o.fine(() => { for (const s of [1, -1]) { const z = DOOR[0] + s * 1.42; o.box(X + .16, 2.33, z, .3, .04, .04, IRON, { surf:METAL }); o.box(X + .04, 2.2, z, .04, .32, .1, IRON, { surf:METAL }); lantern(o, X + .3, 2, z, 1, -3.4); kit.addLamp(...world(X + .35, z), { y:2.1, radius:8, power:.9 }); } });
-  // 北側巷內的長凳、木桶
+  // 門旁兩盞燈的光，燈身在 inn-out.js 同一位置
+  for (const s of [1, -1]) kit.addLamp(...world(X + .35, DOOR[0] + s * 1.42), { y:2.1, radius:8, power:.9 });
   const barrel = (m, x, y, z, r, h, ry = 0, lying = false) => {
     const profile = [[r * .8, -h / 2], [r * .95, -h * .25], [r, 0], [r * .95, h * .25], [r * .8, h / 2]], turn = lying ? { rx:Math.PI / 2 } : { ry };
     const spin = (g, hex, more) => m.group(x, y + (lying ? 0 : h / 2), z, lying ? ry : 0, () => m.add(g, hex, { along:1, ...turn, ...more }));
@@ -145,8 +46,7 @@ export function buildInn(kit, v, limestone) {
     for (const s of [1, -1]) spin(new THREE.CylinderGeometry(r * .79, r * .79, .02, 14).translate(0, s * (h / 2 - .03), 0), '#815a35', { surf:WOOD });
     for (const k of [-.4, -.22, .22, .4]) { const q = r * (Math.abs(k) > .3 ? .885 : .968); spin(new THREE.CylinderGeometry(q, q, h * .055, 14, 1, true).translate(0, k * h, 0), IRON, { surf:METAL }); }
   };
-  o.fine(() => { barrel(o, 2.6, .02, -Z - .42, .31, .86); barrel(o, 3.3, .02, -Z - .4, .29, .8);
-  o.beam(-1.2, .47, -Z - .38, 1.8, .07, .36, OAK); for (const x of [-1.9, -.5]) o.box(x, .23, -Z - .38, .08, .44, .32, DARK); });
+  // 北側巷內的木桶、乾草和長凳
   block(2.95, -Z - .4, 1.4, .62, 0, .86); block(-1.2, -Z - .38, 1.8, .36, 0, .5);
 
   // ================ 室內
@@ -326,27 +226,25 @@ export function buildInn(kit, v, limestone) {
   block((side - ix) / 2, (mid - iz) / 2, ix + side, iz + mid, UP, EAVE);
 
   // ================ 組合
-  const facade = new THREE.Mesh(o.finish(), skin), inside = new THREE.Mesh(n.finish(), skin), blind = new THREE.Mesh(shade.finish(), skin), flames = fire.finish();
-  facade.castShadow = facade.receiveShadow = inside.receiveShadow = blind.receiveShadow = true;
-  facade.name = 'inn-outside'; inside.name = 'inn-inside'; blind.name = 'inn-shade'; flames.name = 'inn-fire';
+  const inside = new THREE.Mesh(n.finish(), skin), blind = new THREE.Mesh(shade.finish(), skin), flames = fire.finish();
+  inside.receiveShadow = blind.receiveShadow = true;
+  inside.name = 'inn-inside'; blind.name = 'inn-shade'; flames.name = 'inn-fire';
   // 遮光片夜裡發亮
   const info = blind.geometry.attributes.aInfo, tone = blind.geometry.attributes.color;
-  for (let i = 0; i < info.count; i++) info.setY(i, -(i >= info.count - 6 ? 3.5 : [6, 4, 8, 5][Math.floor(i / 6) % 4]));
+  for (let i = 0; i < info.count; i++) info.setY(i, -(3.5));
   for (let i = 0; i < tone.count; i++) tone.setXYZ(i, .13, .043, .010);
   inner.add(inside, flames); inner.visible = false;
-  group.add(facade, blind, inner);
+  group.add(outside.group, blind, inner);
 
   const at = (x, y, z, color, power, distance) => { const [a, b] = world(x, z); return { x:a, y, z:b, color, power, distance }; };
   const room = { name:'旅館', x:v.x, z:v.z, w:w - .9, d:d - .5, turn:-v.a, y0:0, y1:TOP + .3,
     lights:[at(-ix + 1.05, 1.15, .1, '#ff8a3c', 26, 11), at(.6, 2.25, -.9, '#ffb060', 15, 9), at(3, 4.95, 1.2, '#ffb466', 11, 8)] };
-  let far = false;
   const FULL = room.lights.map(l => l.power);
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), door = world(X, DOOR[0]);
   // dt、elapsed、eye（鎮座標）
-  function update(elapsed, eye, detail) {
+  function update(elapsed, eye) {
     const away = Math.hypot(eye.x - door[0], eye.z - door[1], eye.y - 2), near = away < 40 || kit.inside === room.name;
-    const plain = away > 170 * detail;
-    if (far !== plain) { far = plain; facade.geometry.setDrawRange(0, plain ? facade.geometry.userData.core : Infinity); }
+    outside.update(elapsed, eye, kit.inside === room.name);
     if (inner.visible !== near) { inner.visible = near; blind.visible = !near; }
     if (!near) return;
     const t = calm.matches ? 3 : elapsed;
@@ -356,5 +254,5 @@ export function buildInn(kit, v, limestone) {
     room.lights.forEach((l, i) => { l.power = FULL[i] * full; });
     room.lights[0].power *= (1 + .10 * Math.sin(t * 9.1) * Math.sin(t * 5.3) + .06 * Math.sin(t * 17.7));
   }
-  return { group, solids, rooms:[room], update, facts:{ outside:o.triangles, inside:n.triangles } };
+  return { group, solids, rooms:[room], update, outside, facts:{ outside:outside.facts, inside:n.triangles } };
 }

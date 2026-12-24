@@ -1,10 +1,11 @@
 // 廣場噴水池、市集、菜圃、晾衣繩、手推車、水井、路燈、樹和雜物。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE, GOLD } from './tolbana-kit.js?v=1';
-import { LANES, SPOTS, SQUARE, STALLS, YARD, lane, open } from './tolbana-plan.js?v=1';
-import { lamp } from './tolbana-house.js?v=1';
-import { sack } from './tolbana-mill.js?v=1';
-import { flowers, leaf, woodpile } from './horunka-house.js?v=1';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE, GOLD } from './tolbana-kit.js?v=11';
+import { FOLD, LANES, SPOTS, SQUARE, STALLS, YARD, lane, open } from './tolbana-plan.js?v=10';
+import { lamp } from './tolbana-house.js?v=11';
+import { sack } from './tolbana-mill.js?v=11';
+import { flowers, leaf, woodpile } from './horunka-house.js?v=2';
+import { fountain } from './tolbana-fountain.js?v=1';
 const { sin, cos, PI, hypot, floor, abs, max, atan2 } = Math, WATER = '#3b8896', FOAM = '#d3ecef';
 
 // pick 按位置選擇網格區塊
@@ -15,21 +16,10 @@ export function yard(pick, random, tufts) {
   const APPLE = ['#c23b2c', '#e09a3a', '#a9b84a'], ROOT = ['#d9803a', '#b98f5e', '#dccb94'];
   const crate = (m, x, y, z, ry, fill) => m.group(x, y, z, ry, () => { m.box(0, .15, 0, .66, .3, .46, PALE, { along:0 }); m.fine(() => { for (let i = 0; i < 12; i++) m.add(new THREE.IcosahedronGeometry(.075, 0), any(fill), { tone:.25, x:-.24 + (i % 4) * .16, y:.32 + random() * .03, z:-.14 + floor(i / 4) * .14 }); }); m.box(0, .3, 0, .56, .04, .36, fill[0], { surf:PAINT }); });
 
-  // ---- 噴水池：八角石池、兩層水盤，頂上是銅製的小風車
+  // ---- 噴水池，造型在 tolbana-fountain.js
   {
     const { x, z } = SQUARE, m = pick(x, z);
-    m.group(x, 0, z, PI / 8, () => m.far(() => {
-      for (const [r, y, h, c] of [[5.3, 0, .18, '#b9aa8c'], [4.8, .18, .16, CREAM]]) { spun(m, 0, y - .02, 0, [[r + .06, 0], [r, h]], c, 8, { surf:BLOCK, smooth:false }); m.add(new THREE.CircleGeometry(r, 8).rotateX(-PI / 2), c, { surf:STONE, y:y + h - .02 }); }
-      // 石縫沿每面池壁水平排列
-      spun(m, 0, .3, 0, [[4.35, 0], [4.25, .8]], CREAM, 8, { surf:BLOCK, smooth:false }); spun(m, 0, .3, 0, [[3.75, 0], [3.75, .8]], '#9b9079', 8, { surf:BLOCK, smooth:false });
-      for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * PI * 2; m.box(sin(a) * 3.78, 1.13, cos(a) * 3.78, 3.34, .16, .66, '#d3c6a8', { surf:PAINT, ry:a }); const b = i / 8 * PI * 2; m.box(sin(b) * 4.2, .72, cos(b) * 4.2, .52, .96, .52, '#cbbd9d', { surf:STONE, ry:b }); m.add(new THREE.SphereGeometry(.24, 10, 7), '#d3c6a8', { x:sin(b) * 4.12, y:1.4, z:cos(b) * 4.12, smooth:true }); }
-      m.add(new THREE.CircleGeometry(3.8, 8).rotateX(-PI / 2).rotateY(0), WATER, { surf:GLAZE, y:.92 });
-      spun(m, 0, .3, 0, [[1, 0], [.95, .5], [.6, .7], [.42, 1.2], [.5, 1.55], [1.9, 2.0], [2.05, 2.2], [1.9, 2.22], [.4, 2.12]], '#c9bb9c', 16, { surf:STONE }); m.add(new THREE.CircleGeometry(1.86, 16).rotateX(-PI / 2), WATER, { surf:GLAZE, y:2.47 });
-      spun(m, 0, 2.4, 0, [[.34, 0], [.26, .8], [.34, 1.05], [.95, 1.35], [1.02, 1.5], [.9, 1.5], [.2, 1.42]], '#c9bb9c', 14, { surf:STONE }); m.add(new THREE.CircleGeometry(.9, 14).rotateX(-PI / 2), WATER, { surf:GLAZE, y:3.87 });
-      m.lathe(0, 3.8, 0, [[.16, 0], [.1, .7], [.2, .85], [.06, 1]], '#a8803c', 10, { surf:METAL }); m.group(0, 5, 0, -PI / 8, () => { for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; m.sheet(1, 1, (u, v) => [sin(a + u * .42) * (.08 + v * .62), cos(a + u * .42) * (.08 + v * .62), .08 * u, u, v], GOLD, { surf:METAL }); } m.add(new THREE.SphereGeometry(.1, 8, 6), GOLD, { surf:METAL, z:.04 }); });
-      // 水柱，由盤邊落下
-      for (const [n, r0, y0, r1, y1, w] of [[8, 1.98, 2.5, 2.75, .94, .16], [6, 1, 3.88, 1.5, 2.48, .10]]) for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2; m.sheet(2, 6, (u, v) => { const r = r0 + (r1 - r0) * v, y = y0 + (y1 - y0) * v * v, k = (u - .5) * w * (1 + v * .8); return [sin(a) * r + cos(a) * k, y, cos(a) * r - sin(a) * k, u, v]; }, FOAM, { surf:CLOTH, extra:.018 }); m.add(new THREE.CircleGeometry(w * 1.9, 9).rotateX(-PI / 2), FOAM, { x:sin(a) * r1, y:y1 + .015, z:cos(a) * r1 }); }
-    }));
+    fountain(m, x, z);
     drum(x, z, 4.45, 1.2); lamps.push([x, z, 15, .45]);
     for (let i = 0; i < 6; i++) { const a = .85 + i * PI / 3, px = x + sin(a) * 7.4, pz = z + cos(a) * 7.4, k = pick(px, pz); k.group(px, 0, pz, a, () => { k.beam(0, .47, 0, 2, .1, .46, PALE); for (const s of [1, -1]) k.box(s * .75, .21, 0, .2, .45, .42, CREAM, { surf:STONE }); }); box(px, pz, 2, .46, a, .52); }
   }
@@ -53,6 +43,12 @@ export function yard(pick, random, tufts) {
     lamp(m, 1.2, 1.95, .95); });
     box(S.x, S.z, 3.1, 1.9, S.turn, 1.2); lamps.push([S.x + sin(S.turn), S.z + cos(S.turn), 6, .7]); const c = cos(S.turn), s = sin(S.turn); barrel(m, S.x + c * 2.05 - s * .3, S.z - s * 2.05 - c * .3); m.group(S.x, 0, S.z, S.turn, () => { sack(m, -2, 0, -.2, random); }); }
 
+  // ---- 羊圈：木欄、柵門和水槽
+  { const m = pick(...FOLD.at), n = FOLD.length;
+    for (let i = 0; i < n; i++) { const [ax, az] = FOLD[i], [bx, bz] = FOLD[(i + 1) % n], l = hypot(bx - ax, bz - az), turn = atan2(-(bz - az), bx - ax), parts = Math.ceil(l / 2.1), gate = i === n - 1;
+      m.group((ax + bx) / 2, 0, (az + bz) / 2, turn, () => { for (const y of [.40, .74, 1.04]) m.box(0, y, 0, l, .09, .055, gate ? OAK : PALE); for (let k = 0; k <= parts; k++) m.box(-l / 2 + k * l / parts, .58, 0, .13, 1.3 + .08 * sin(k * 5 + i * 3), .13, OAK); if (gate) m.box(0, .72, .04, hypot(l, .6), .08, .05, OAK, { rz:.6 / l }); });
+      box((ax + bx) / 2, (az + bz) / 2, l + .1, .18, turn, 1.15); }
+    const [x, z] = [FOLD.at[0] + 4.1, FOLD.at[1] + 1.4]; m.group(x, 0, z, 1.35, () => { for (const s of [1, -1]) { m.box(0, .27, s * .28, 1.7, .36, .07, OAK); m.box(s * .84, .27, 0, .07, .36, .6, OAK); } m.box(0, .17, 0, 1.65, .06, .52, DARK); m.add(new THREE.PlaneGeometry(1.62, .5).rotateX(-PI / 2), WATER, { surf:GLAZE, y:.38 }); }); box(x, z, 1.8, .7, 1.35, .45); }
   // ---- 菜圃：木籬和菜畦
   for (const p of SPOTS.plots) { const m = pick(p.x, p.z), W = p.w / 2, D = p.d / 2, green = any([['#5c8f34', .32], ['#7fa743', .26], ['#3f7a3a', .4]]); m.group(p.x, 0, p.z, p.turn, () => {
     for (let r = 0; r < 4; r++) { const zz = -D + .75 + r * (p.d - 1.5) / 3; m.sheet(6, 4, (u, v) => { const a = v * PI; return [-W + .5 + u * (p.w - 1), .02 + sin(a) * .17, zz - cos(a) * .36, u * 6, v]; }, '#5b4027', { surf:SOIL }); for (let i = 0; i < 11; i++) { const x = -W + .75 + i * (p.w - 1.5) / 10; for (let k = 0; k < 4; k++) leaf(m, x, .15, zz, green[1] * (.8 + random() * .5), green[1] * .5, k * 1.57 + random(), .75, green[0], { extra:.006 }); if (r === 1) m.add(new THREE.IcosahedronGeometry(.1, 0), any(['#d9572f', '#e3b23c']), { x:x + .1, y:.28, z:zz + .1 }); } }

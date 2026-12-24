@@ -88,7 +88,7 @@ export async function build(kit) {
   // ---- 冒煙的煙囪。約每五個取兩個，再選離鏡頭最近的幾十個。
   // 房屋的配置讀不到時只略去炊煙，其餘照常。
   let parts = [];
-  try { parts = (await import('./houses-plan.js?v=4')).planTown(town, kit.randomizer).parts; } catch (e) { console.warn('[life] 沒有炊煙', e); }
+  try { parts = (await import('./houses-plan.js?v=7')).planTown(town, kit.randomizer).parts; } catch (e) { console.warn('[life] 沒有炊煙', e); }
   const chimneys = parts.filter(p => p.kind === 'chimney').filter((c, i) => i * .618034 % 1 < .42);
   const total = chimneys.length, gaps = new Float32Array(total), sorted = new Float32Array(total), hearths = min(HEARTHS, total);
   const smoke = hearths * PUFFS, count = smoke + PETALS + FLIES + seats.length / 4;

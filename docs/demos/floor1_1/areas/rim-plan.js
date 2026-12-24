@@ -1,5 +1,5 @@
 // 樓層外緣的形狀。角度 t 由北起順時針；半徑和高度單位為公尺。
-import { planWater } from './water-plan.js?v=1';
+import { planWater } from './water-plan.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, min, max, floor, abs } = Math;
 export const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

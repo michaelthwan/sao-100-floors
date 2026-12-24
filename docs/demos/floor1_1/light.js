@@ -6,8 +6,8 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 const { sin, cos, PI, hypot, floor } = Math, SPAN = 1080;
 // 時刻、日光、強度、天頂光、地面反光、強度、環境反射、天頂、地平線、空氣濃度、曝光
 const KEYS = [
-  [0, '#b3c8f2', .8, '#7690c4', '#2c3242', .42, .05, '#060d1f', '#22395a', .8, 1.55],
-  [5.2, '#b3c8f2', .6, '#7690c4', '#2c3242', .42, .05, '#0c1a34', '#34496c', 1, 1.32],
+  [0, '#a9c4f6', 1, '#7690c4', '#2c3242', .46, .05, '#060d1f', '#22395a', .8, 1.55],
+  [5.2, '#a9c4f6', .7, '#7690c4', '#2c3242', .45, .05, '#0c1a34', '#34496c', 1, 1.32],
   [5.8, '#ffb080', 0, '#8d9ac8', '#5c5560', .46, .08, '#274674', '#c79c8c', 1.4, 1.2],
   [6.8, '#ffbd88', 3, '#9cb8e2', '#9c8674', .52, .13, '#3470b0', '#f2cba8', 1.5, 1.12],
   [8.5, '#ffe2bb', 4.5, '#a9cbf5', '#a08d70', .54, .2, '#237ac8', '#c4dfe8', 1, 1.08],
@@ -17,8 +17,8 @@ const KEYS = [
   [17.7, '#ffb878', 4.2, '#8facdc', '#94786a', .46, .12, '#30629f', '#f0c08c', 1.15, 1.16],
   [18.3, '#ff9760', 2, '#8299cc', '#6e6064', .46, .09, '#2a4a80', '#dc9674', 1.2, 1.24],
   [18.8, '#ff8858', 0, '#7a92c4', '#4c4858', .46, .07, '#1b3560', '#8a6c84', 1.1, 1.32],
-  [20, '#b3c8f2', .8, '#7690c4', '#2c3242', .44, .05, '#081128', '#283f60', .9, 1.55],
-  [24, '#b3c8f2', .8, '#7690c4', '#2c3242', .42, .05, '#060d1f', '#22395a', .8, 1.55],
+  [20, '#a9c4f6', 1, '#7690c4', '#2c3242', .47, .05, '#081128', '#283f60', .9, 1.55],
+  [24, '#a9c4f6', 1, '#7690c4', '#2c3242', .46, .05, '#060d1f', '#22395a', .8, 1.55],
 ].map(k => k.map(v => typeof v === 'string' ? new THREE.Color(v) : v));
 
 // 可重複的柔和雜訊，雲和雲影共用
@@ -146,7 +146,7 @@ export function createLight(renderer, scene, kit) {
   const lampCanvas = document.createElement('canvas'); lampCanvas.width = lampCanvas.height = 2048;
   const lampMap = new THREE.CanvasTexture(lampCanvas);
   lampMap.flipY = false; lampMap.generateMipmaps = false; lampMap.minFilter = THREE.LinearFilter;
-  const extra = { day_Open:{ value:open.texture }, day_LampMap:{ value:lampMap }, day_Lamp:kit.lamp, day_EyeToWorld:world, day_Sun:uniforms.uSun, day_SunTint:uniforms.uSunTint, day_Clock:uniforms.uClock, day_Noise:uniforms.uNoise, day_OpenOn:{ value:0 }, day_Cloud:{ value:1 } };
+  const extra = { day_Open:{ value:open.texture }, day_LampMap:{ value:lampMap }, day_Lamp:kit.lamp, day_EyeToWorld:world, day_Sun:uniforms.uSun, day_SunTint:uniforms.uSunTint, day_Clock:uniforms.uClock, day_Noise:uniforms.uNoise, day_OpenOn:{ value:0 }, day_Cloud:{ value:1 }, day_Night:uniforms.uNight, day_Moon:{ value:new THREE.Vector3(.8, 1.4, 1.5) } };
   // 由上方畫一次全鎮的深度，再向十六個方向找最高的遮擋
   function survey(areas) {
     const camera = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 200), shot = new THREE.WebGLRenderTarget(2048, 2048);
@@ -202,7 +202,7 @@ export function createLight(renderer, scene, kit) {
         m.onBeforeCompile = (s, r) => {
           before.call(m, s, r);
           Object.assign(s.uniforms, extra);
-          s.fragmentShader = `uniform sampler2D day_Open,day_LampMap,day_Noise; uniform mat4 day_EyeToWorld; uniform vec3 day_Sun,day_SunTint; uniform float day_Lamp,day_Clock,day_OpenOn,day_Cloud;\n` + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          s.fragmentShader = `uniform sampler2D day_Open,day_LampMap,day_Noise; uniform mat4 day_EyeToWorld; uniform vec3 day_Sun,day_SunTint; uniform float day_Lamp,day_Clock,day_OpenOn,day_Cloud,day_Night; uniform vec3 day_Moon;\n` + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           {
             vec3 litAt=(day_EyeToWorld*vec4(-vViewPosition,1.)).xyz, litUp=inverseTransformDirection(normal,viewMatrix);
             // 雲影，沿陽光方向投到地面
@@ -210,12 +210,13 @@ export function createLight(renderer, scene, kit) {
             float veil=1.-day_Cloud*.62*smoothstep(.50,.66,texture2D(day_Noise,drift,2.).r*.8+texture2D(day_Noise,drift*3.1,2.).g*.2);
             reflectedLight.directDiffuse*=veil; reflectedLight.directSpecular*=veil;
             vec2 plan=litAt.xz-vec2(${TX.toFixed(1)},${TZ.toFixed(1)}), spot=(plan+litUp.xz*1.3)/${SPAN}.+.5;
+            float dim=smoothstep(${(kit.R + 6).toFixed(1)},${(kit.R + 60).toFixed(1)},length(plan)), hidden=0.;
             if(all(greaterThan(spot,vec2(.001)))&&all(lessThan(spot,vec2(.999)))){
               // 貼圖的上方為北
               vec4 sky=texture2D(day_Open,vec2(spot.x,1.-spot.y));
               float seen=mix(mix(sky.r,sky.g,smoothstep(1.,7.,litAt.y)),1.,smoothstep(7.,16.,litAt.y));
               seen=mix(1.,seen,day_OpenOn);
-              float shut=1.-seen;
+              float shut=1.-seen; hidden=shut;
               reflectedLight.indirectDiffuse*=1.-mix(.80,.42,day_Lamp)*shut; reflectedLight.indirectSpecular*=1.-.65*shut;
               // 對面白牆反射的暖光
               reflectedLight.indirectDiffuse+=diffuseColor.rgb*day_SunTint*veil*shut*(1.-shut)*.16*(1.-day_Lamp);
@@ -227,6 +228,15 @@ export function createLight(renderer, scene, kit) {
               vec3 lamp=texture2D(day_LampMap,there?(away+litUp.xz*1.3+vec2(465.,-465.))/${SPAN}.+.5:spot).rgb;
               float over=litAt.y-(there?${kit.terrain.VILLAGE.y.toFixed(1)}:0.);
               reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamp*vec3(.95,1.18,.72)*day_Lamp*exp(-.24*max(over-2.5,0.))*(.78+.22*litUp.y)*1.5;
+            }
+            // 月夜：眼睛適應黑暗後看得見樹幹和草的暗部。深色物提得較多，已照亮的淺色路面少提。
+            // day_Moon 為暗部、樹冠邊緣光、鎮內樹蔭的強度
+            if(day_Night>0.){
+              float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)), facing=dot(litUp,day_Sun)*.5+.5, edge=1.-abs(dot(normal,normalize(vViewPosition)));
+              float wild=mix(day_Moon.z*smoothstep(.12,.62,hidden)*(1.-smoothstep(.22,.42,pale)),1.,dim);
+              vec3 fill=diffuseColor.rgb*vec3(.105,.165,.250)*(.20+1.25*facing*facing)*day_Moon.x/(.26+3.9*pale);
+              vec3 rim=vec3(.40,.60,1.)*(.012+.10*pale)*edge*edge*edge*smoothstep(.35,.85,facing)*day_Moon.y;
+              reflectedLight.indirectDiffuse+=(fill+rim)*wild*day_Night;
             }
           }`);
         };

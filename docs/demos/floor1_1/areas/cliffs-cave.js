@@ -1,7 +1,7 @@
 // 北之洞窟內部：岩壁、地面、鐘乳石、水晶和發光的蕈。光照烘焙在頂點，外面的日光只照到洞口附近。
 import * as THREE from 'three';
-import { MOUTH, smooth, noise } from './cliffs-plan.js?v=4';
-import { tunnel, NICHE, HALL } from './cliffs-tunnel.js?v=4';
+import { MOUTH, smooth, noise } from './cliffs-plan.js?v=5';
+import { tunnel, NICHE, HALL } from './cliffs-tunnel.js?v=5';
 
 const { sin, cos, PI, min, max, abs, hypot, exp } = Math;
 const BLUE = [.30, .95, 1.5], VIOLET = [.85, .5, 1.5], MOSS = [.55, 1.15, .35], WARM = [1.6, .8, .3];

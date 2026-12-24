@@ -1,6 +1,6 @@
 // 崖上的瀑布、崖下的小水池、水霧，和繞崖飛行的鳥。
 import * as THREE from 'three';
-import { FALLS } from './cliffs-plan.js?v=4';
+import { FALLS } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, max, min, hypot } = Math;
 // 每道瀑布的位置：水面由崖口貼崖落下，越落越向外

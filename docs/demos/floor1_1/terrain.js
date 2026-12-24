@@ -77,9 +77,11 @@ export function createTerrain(plan) {
   function mountain(x, z) {
     let h = 0;
     for (const [u, v, a, b, top, n] of peaks) {
-      const p = (x - u) / a, q = (z - v) / b, r = sqrt(p * p + q * q);
-      if (r > 1.35) continue;
-      const t = r > 1e-3 ? [p / r, q / r] : [1, 0], spur = 1 - abs(2 * noise(t[0] * 2.4 + n * 9.1 + 40, t[1] * 2.4 + 40) - 1), k = r / (1.02 + .3 * spur);
+      const p = (x - u) / a; if (p > 1.35 || p < -1.35) continue;
+      const q = (z - v) / b, r = sqrt(p * p + q * q);
+      // k 不小於 r / 1.32，用上限先略去不會更高的峰
+      if (r > 1.3201 || top * (1 - r / 1.32) < h - 1e-9) continue;
+      const on = r > 1e-3, spur = 1 - abs(2 * noise((on ? p / r : 1) * 2.4 + n * 9.1 + 40, (on ? q / r : 0) * 2.4 + 40) - 1), k = r / (1.02 + .3 * spur);
       if (k < 1) h = max(h, top * (1 - k) * (1 - .35 * k * (1 - k) * 4 * (1 - spur)));
     }
     if (h > 5) { const step = 14, s = h / step + noise(x / 90, z / 90), f = s - floor(s), w = smooth(5, 16, h); h += w * ((smooth(.3, .95, f) - f) * step * .5 + 5 * (noise(x / 31, z / 31) - .5)); }
@@ -108,11 +110,11 @@ export function createTerrain(plan) {
     h -= 1.9 * (1 - smooth(-9, 3, wet));
     const top = deck(x, z);
     // 道路穿過山腳時保留緩坡
-    const m = mountain(x, z) * smooth(8, 90, path) * smooth(-2, 40, wet) * smooth(190, 260, hypot(x - 420, z + 1130));
+    const clear = smooth(8, 90, path), dry = smooth(-2, 40, wet), away = smooth(190, 260, hypot(x - 420, z + 1130)), m = clear > 0 && dry > 0 && away > 0 ? mountain(x, z) * clear * dry * away : 0;
     return max(max(h, top > 0 ? top + h * (1 - top / 12) : 0) + m, 0) * k;
   }
   // 未挖溪流的地面
-  const bank = (x, z) => meadow(x, z) + (1 - inside(x, z)) * far(x, z);
+  const bank = (x, z) => { const out = 1 - inside(x, z); return meadow(x, z) + (out > 0 ? out * far(x, z) : 0); };
   function meadow(x, z) {
     const m = inside(x, z) * outside(x, z);
     if (m <= 0) return 0;

@@ -1,17 +1,20 @@
 // 迷宮區塔：直徑約三百公尺，頂住上一層的底。外觀、正門、入口大廳、廣場和營地；迷宮和頭目房間不在此階段。
 import * as THREE from 'three';
-import { BAYS, CENTRE, GROUND, STEP, TONE, mason } from './labyrinth-tools.js?v=1';
-import { LEDGES, bay, buttress, debris, farBay, farButtress, frame } from './labyrinth-tower.js?v=1';
-import { FLOOR, GATE, STAIR, gate, sentinel, stairs } from './labyrinth-gate.js?v=1';
-import { HALL, LAND, SEAL, hall, plate } from './labyrinth-hall.js?v=1';
-import { CAMP, camp, plaza } from './labyrinth-plaza.js?v=1';
-import { fireworks, towerSkin } from './labyrinth-skin.js?v=3';
+import { BAYS, CENTRE, GROUND, STEP, TONE, mason } from './labyrinth-tools.js?v=2';
+import { LEDGES, bay, buttress, debris, farBay, farButtress, frame } from './labyrinth-tower.js?v=2';
+import { FLOOR, GATE, STAIR, gate, stairs } from './labyrinth-gate.js?v=2';
+import { guardian } from './labyrinth-guardian.js?v=2';
+import { HALL, LAND, SEAL, hall, plate } from './labyrinth-hall.js?v=2';
+import { CAMP, camp, plaza } from './labyrinth-plaza.js?v=2';
+import { fireworks, towerSkin } from './labyrinth-skin.js?v=4';
 import { makeMaterial } from './wayside-kit.js?v=2';
+import { idle } from './horunka-idle.js?v=1';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const BLUE = '#3f9cff', AMBER = '#ff9a48';
 
 export async function build(kit) {
+  await idle();
   const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE, solids = [];
   group.name = 'labyrinth'; group.position.set(CX, 0, CZ);
   const box = (x, z, w, d, y0, y1, turn = 0) => solids.push({ kind:'box', x, z, w, d, turn, y0, y1 });
@@ -20,7 +23,9 @@ export async function build(kit) {
   const p = mason(kit.randomizer(5201)), made = plaza(p, kit), base = kit.height(CX, CZ + 178);
   const statues = [[-26.5, 184, .22, 1.12, false], [26.5, 184, -.22, 1.12, false]];
   const stairFire = [1, -1].map(s => [s * (STAIR.half + 1.6), FLOOR + 1 + 2.6, STAIR.top + 7.4]);
-  const lights = [...stairFire.map(f => [...f, -24]), ...made.fires.map(f => [...f, 15]), [CAMP.x, base + 1, CAMP.z, 13]];
+  // 石像台座正面的火盆，尺寸見 labyrinth-guardian.js
+  const bowls = statues.map(([x, z, turn, scale]) => { const out = 3.1 * scale + 1.75; return [x + Math.sin(turn) * out, 5.05, z + Math.cos(turn) * out]; });
+  const lights = [...stairFire.map(f => [...f, -24]), ...made.fires.map(f => [...f, 15]), ...bowls.map(([x, y, z]) => [x, y + 1, z + 2, 25]), [CAMP.x, base + 1, CAMP.z, 13]];
   const skin = towerSkin(kit, clock, lights, LEDGES, HALL), mesh = (m, name) => { const o = new THREE.Mesh(m.finish(), skin); o.name = 'labyrinth-' + name; o.castShadow = o.receiveShadow = true; o.geometry.computeBoundingSphere(); group.add(o); return o; };
 
   // ---- 遠景：整座塔一次繪製
@@ -36,7 +41,9 @@ export async function build(kit) {
     for (let i = 0; i < 4; i++) { const k = (s * 4 + i - 2 + BAYS) % BAYS; frame(m, k, () => { bay(m, k); if (k) debris(m, k); }); frame(m, k + .5, () => buttress(m, k)); }
     parts.push(mesh(m, 'wall' + s));
   }
-  const d = mason(kit.randomizer(5220)); gate(d); stairs(d); for (const s of statues) sentinel(d, s[0], 7.4, ...s.slice(1)); parts.push(mesh(d, 'gate'));
+  const d = mason(kit.randomizer(5220)); gate(d); stairs(d); parts.push(mesh(d, 'gate'));
+  // 石像分近、遠兩個網格，同一時間只畫一個
+  const guards = [false, true].map((low, i) => { const g = mason(kit.randomizer(5221)); for (const s of statues) guardian(g, s[0], 7.4, ...s.slice(1, 4), low); return mesh(g, 'guard' + i); }); let posed = -1;
   const square = mesh(p, 'plaza');
   // 石板都是封閉的方塊，由背面投影，受光的頂面才沒有條紋
   square.material = towerSkin(kit, clock, lights, LEDGES, HALL); square.material.shadowSide = THREE.BackSide;
@@ -56,6 +63,7 @@ export async function build(kit) {
   const fire = fireworks(kit, clock);
   for (const [x, y, z] of stairFire) { fire.flame(x, y - .25, z, 2.3, BLUE); fire.pool(x * .85, FLOOR + .05 - 3, z + 5, 11, BLUE); }
   for (const [x, y, z] of made.fires) { fire.flame(x, y - .15, z, 1.5, AMBER); fire.pool(x, y - 6.2, z, 9, AMBER); }
+  for (const [x, y, z] of bowls) fire.flame(x, y, z, 1.3, AMBER);
   fire.flame(CAMP.x, base + .25, CAMP.z, 1.1, AMBER);
   for (const s of [1, -1]) for (let i = 0; i < HALL.count; i++) fire.flame(s * (HALL.torchX + .35), HALL.torchY - .35, HALL.first - HALL.gap * i, .95, BLUE, 1);
   const flames = fire.finish(); flames.name = 'labyrinth-fire'; group.add(flames);
@@ -93,6 +101,7 @@ export async function build(kit) {
     }
     // 近景塔身的門洞是通的，所以門洞看得進去的角度都要顯示大廳，不限距離
     const seen = kit.inside === room.name || z > 100 && abs(x) < 30 + max(0, z - 156) * 1.6, south = hypot(x, z - 210, c.y);
+    const pose = next === 0 ? 2 : hypot(x, z - 184, c.y - 12) < 62 * k ? 0 : 1; if (pose !== posed) { posed = pose; guards.forEach((o, i) => { o.visible = i === pose; }); kit.refreshShadow(); }
     inner.visible = sign.visible = seen && next > 0; square.visible = south < 480 * k; site.visible = south < 210 * k; flames.visible = next > 0 && south < 520;
     if (next && !calm.matches) { clock.value = elapsed; uniforms.wayClock.value = elapsed; uniforms.wayFlicker.value = 1 + .1 * sin(elapsed * 9.1) * sin(elapsed * 5.3); }
   }

@@ -1,8 +1,9 @@
 // 任務用的月見草和微光。任務邏輯在 play/quests.js，畫面在 play/quest-ui.js。
 import * as THREE from 'three';
 import { HERBS, NEPENTS } from '../play/cast.js?v=1';
-import { createQuests } from '../play/quests.js?v=2';
-import { createQuestUi } from '../play/quest-ui.js?v=2';
+import { createQuests } from '../play/quests.js?v=3';
+import { createQuestUi } from '../play/quest-ui.js?v=3';
+import { buildProps } from './quests-props.js?v=1';
 
 const { PI, sin, cos } = Math, EACH = 4;
 
@@ -122,12 +123,13 @@ export async function build(kit) {
   halo.frustumCulled = false;
   near.add(leaves, blooms, halo);
   HERBS.forEach((_, i) => { grow[i] = quests.grown(i) ? 1 : 0; place(i, grow[i]); power.array[i] = grow[i]; });
+  const props = buildProps(kit, quests); group.add(props.group);
   leaves.computeBoundingSphere(); leaves.frustumCulled = blooms.frustumCulled = false;
 
   return {
     group, world:true, quests, ui,
     update(dt, elapsed, camera) {
-      quests.approach(dt, camera); ui.update(dt);
+      quests.approach(dt, camera); ui.update(dt); props.update(dt, elapsed, camera);
       const p = camera.position;
       near.visible = Math.hypot(p.x + 816, p.z - 122, p.y) < 90 + 110 * kit.detail.value;
       if (!near.visible) return;

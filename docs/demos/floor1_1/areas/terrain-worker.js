@@ -1,5 +1,5 @@
 // 在背景計算地形小塊，畫面不會停頓。
-import { createTerrain } from '../terrain.js?v=3';
+import { createTerrain } from '../terrain.js?v=4';
 import { buildPair } from './terrain-tile.js?v=1';
 let T;
 onmessage = ({ data }) => {

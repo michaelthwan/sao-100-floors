@@ -1,7 +1,7 @@
 // 遊玩的共用狀態：物品、金錢、旗標、互動目標、視窗和存檔。不含畫面內容。
 // 對話、商店、任務各自接在這裡，彼此不直接引用。
 import { createInteractTargets } from '../../../shared/interact/target.js';
-import { ITEMS } from './items.js?v=1';
+import { ITEMS } from './items.js?v=2';
 
 const KEY = 'floor1_1-play', START = { v:1, col:200, bag:{}, flags:{}, data:{} };
 

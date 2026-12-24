@@ -1,9 +1,9 @@
 // 達爾哈里地壘：崖、山谷、北之洞窟、瀑布和崖上的植物。全部以世界座標建造。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=1';
-import { planCliffs } from './cliffs-plan.js?v=4';
-import { buildFaces, buildTops, buildArch, buildTowers, boulderShapes, rockSkin } from './cliffs-rock.js?v=4';
-import { buildSolids, scatterBoulders } from './cliffs-solids.js?v=4';
+import { useGround } from './terrain-colour.js?v=2';
+import { planCliffs } from './cliffs-plan.js?v=5';
+import { buildFaces, buildTops, buildArch, buildTowers, boulderShapes, rockSkin } from './cliffs-rock.js?v=5';
+import { buildSolids, scatterBoulders } from './cliffs-solids.js?v=5';
 
 const { hypot, max } = Math;
 

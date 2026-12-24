@@ -16,7 +16,7 @@ export const JETTIES = [   // 在哪個湖、方位（0 為東，90 為南）、
   { lake:3, a:-108, L:10, lamp:0 },
 ];
 export const HUTS = [{ jetty:1, dx:-8.5 }, { jetty:2, dx:9 }];
-export const KEEP = [[800, 298, 17], [974, 349, 18], [491, 438.6, 9], [536, 443.4, 9], [616, 137, 10], [830, 401, 8], [868, 1184, 34], [906, 1190, 24]];
+export const KEEP = [[800, 298, 17], [974, 349, 18], [491, 438.6, 9], [536, 443.4, 9], [616, 137, 10], [830, 401, 8], [864, 1209, 13], [894, 1190, 9]];
 
 export function planWater(kit) {
   const { lakes, river } = kit.plan;

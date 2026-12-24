@@ -11,4 +11,10 @@ export const ITEMS = {
   letter:{ name:'封好的信', kind:'key', text:'寄給霍倫卡村長。' },
   ovule:{ name:'小食人花的胚珠', kind:'key', text:'只有開花的小食人花才有。' },
   anneal_blade:{ name:'韌煉之劍', kind:'key', text:'村屋婦人家傳的單手劍。' },
+  old_chart:{ name:'迷宮塔舊圖', kind:'key', text:'奧斯溫四十年前畫的大門圖。要交給托爾巴納的伊凡。' },
+  cowbell:{ name:'領頭牛的鈴', kind:'key', text:'在湖邊找到。諾拉的牛群認得它的聲音。' },
+  wind_note:{ name:'風向紀錄', kind:'key', text:'在雷傑爾的風桿旁寫下，共要三張。' },
+  seal_bell:{ name:'牛鈴印', kind:'key', text:'梅達伊保管的圓印，刻著一個牛鈴。可放進迷宮塔的門。' },
+  seal_wind:{ name:'風塔印', kind:'key', text:'雷傑爾保管的圓印，刻著一座風塔。可放進迷宮塔的門。' },
+  third_plate:{ name:'第三道鎖的銅牌', kind:'key', text:'探路隊集合後，用它打開迷宮塔的第三道鎖。' },
 };

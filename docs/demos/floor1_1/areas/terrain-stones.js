@@ -1,6 +1,7 @@
 // 溪岸和池邊的石。只畫鏡頭附近的，移動一段距離才更新。
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildScatter } from './terrain-scatter.js?v=1';
 
 const { sin, cos, PI, hypot, max, min } = Math;
 
@@ -40,11 +41,13 @@ export function buildStones(kit) {
   for (let i = 0; i < 26; i++) { const t = PI * (.35 + 1.3 * random()) + .27, r = 2.2 + random() * 3.2; add(BROOK[0][0] + cos(t) * r, BROOK[0][1] + sin(t) * r, .25 + random() ** 2 * 1.1); }
   const ROOM = 560, mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), ROOM);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3), 3);
+  const scatter = buildScatter(kit), group = new THREE.Group(); group.add(mesh, ...scatter.meshes);
   mesh.name = 'wild-stones'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.count = 0; mesh.visible = false;
   let lastX = 1e9, lastZ = 1e9, lastR = 0;
   return {
-    mesh, total:list.length, triangles:geometry.attributes.position.count / 3,
+    mesh:group, total:list.length, triangles:geometry.attributes.position.count / 3,
     update(camera, detail) {
+      scatter.update(camera, detail);
       const { x, y, z } = camera.position, reach = y > 90 ? 0 : 110 * min(1.6, detail);
       if (hypot(x - lastX, z - lastZ) < 8 && reach === lastR) return;
       lastX = x; lastZ = z; lastR = reach;

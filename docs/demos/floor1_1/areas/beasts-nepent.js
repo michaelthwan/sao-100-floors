@@ -1,7 +1,7 @@
 // 小食人花。一人高的瓶子草，靠六條藤腳站立。五株共用一個網格，花苞和花由每株的數值切換。
 // 頂點帶 rig：x 為搖擺量，y 為瓶蓋，z 為頂飾（1 花、2 苞、3 花心），w 為藤臂。
 import * as THREE from 'three';
-import { bin, tube, fromThree, clamp, smooth } from './beasts-shapes.js?v=1';
+import { bin, tube, fromThree, clamp, smooth } from './beasts-shapes.js?v=2';
 
 const { sin, cos, PI, hypot, max, min, abs, exp } = Math, V = THREE.Vector3;
 const HINGE = [1.50, -.20], CROWN = [0, 1.87, -.38];   // 蓋的轉軸 y、z；花的中心

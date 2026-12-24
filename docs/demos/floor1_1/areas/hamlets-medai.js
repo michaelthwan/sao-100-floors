@@ -1,10 +1,10 @@
 // 梅達伊：湖畔平原的牧村。圓形石屋、層疊的茅草尖頂、紅色大穀倉和掛着大牛鈴的鐘塔。
 // 座標以村中心 (450, 36) 為原點，地面為 0。turn 為 0 時正門向南。
 import * as THREE from 'three';
-import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=1';
-import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=3';
-import { toLine, toRect } from './horunka-plan.js?v=1';
-import { woodpile } from './horunka-house.js?v=1';
+import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
+import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=4';
+import { toLine, toRect } from './horunka-plan.js?v=2';
+import { woodpile } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, max, min, abs, asin } = Math;
 export const AT = [450, 36, 2.6], SPAN = 168;

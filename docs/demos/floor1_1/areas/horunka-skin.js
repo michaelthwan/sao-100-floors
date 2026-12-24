@@ -1,32 +1,47 @@
 // 霍倫卡村的材質：一個材質畫全部表面，另有地面、炊煙和爐火。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=5';
-import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=1';
+import { noiseGLSL } from './houses-skin.js?v=9';
+import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE } from './horunka-tools.js?v=2';
 
 const f = v => v.toFixed(2);
 // openings：村屋內天光的來源 [x, y, z]
-export function villageSkin(kit, clock, openings) {
+export function villageSkin(kit, clock, openings, worn = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.88, side:THREE.DoubleSide });
   m.customProgramCacheKey = () => 'horunka';
   m.onBeforeCompile = s => {
-    s.uniforms.uLamp = kit.lamp; s.uniforms.uWind = clock; s.uniforms.uDay = kit.daylight;
-    s.vertexShader = 'attribute vec4 aInfo; attribute vec2 aFlat; uniform float uWind; varying vec3 vAt, vFacing; varying vec2 vFlat; flat varying vec4 vInfo; varying float vEave;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uLamp = kit.lamp; s.uniforms.uWind = clock; s.uniforms.uDay = kit.daylight; s.uniforms.uAim = { value:kit.aim }; s.uniforms.uWorn = { value:worn };   // worn 為 1 時灰泥才會剝落
+    s.vertexShader = 'uniform vec3 uAim; attribute vec4 aInfo; attribute vec2 aFlat; uniform float uWind; varying vec3 vAt, vFacing; varying vec2 vFlat; flat varying vec4 vInfo; varying float vEave;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vAt=position; vFacing=normal; vFlat=aFlat; vInfo=aInfo; vEave=aInfo.w;
       if(aInfo.w>0.&&aInfo.x>${CLOTH - .5}&&aInfo.x<${LEAF + .5}){
         float gust=.6+.4*sin(uWind*.5+position.x*.09+position.z*.07), t=uWind*1.7+position.x*.8+position.z*.6;
         transformed+=vec3(sin(t)+.35*sin(t*2.3+position.y*3.),.12*sin(t*1.7),.8*sin(t*.83+1.))*aInfo.w*gust;
+      }
+      // 木料的影：沿太陽的方向落在牆上。背光的牆收到牆後
+      if(aInfo.x>${SHADE - .5}){
+        float up=dot(uAim,normal); vec3 slip=-(uAim-normal*up)/max(up,.12)*aInfo.y; float reach=length(slip); slip*=min(1.,.32/max(reach,.001));
+        if(up<.04) slip=-normal*.3;
+        transformed+=slip; vAt=transformed; vFlat.x+=dot(slip,normalize(cross(vec3(0.,1.,0.),normal)));
       }`);
-    s.fragmentShader = `varying vec3 vAt, vFacing; varying vec2 vFlat; flat varying vec4 vInfo; varying float vEave; uniform float uLamp; uniform vec3 uDay;
+    s.fragmentShader = `uniform float uWorn; varying vec3 vAt, vFacing; varying vec2 vFlat; flat varying vec4 vInfo; varying float vEave; uniform float uLamp; uniform vec3 uDay;
       ${noiseGLSL}
       const vec3 openings[${openings.length}]=vec3[${openings.length}](${openings.map(o => `vec3(${o.map(f).join()})`).join()});
       float tidy(float w){ return 1.-smoothstep(.25,.9,w); }\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        int surf=int(vInfo.x+.5); bool room=vInfo.z>.5; float relief=0., rough=.88, metal=0., away=length(vViewPosition), close=1.-smoothstep(9.,34.,away);
+        int surf=int(vInfo.x+.5); bool shaded=surf==${SHADE}; if(shaded){ if(abs(vFlat.x)>vFlat.y) discard; surf=${PLASTER}; } bool room=vInfo.z>.5; float leaded=0., pane=.5, relief=0., rough=.88, metal=0., away=length(vViewPosition), close=1.-smoothstep(9.,34.,away);
         vec3 way=abs(vFacing); vec2 q=way.y>.6?vAt.xz:way.x>way.z?vAt.zy:vAt.xy; vec2 px=fwidth(vFlat);
         if(surf==${PLASTER}){
           float broad=fabNoise(q*.7), mid=fabNoise(q*2.6+7.), grain=fabNoise(q*13.)*tidy(fwidth(q.x+q.y)*13.);
           diffuseColor.rgb*=.86+.16*broad+.10*mid; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.72,.60),smoothstep(.55,.85,fabNoise(q*vec2(1.7,.5)+3.))*.45);
           relief=(.008*mid+.003*grain)*close;
+          if(!room){
+            // 抹刀痕、細裂紋，和剝落後露出的泥底和木條
+            float trowel=fabNoise(vec2(q.x*1.3+q.y*.5,q.y*4.6)+40.); diffuseColor.rgb*=.95+.10*trowel; relief+=.006*trowel*close;
+            float bend=fabNoise(q*2.2+61.)*.9, vein=abs(fabNoise(q*vec2(.95,.62)+bend*.35+17.)-.5), some=smoothstep(.50,.66,fabNoise(q*.55+88.)), cw=fwidth(vein);
+            float crack=some*(1.-smoothstep(.003,.009+cw*1.2,vein))*tidy(cw*26.); diffuseColor.rgb*=1.-.50*crack; relief-=.006*crack*close;
+            float lost=fabNoise(q*.80+113.)*.70+fabNoise(q*3.7+5.)*.22+fabNoise(q*11.)*.08+.10*(1.-smoothstep(.3,1.5,vAt.y)), edge0=uWorn*smoothstep(.758,.773,lost), lip=uWorn*smoothstep(.720,.758,lost)*(1.-edge0);
+            vec3 daub=vec3(.33,.235,.145)*(.72+.45*fabNoise(q*7.))*mix(1.,.70+.42*smoothstep(.1,.5,abs(fract(q.y*7.5+.12*fabNoise(q*vec2(1.5,4.)))-.5)*2.),tidy(fwidth(q.y)*9.));
+            diffuseColor.rgb=mix(diffuseColor.rgb*(1.+.10*lip),daub,edge0); relief-=.016*edge0*close;
+          }
           // 牆腳的潮痕和簷下的陰影
           if(!room){ diffuseColor.rgb*=mix(vec3(.66,.64,.56),vec3(1.),smoothstep(.2,1.3+.5*broad,vAt.y)); diffuseColor.rgb*=mix(.62,1.,smoothstep(-.05,.85,vEave-vAt.y)); }
         } else if(surf==${STONE}){
@@ -54,7 +69,14 @@ export function villageSkin(kit, clock, openings) {
           diffuseColor.rgb*=.66+.28*grain+.36*ring; relief=.0025*grain*close; rough=.80;
           if(!room) diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.5,vAt.y));
         } else if(surf==${METAL}){ metal=.7; rough=.45+.2*fabNoise(q*7.); }
-        else if(surf==${GLAZE}){ rough=.2; }
+        else if(surf==${GLAZE}){
+          rough=.2;
+          // 菱格鉛條和每格玻璃的深淺。只用於窗，不用於水面
+          if(vInfo.y<0.&&way.y<.6){
+            vec2 g=vec2(vFlat.x+vFlat.y,vFlat.x-vFlat.y)*4.6, cell=floor(g), u=abs(fract(g)-.5); float w=max(fwidth(g.x),fwidth(g.y)), lead=smoothstep(.43-w,.47,max(u.x,u.y))*tidy(w*1.5); pane=fabHash(cell+3.);
+            leaded=lead; diffuseColor.rgb=mix(diffuseColor.rgb*(.7+.9*pane),vec3(.030,.028,.026),lead); rough=mix(.12+.22*pane,.7,lead);
+          }
+        }
         else if(surf==${CLOTH}){ diffuseColor.rgb*=.92+.14*fabNoise(vFlat*3.); rough=.97; }
         else if(surf==${LEAF}){ diffuseColor.rgb*=.80+.36*fabNoise(vAt.xz*1.3+vAt.y); rough=.85; }
         else if(surf==${SOIL}){ float clod=fabNoise(q*5.)*.6+fabNoise(q*14.)*.4*tidy(fwidth(q.x+q.y)*14.); diffuseColor.rgb*=.68+.6*clod; relief=.03*clod*close; rough=1.; }`)
@@ -65,10 +87,11 @@ export function villageSkin(kit, clock, openings) {
         if(surf==${LEAF}) normal=normalize(vNormal);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // glow 正數長亮，負數隨燈火亮起。室內的窗在白天透光
-        if(surf==${GLAZE}){ totalEmissiveRadiance+=vec3(1.,.42,.12)*(vInfo.y<0.?-vInfo.y*uLamp:0.); if(room&&vInfo.y<0.) totalEmissiveRadiance+=vec3(.92,.95,.86)*uDay*(1.-uLamp)*.75; }
-        else if(vInfo.y!=0.) totalEmissiveRadiance+=diffuseColor.rgb*(vInfo.y>0.?vInfo.y:-vInfo.y*uLamp);
+        if(surf==${GLAZE}){ totalEmissiveRadiance+=vec3(1.,.42,.12)*(vInfo.y<0.?-vInfo.y*uLamp:0.)*(1.-.90*leaded)*(.72+.5*pane); if(!room&&vInfo.y<0.) totalEmissiveRadiance+=vec3(.17,.25,.36)*uDay*(1.-uLamp)*(1.-leaded)*(.12+.60*pane*pane+.35*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.)); if(room&&vInfo.y<0.) totalEmissiveRadiance+=vec3(.92,.95,.86)*uDay*(1.-uLamp)*.75; }
+        else if(vInfo.y!=0.&&!shaded) totalEmissiveRadiance+=diffuseColor.rgb*(vInfo.y>0.?vInfo.y:-vInfo.y*uLamp);
         if(surf==${LEAF}) totalEmissiveRadiance+=diffuseColor.rgb*uDay*.10*(1.-uLamp);`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        if(shaded){ reflectedLight.directDiffuse*=.10; reflectedLight.directSpecular*=0.; }
         if(room){
           float sky=.42;
           for(int i=0;i<${openings.length};i++){ vec3 d=vAt-openings[i]; sky+=.6*exp(-dot(d,d)*.14); }

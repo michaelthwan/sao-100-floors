@@ -38,8 +38,8 @@ export const reeds = style => p => {
     if (style) { p.log('#7f9a4a', [x, 0, z], [x + dx, h, z], .012, .009, { sway:.05 }); p.turned('#6b4526', [[0, 0], [.035, .02], [.038, .22], [0, .25]], 6, x + dx, h - .2, z, { sway:.05 }); }
     else { p.log('#a59a5c', [x, 0, z], [x + dx, h, z], .012, .008, { sway:.05 }); p.leaves('#d6c48c', x + dx, h, z, .05, .14, .05, 9, .17, [.2, 1, .1], { sway:.06 }); }
   }
-  // 岸邊的寬葉草
-  p.leaves(C.leaf, 0, .75, -1.3, 2.2, .12, .4, fine ? 70 : 24, .3, [0, 1, 0], { sway:.02 });
+  // 靠岸一側較矮的莎草，根在岸土裡
+  blades(p, Array.from({ length:fine ? 46 : 16 }, () => [spread(-2.4, 2.4), spread(-1.9, -.7), spread(1, 1.55), random() * TAU, spread(.25, .8), fine ? spread(.014, .026) : .06]), '#7fa544');
 };
 // 睡蓮。原點在水面
 export const lilies = style => p => {

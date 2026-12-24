@@ -96,8 +96,10 @@ export function planCliffs(kit) {
   const high = (c, F) => c.g - 1.2 + F * (c.crest - c.g + 1.2) + (1 - c.near) * c.bend * sin(PI * F) + (1 - c.near) * c.b.slip * .6 * c.rise * sin(PI * F);
   // 崖面上的一點 [x, y, z]
   const spot = (c, k, f, more = 0) => { const d = out(c, k, f) + more, [a, b] = LAYERS[k]; return [c.x + c.nx * d, high(c, a + (b - a) * f), c.z + c.nz * d]; };
+  // 朝樓層外的崖面腳下只有外緣的窄岩架，碎石坡會懸空，所以不堆
+  const brink = c => 1 - smooth(1478, 1490, hypot(c.x + c.nx * 17, c.z + c.nz * 17));
   // 崖腳的碎石坡：高度和水平長度
-  const talus = c => { const h = (1.2 + 7.5 * smooth(.35, .8, noise(c.s / 26 + c.o.id * 9, 6.1)) + .9 * noise(c.s / 8, 2.2)) * (c.pass ? .42 : 1) * (1 - c.near) * (1 - c.fall); return [h, h * 1.45 + .4]; };
+  const talus = c => { const h = brink(c) * (1.2 + 7.5 * smooth(.35, .8, noise(c.s / 26 + c.o.id * 9, 6.1)) + .9 * noise(c.s / 8, 2.2)) * (c.pass ? .42 : 1) * (1 - c.near) * (1 - c.fall); return [h, h * 1.45 + .4]; };
   const APRON = 9;   // 碎石坡靠崖一端的外伸距離
   // 碎石坡在外伸距離 d 處高出地面多少。模型、植物、落石和步行都用這一條剖面
   const scree = (c, d) => { const [h, run] = talus(c); return h < .5 ? 0 : h * max(0, min(1, 1 - (d - APRON + 5) / (run + 5))) ** 1.35; };

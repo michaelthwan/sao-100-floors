@@ -1,13 +1,13 @@
 // 托爾巴納共用的材質和小工具。以霍倫卡村的 maker 和表面為底，另加砌石、岩面和會搖晃的木料。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=5';
-import { maker as base, PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=1';
-import { villageSkin } from './horunka-skin.js?v=2';
-import { GATES, HOUSES, LANES, SQUARE, STAGE, YARD, MILLS } from './tolbana-plan.js?v=1';
+import { noiseGLSL } from './houses-skin.js?v=9';
+import { cube, maker as base, PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE } from './horunka-tools.js?v=2';
+import { villageSkin } from './horunka-skin.js?v=3';
+import { GATES, HOUSES, LANES, SQUARE, STAGE, YARD, MILLS } from './tolbana-plan.js?v=10';
 
-export { PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL };
+export { PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE };
 // BLOCK：成層的方石，表面座標為公尺。ROCK：天然岩面
-export const BLOCK = 11, ROCK = 12;
+export const BLOCK = 11, ROCK = 12, CARVE = 13;   // CARVE：整塊雕琢的石，沒有石縫
 export const OAK = '#7a5535', DARK = '#553a28', PALE = '#9a7550', IRON = '#3b4147', CREAM = '#cdbf9f', GREY = '#a3988a', CLIFF = '#c8b28c', ROPE = '#c2a672', GOLD = '#d9a441';
 const { sin, cos, PI, hypot, min, max } = Math;
 export const SPAN = 264, MIDX = 43, SIZE = 1024;
@@ -15,7 +15,7 @@ export const SPAN = 264, MIDX = 43, SIZE = 1024;
 // tab：貼牆的方料，省去看不見的背面。strip：只有正面的窄條
 export function maker(random, inside) {
   const m = base(random, inside);
-  m.tab = (x, y, z, w, h, d, hex, more = {}) => { const g = new THREE.BoxGeometry(w, h, d), i = [...g.index.array]; i.splice(30, 6); g.setIndex(i); m.add(g, hex, { surf:WOOD, tone:.16, ...more, x, y, z }); };
+  m.tab = (x, y, z, w, h, d, hex, more = {}) => { m.add(cube(w, h, d, 30), hex, { surf:WOOD, tone:.16, ...more, x, y, z }); };
   m.strip = (x, y, z, w, h, d, hex, more = {}) => m.add(new THREE.PlaneGeometry(w, h), hex, { surf:WOOD, tone:.16, ...more, x, y, z:z + d / 2 });
   return m;
 }
@@ -30,7 +30,7 @@ export function spun(m, x, y, z, profile, hex, sides, more = {}) {
 }
 
 export function skin(kit, clock, openings, glow) {
-  const m = villageSkin(kit, clock, openings), before = m.onBeforeCompile;
+  const m = villageSkin(kit, clock, openings, 1), before = m.onBeforeCompile;
   m.customProgramCacheKey = () => 'tolbana';
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
@@ -41,7 +41,7 @@ export function skin(kit, clock, openings, glow) {
     s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
       #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
       // 岩面起伏大，陰影取樣點再向外移
-      if(aInfo.x>${ROCK - .5}) vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(worldPosition.xyz+shadowWorldNormal*.6,1.);
+      if(aInfo.x>${ROCK - .5}&&aInfo.x<${ROCK + .5}) vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(worldPosition.xyz+shadowWorldNormal*.6,1.);
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D uGlow;\nvoid main() {')
       .replace('fwidth(g.x+g.y)*1.6','fwidth(q.x+q.y)*4.2')
@@ -61,6 +61,16 @@ export function skin(kit, clock, openings, glow) {
           float turf=smoothstep(.80,.96,normalize(vFacing).y+(chip-.5)*.5);
           diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.13,.24,.045),vec3(.25,.34,.08),grain),turf*.95);
           relief=(.07*chip+.05*cut+.012*grain)*close; rough=.96;
+        } else if(surf==${CARVE}){
+          // 曲面用兩個斜向投影相加，不會有轉面的接縫
+          vec2 qa=vec2(dot(vAt,vec3(.82,.31,.48)),dot(vAt,vec3(-.28,.86,.42))), qb=vec2(dot(vAt,vec3(.45,-.36,-.81)),dot(vAt,vec3(.62,.74,-.26)));
+          #define CUT(k,o) (fabNoise(qa*(k)+o)*.5+fabNoise(qb*(k)+o+7.)*.5)
+          float fineC=tidy(length(fwidth(vAt))*18.), broad=CUT(.8,5.), pit=CUT(26.,1.), grit=CUT(7.,3.);
+          diffuseColor.rgb*=(.80+.30*broad)*(.88+.22*grit)*mix(1.,.80+.40*pit,fineC);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.66,.56),smoothstep(.50,.72,CUT(1.5,9.))*.34*(1.-way.y*.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.26,.12),smoothstep(.60,.76,CUT(2.3,33.))*.26);
+          diffuseColor.rgb*=mix(.70,1.,smoothstep(0.,.35,vAt.y));
+          relief=(.008*grit+.004*pit*fineC)*close; rough=.90;
         } else if(surf==${PLASTER}){`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // 布料透光

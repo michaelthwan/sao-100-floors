@@ -1,6 +1,7 @@
-// 花園植物。喬木、柏樹、灌木、花叢和草合成一個 BatchedMesh，只需一次繪製。
+// 鎮上的植物。花園、公園、廣場樹壇和宮殿前庭的喬木、灌木、花叢和草合成一個 BatchedMesh，只需一次繪製。
 import * as THREE from 'three';
 import { treeLibrary, shrubBase } from '../../floor-001/vegetation/trees.js';
+import { fader, fadeSkin, moonlit } from './tree-fade.js?v=1';
 
 const { sin, cos, PI, floor, abs, min } = Math;
 const BLOOMS = ['#fffaf0', '#f39ab4', '#ffd24d', '#a98be0', '#ee5f4c'];
@@ -106,8 +107,11 @@ function mend(g, kind, form, lod, nodes) {
   return g;
 }
 
-export function createPlanting(detail, sun) {
-  const raw = treeLibrary(false), { material } = raw('oak', 0, 3), mended = new Map(), list = [];
+// 形狀庫。樹皮已修整，全鎮只建一次。
+let library;
+function shapes() {
+  if (library) return library;
+  const raw = treeLibrary(false), { material } = raw('oak', 0, 3), mended = new Map();
   const known = new Map(), nodes = (kind, form) => {   // 要在改動主幹之前讀取
     if (kind !== 'oak') return null;
     if (!known.has(form)) known.set(form, joints(raw('oak', form, 0).geometry, form));
@@ -118,10 +122,21 @@ export function createPlanting(detail, sun) {
     if (!mended.has(key)) mended.set(key, mend(raw(kind, form, lod).geometry, kind, form, lod, nodes(kind, form)));
     return { geometry:mended.get(key) };
   };
+  return library = { get, material };
+}
+export const townOak = (form, lod) => shapes().get('oak', form, lod).geometry;
+
+// 全鎮共用的一批。每一區各自種植，藏起某區時只藏起它的樹。
+const groves = new WeakMap(), SPARE = 28;
+function grove(detail, sun, lamp, warm) {
+  if (groves.has(detail)) return groves.get(detail);
+  const { get, material } = shapes();
   // 原材質只認得 InstancedMesh。改用批次矩陣後，風和樹冠受光才會正確。
   const before = material.onBeforeCompile;   // 原有的樹皮紋由下面的裂脊取代
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
+    fadeSkin(shader);
+    moonlit(shader, lamp);
     shader.vertexShader = shader.vertexShader.replaceAll('#ifdef USE_INSTANCING', '#ifdef USE_BATCHING').replaceAll('instanceMatrix', 'batchingMatrix');
     shader.fragmentShader = shader.fragmentShader.replace('if(vMapUv.x<.02){', 'if(false){').replace('if (vMapUv.x > 0.06) {', `if (vMapUv.x > .02 && vMapUv.x < .06) normal = normalize(mat3(viewMatrix) * vec3(0., 1., 0.));
       if (vMapUv.x > 0.06) {`);
@@ -169,6 +184,97 @@ export function createPlanting(detail, sun) {
       if (vMapUv.x > .06 && fleck(landing * 1.15) * .68 + fleck(landing * 2.7 + 9.) * .32 > .60) discard;`);
   };
 
+  // 按遠近排名分配層級，任何角度的三角形都有上限。eye 為鎮座標。
+  const RANK = { oak:[3, 28], cypress:[3, 18], shrub:[2, 30] }, REACH = { oak:[36, 130, 1100], cypress:[22, 150, 1100], shrub:[12, 70, 330] };
+  const all = [], owners = [], ids = new Map(), last = new THREE.Vector3(Infinity, 0, 0);
+  let batch, blend, used = 0, room = [0, 0, 0], filled = [0, 0], stale = true;
+  function join(owner) {
+    const fresh = new Map(), want = (kind, form, lod, make) => { const key = [kind, form, lod].join('/'); if (!ids.has(key) && !fresh.has(key)) fresh.set(key, make()); };
+    for (const { kind, form } of owner.list) {
+      if (kind === 'flower') for (const l of [0, 1]) want(kind, form, l, () => flowerClump(BLOOMS[form], l));
+      else if (kind === 'tuft') want(kind, form, 0, tuft);
+      else for (let l = 0; l < 4; l++) want(kind, form, l, () => get(kind, form, l).geometry);
+    }
+    let vertices = filled[0], indices = filled[1];
+    for (const g of fresh.values()) { vertices += g.attributes.position.count; indices += g.index.count; }
+    const count = all.length + owner.list.length + SPARE, first = !batch;
+    if (first) { batch = new THREE.BatchedMesh(count, vertices, indices, material); room = [count, vertices, indices]; }
+    else {
+      // 後來的區加入時才擴大
+      blend.stop();
+      if (count > room[0]) batch.setInstanceCount(room[0] = count);
+      if (vertices > room[1] || indices > room[2]) batch.setGeometrySize(room[1] = Math.max(room[1], vertices), room[2] = Math.max(room[2], indices));
+    }
+    filled = [vertices, indices];
+    for (const [key, g] of fresh) ids.set(key, batch.addGeometry(g));
+    for (const p of owner.list) {
+      p.owner = owner; p.shown = true;
+      p.id = batch.addInstance(ids.get([p.kind, p.form, 0].join('/')));
+      batch.setMatrixAt(p.id, p.matrix);
+      batch.setColorAt(p.id, p.tint);
+      all.push(p);
+    }
+    if (first) {
+      batch.castShadow = batch.receiveShadow = true;
+      batch.customDepthMaterial = shade;
+      batch.frustumCulled = false; // 每棵分開剔除
+      batch.name = 'garden-plants';
+      const any = ids.values().next().value;
+      blend = fader(batch, Array.from({ length:SPARE }, () => { const id = batch.addInstance(any); batch.setColorAt(id, new THREE.Color(1, 1, 1)); return id; }));
+    }
+    owners.push(owner);
+    stale = true;
+    // 立刻補上夜燈和雲影。網格可能在別區上場前換了容器，等各區自行處理便會漏掉
+    if (!batch.parent) { owner.holder.add(batch); warm?.(owner.holder); }
+  }
+  // 網格掛在其中一個看得見的區。各區的位移相同，換區掛載不會移動。
+  const onStage = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
+  function settle() {
+    let host = null;
+    for (const o of owners) {
+      const on = onStage(o.holder);
+      if (on && (!host || batch.parent === o.holder)) host = o;
+      if (on !== o.on) { o.on = on; stale = true; }
+    }
+    if (host && batch.parent !== host.holder) host.holder.add(batch);
+  }
+  function update(eye) {
+    if (!batch) return;
+    const m = detail.value;
+    settle();
+    blend.tick();
+    if (!stale && m === used && eye.distanceToSquared(last) < 2.2) return;
+    const hard = stale || m !== used || eye.distanceToSquared(last) > 400;
+    stale = false; used = m;
+    last.copy(eye);
+    for (const p of all) p.far = Math.hypot(p.x - eye.x, p.y + 2 - eye.y, p.z - eye.z);
+    all.sort((a, b) => a.far - b.far);
+    const seen = { oak:0, cypress:0, shrub:0 };
+    for (const p of all) {
+      const on = p.owner.on !== false && (p.kind !== 'tuft' || p.far < 32 * m);
+      if (on !== p.shown) { p.shown = on; batch.setVisibleAt(p.id, on); }
+      if (!on || p.kind === 'tuft') continue;
+      let lod;
+      if (p.kind === 'flower') lod = p.far < 26 * m ? 0 : 1;
+      else {
+        // 已在較細一級的，多留一點距離才換，免得來回跳
+        const k = p.kind === 'broom' ? 'shrub' : p.kind, n = seen[k]++, [a, b] = RANK[k], [c, d, e] = REACH[k], keep = l => p.lod >= 0 && p.lod <= l ? 1.06 : 1;
+        lod = n < a * m && p.far < c * m * keep(0) ? 0 : n < b * m && p.far < d * m * keep(1) ? 1 : p.far < e * m ? 2 : 3;
+      }
+      if (lod !== p.lod) {
+        const to = ids.get([p.kind, p.form, lod].join('/')), from = ids.get([p.kind, p.form, Math.max(0, p.lod)].join('/'));
+        blend.swap(p.id, from, to, p.matrix, p.tint, hard || p.lod < 0 || p.kind === 'flower');
+        p.lod = lod;
+      }
+    }
+  }
+  const made = { join, update, get, material };
+  groves.set(detail, made);
+  return made;
+}
+
+export function createPlanting(detail, sun, lamp, warm) {
+  const { join, update, get, material } = grove(detail, sun, lamp, warm), list = [], holder = new THREE.Group();
   function plant(kind, x, y, z, scale, tone) {
     const seed = abs(sin(13.37 * x + 52.71 * z) * 4123.6), form = tone ?? floor(seed) % (kind === 'shrub' || kind === 'broom' ? 2 : 4);
     const shrub = kind === 'shrub' || kind === 'broom';
@@ -178,52 +284,11 @@ export function createPlanting(detail, sun) {
     list.push({ kind, form, x, y, z, matrix, tint:kind === 'flower' ? new THREE.Color(1, 1, 1) : tint, lod:-1, far:0 });
   }
 
-  let batch, ids;
-  const last = new THREE.Vector3(Infinity, 0, 0);
-  let used = 0;
+  // 交出一個空的容器。共用的網格會掛在其中一區的容器裡。
   function finish() {
-    const shapes = new Map(), want = (kind, form, lod, g) => shapes.set([kind, form, lod].join('/'), g);
-    for (const { kind, form } of list) {
-      if (shapes.has(kind + '/' + form + '/0')) continue;
-      if (kind === 'flower') for (const l of [0, 1]) want(kind, form, l, flowerClump(BLOOMS[form], l));
-      else if (kind === 'tuft') want(kind, form, 0, tuft());
-      else for (let l = 0; l < 4; l++) want(kind, form, l, get(kind, form, l).geometry);
-    }
-    let vertices = 0, indices = 0;
-    for (const g of shapes.values()) { vertices += g.attributes.position.count; indices += g.index.count; }
-    batch = new THREE.BatchedMesh(list.length, vertices, indices, material);
-    ids = new Map([...shapes].map(([key, g]) => [key, batch.addGeometry(g)]));
-    for (const p of list) {
-      p.id = batch.addInstance(ids.get([p.kind, p.form, 0].join('/')));
-      batch.setMatrixAt(p.id, p.matrix);
-      batch.setColorAt(p.id, p.tint);
-    }
-    batch.castShadow = batch.receiveShadow = true;
-    batch.customDepthMaterial = shade;
-    batch.frustumCulled = false; // 每棵分開剔除
-    batch.name = 'garden-plants';
-    return batch;
-  }
-  // 按遠近排名分配層級，任何角度的三角形都有上限。eye 為鎮座標。
-  const RANK = { oak:[3, 32], cypress:[3, 18], shrub:[2, 30] }, REACH = { oak:[36, 130, 1100], cypress:[22, 150, 1100], shrub:[12, 70, 330] };
-  function update(eye) {
-    const m = detail.value;
-    if (m === used && eye.distanceToSquared(last) < 2.2) return;
-    used = m;
-    last.copy(eye);
-    for (const p of list) p.far = Math.hypot(p.x - eye.x, p.y + 2 - eye.y, p.z - eye.z);
-    list.sort((a, b) => a.far - b.far);
-    const seen = { oak:0, cypress:0, shrub:0 };
-    for (const p of list) {
-      let lod;
-      if (p.kind === 'tuft') { batch.setVisibleAt(p.id, p.far < 32 * m); continue; }
-      if (p.kind === 'flower') lod = p.far < 26 * m ? 0 : 1;
-      else {
-        const k = p.kind === 'broom' ? 'shrub' : p.kind, n = seen[k]++, [a, b] = RANK[k], [c, d, e] = REACH[k];
-        lod = n < a * m && p.far < c * m ? 0 : n < b * m && p.far < d * m ? 1 : p.far < e * m ? 2 : 3;
-      }
-      if (lod !== p.lod) { p.lod = lod; batch.setGeometryIdAt(p.id, ids.get([p.kind, p.form, lod].join('/'))); }
-    }
+    holder.name = 'plants';
+    join({ list:[...list], holder });
+    return holder;
   }
   // 倒影用的簡化樹群
   function proxy() {

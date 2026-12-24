@@ -1,9 +1,9 @@
 // 水池花園。範圍取自 layout.json 的 garden、walk、water、isles、shore、mansion。
 import * as THREE from 'three';
 import { windClock } from '../../floor-001/vegetation/wind.js';
-import { createPlanting } from './garden-trees.js?v=8';
+import { createPlanting } from './garden-trees.js?v=9';
 import { createPool, LEVEL } from './garden-water.js?v=4';
-import { buildMansion } from './garden-mansion.js?v=4';
+import { buildSteps, draft, farShape, fineMansion } from './garden-mansion.js?v=5';
 
 import { glowInto, palette } from './garden-paint.js?v=1';
 import { gardenSolids } from './garden-solids.js?v=2';
@@ -44,13 +44,14 @@ const GRIT = `
 
 export async function build(kit) {
   const { town, poolN, poolS, aveN } = kit, group = kit.townGroup(), random = kit.randomizer(362), spread = (a, b) => a + (b - a) * random();
+  const drafted = draft();   // 遠級別墅在背景執行緒裡建造，合併前才取用
   // 灰泥、石飾、木、鐵和玻璃各為色票，合併後只有兩個材質
-  const P = palette(kit), mats = { paving:kit.mats.paving(), tileOrange:kit.mats.tileOrange(), plaster:P.lime('#f1eee6'), trim:P.lime('#e8dcc4'), block:P.block('#e2d6bd'), glass:P.glass, ironDark:P.iron, wood:P.wood,
+  const P = palette(kit), mats = { paving:kit.mats.paving(), plaster:P.lime('#f1eee6'), trim:P.lime('#e8dcc4'), block:P.block('#e2d6bd'), glass:P.glass, ironDark:P.iron, wood:P.wood,
     pane:P.paint('#efe6d2', .6, 0, 5) };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ground = groundMaterial(TURF, GRIT), rubble = kit.cutStone('#dccfb6'), cutter = kit.stoneCutter(362);
   const lawn = { on:ground, attrs:{ color:new THREE.Color('#68a53f').toArray(), kind:[0, 0, 0] } }, sand = { on:ground, attrs:{ color:new THREE.Color('#d3b596').toArray(), kind:[1, 0, 0] } };
-  const set = P.collect(), plants = createPlanting(kit.detail, kit.aim);
+  const set = P.collect(), plants = createPlanting(kit.detail, kit.aim, kit.lamp, kit.warm);
   const V2 = (x, y) => new THREE.Vector2(x, y);
 
   // ---- 石塊。藏在地下的底面不繪製。
@@ -238,9 +239,7 @@ export async function build(kit) {
   // ---- 別墅
   flat(mats.paving, [[mx - mw / 2 - 2.6, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + md / 2 + 1.75]], ISLE + .1);
   kerb([[mx - mw / 2 - 2.6, mz - 1.3], [mx - mw / 2 - 2.6, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz - md / 2 - 1.75], [mx + mw / 2 + 1.1, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + md / 2 + 1.75], [mx - mw / 2 - 2.6, mz + 1.3]], .22, .34, ISLE - .2);
-  const house = P.collect();
-  const both = { add(mat, geo, ...place) { house.add(mat, geo.clone(), ...place); set.add(mat, geo, ...place); } };
-  buildMansion(kit, P, mats, both, mx, ISLE + .1, mz, cut, dressed);
+  buildSteps(cut, dressed, mx, ISLE + .1, mz);
   // 由平台走到水邊的石級
   for (let k = 0; k < 6; k++) for (const s of [-1, 1]) dressed(cut(1.18, .5, .45), mx + s * .6, ISLE + .08 - k * .15, mz - md / 2 - 1.95 - k * .4, 0);
 
@@ -352,10 +351,13 @@ export async function build(kit) {
   }
   const batch = plants.finish();
 
-  // ---- 合併
+  // ---- 合併。遠級別墅最後加入，位於網格的末段，換上精細級時可略去
+  const villa = farShape(await drafted).translate(mx, ISLE + .1, mz), villaSize = villa.attributes.position.count;
+  set.add(P.base.paint, villa.clone(), 0, 0, 0);
   const solid = set.finish('garden-solid');
+  const mansion = fineMansion(kit, solid.children.find(m => m.material === P.base.paint), villaSize, mx, ISLE + .1, mz);
   for (const mesh of solid.children) if ([ground, mats.paving].includes(mesh.material)) mesh.castShadow = false;
-  group.add(solid, batch);
+  group.add(solid, batch, mansion.group);
 
   // ---- 水面和倒影
   const box = new THREE.Box2().setFromPoints(shore.map(p => V2(...p))).expandByScalar(.3);
@@ -367,16 +369,9 @@ export async function build(kit) {
   } });
   group.add(pool.mesh);
   // 倒影合成一個網格。樹葉貼圖的左下角為白色，房屋取該處，等於沒有貼圖。
-  const parts = [], tile = new THREE.Color('#d9743f').toArray(), paper = [.027, .975];
+  const parts = [], paper = [.027, .975];
   const even = (g, name, value) => { const n = g.attributes.position.count, k = value.length, a = new Float32Array(n * k); for (let i = 0; i < a.length; i++) a[i] = value[i % k]; g.setAttribute(name, new THREE.BufferAttribute(a, k)); };
-  for (const mesh of house.finish('倒影').children) {
-    const g = mesh.geometry;
-    if (!g.attributes.color) even(g, 'color', tile);
-    if (!g.attributes.glow) even(g, 'glow', [0, 0, 0]);
-    g.deleteAttribute('finish');
-    even(g, 'uv', paper);
-    parts.push(g);
-  }
+  villa.deleteAttribute('finish'); even(villa, 'uv', paper); parts.push(villa);
   for (const [x, z] of lamps) {
     const g = new THREE.BoxGeometry(.34, .36, .34).toNonIndexed().translate(x, WALK + 2.95, z);
     even(g, 'color', [.9, .85, .7]); even(g, 'glow', new THREE.Color('#ffb066').multiplyScalar(6).toArray()); even(g, 'uv', paper);
@@ -397,7 +392,9 @@ export async function build(kit) {
       if (!still) windClock.value = elapsed;
       plants.update(eye.set(camera.position.x - kit.TX, camera.position.y, camera.position.z - kit.TZ));
       pool.update(dt, camera);
+      mansion.update(dt, elapsed, eye.x, eye.y, eye.z);
     },
+    mansion,
   };
 }
 
