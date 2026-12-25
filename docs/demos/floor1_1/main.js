@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { AREAS, buildWorld } from './world.js?v=9';
 import { createKit } from './kit.js?v=4';
-import { createLight } from './light.js?v=3';
-import { createFilm } from './film.js?v=4';
+import { createLight } from './light.js?v=4';
+import { createFilm } from './film.js?v=5';
 import { createWalk } from './walk.js?v=4';
 import { createRooms } from './rooms.js?v=2';
-import { createTerrain } from './terrain.js?v=4';
+import { createTerrain } from './terrain.js?v=5';
 import { createPlay } from './play/core.js?v=2';
 import { createUi } from './play/ui.js?v=4';
-import { createJourney } from './play/journey.js?v=1';
+import { createJourney } from './play/journey.js?v=2';
+import { rehearse } from './areas/fine-skin.js?v=2';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const plan = await (await fetch('./layout.json?v=1')).json();
@@ -167,15 +168,32 @@ $('blocks').onclick = () => {
 let loud = false;
 $('sound').onclick = () => { loud = !loud; press('sound', loud); areas.life?.sound?.enable(loud); canvas.focus(); };
 // 需時較長的著色器可在建模前先開始編譯
-kit.warm = group => { light.dress(group); return film.compile(group, scene, camera); };
-const ready = Promise.all(chosen.map(async name => {
+const compile = async group => { await light.sky; return film.compile(group, scene, camera); };
+kit.warm = group => { light.dress(group); return compile(group); };
+// 只編譯，不改材質。遲來的模型先等著色器在背景編譯好才加入場景，否則第一次繪製會停住幾秒
+kit.compile = compile;
+// 起點附近遲來的模型在這裡登記，near 等它們一起完成
+const late = [];
+kit.wait = promise => { late.push(Promise.race([promise, new Promise(go => setTimeout(go, 12000))])); return promise; };   // 最多等 12 秒，背景執行緒出錯也不會卡住
+// 先取齊各區程式碼，再同時開始編譯和建造。編譯會佔滿處理器，與下載同時進行時，本機的簡單伺服器會拒絕連線，整區便會缺失
+const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=17`)])), fetched = Promise.allSettled(code.values());
+fetched.then(() => {
+  if (['houses', 'fine', 'garden'].some(a => chosen.includes(a))) { const { lit, plain } = rehearse(kit); kit.warm(lit).catch(() => {}); kit.compile(plain).catch(() => {}); }
+});
+// 先建城內，玩家站在廣場看到的都在這裡。店鋪由背景執行緒建造，所以最先交出。城內各區建好、著色器仍在編譯時，才開始建城外
+const TOWNSFOLK = ['fine', ...TOWN, 'folk', 'quests'], first = [...new Set(TOWNSFOLK)].filter(a => chosen.includes(a)), rest = chosen.filter(a => !TOWNSFOLK.includes(a));
+let left = first.length, open; const built = new Promise(go => { open = go; if (!left) go(); });
+async function load(name) {
+  let counted = !first.includes(name);
+  const count = () => { if (!counted) { counted = true; if (!--left) open(); } };
   try {
-    const module = await import(`./areas/${name}.js?v=16`), made = await module.build(kit);
+    const module = await fetched.then(() => code.get(name)), made = await module.build(kit);
+    count();
     if (!made?.group) return;
     made.group.name = name;
     light.dress(made.group);
     // 先在背景編譯著色器，加入場景時才不會停頓
-    await film.compile(made.group, scene, camera);
+    await compile(made.group);
     scene.add(made.group);
     areas[name] = made;
     // 城外的區以世界座標交出 solids，標明 world:true
@@ -184,11 +202,22 @@ const ready = Promise.all(chosen.map(async name => {
     if (made.rooms) rooms.add(made.world ? made.rooms.map(r => ({ ...r, x:r.x - TX, z:r.z - TZ, lights:r.lights?.map(l => ({ ...l, x:l.x - TX, z:l.z - TZ })) })) : made.rooms);
     if (made.sound) { $('sound').hidden = false; if (loud) made.sound.enable(true); }
     swap();
-  } catch (error) { console.error(`[${name}]`, error); }
-})).then(() => {
+  } catch (error) { console.error(`[${name}]`, error); } finally { count(); }
+}
+// 天光遮蔽由上方畫一次全鎮得出，最遠只看 53 公尺，城外後來加入的區不影響廣場
+const settle = () => { light.paintLamps(); swap(true); light.survey(areas); swap(); };
+// near：起點附近齊備，可以開始走動。ready：全層齊備
+const near = Promise.all(first.map(load)).then(() => Promise.all(late)).then(() => { settle(); journey.near(); });
+// 主執行緒有空時也先建一區，不必等城內全部建好
+const outer = (async () => {
+  const jobs = [], spare = () => new Promise(go => globalThis.requestIdleCallback ? requestIdleCallback(go) : 0);
+  for (const name of rest) { await Promise.race([built, spare()]); jobs.push(load(name)); }
+  return Promise.all(jobs);
+})();
+const ready = Promise.all([near, outer]).then(() => {
   // 動物避開路旁的圍欄、營地和遺跡
   if (areas.beasts?.ground) for (const s of areas.wayside?.solids ?? []) if (s.kind !== 'ramp') areas.beasts.ground.block(s.x, s.z, s.r ?? Math.min(6, Math.hypot(s.w, s.d) / 2));
-  light.paintLamps(); swap(true); light.survey(areas); swap(); journey.ready(); });
+  if (rest.length) settle(); journey.ready(); });
 
 // ---- 畫質。detail 為細節距離的倍數，pixels 為繪圖像素上限，shadow 為陰影圖邊長。
 const QUALITY = {
@@ -324,6 +353,8 @@ journey = createJourney({ kit, play, ui, walk, off:query.get('start') === 'fly',
 } });
 if (innerWidth <= 760) $('perf').click();
 canvas.focus();
+// 第一幅要用的著色器一次全部送出，同時編譯；逐支等候需時約半秒
+film.prepare(); film.compile(scene, scene, camera).catch(() => {});
 renderer.setAnimationLoop(frame);
 // 測試用
-globalThis.floor1_1 = { play, terrain, THREE, scene, areas, ready, kit, walk, rooms, setQuality, setHour, light, film, camera, setFlying, journey, lens(fov) { journey.stop(); lens(fov); }, aim(heading, tilt) { journey.stop(); yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };
+globalThis.floor1_1 = { play, terrain, THREE, scene, areas, near, ready, kit, walk, rooms, setQuality, setHour, light, film, camera, setFlying, journey, lens(fov) { journey.stop(); lens(fov); }, aim(heading, tilt) { journey.stop(); yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };

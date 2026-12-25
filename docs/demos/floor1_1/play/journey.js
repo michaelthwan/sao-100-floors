@@ -102,6 +102,11 @@ export function createJourney({ kit, play, ui, walk, view, plaza, off = false })
     get mode() { return mode; },
     // 其他操作接手鏡頭時呼叫，例如地點選單和飛行
     stop:free,
+    // 城內各區載入完成。上次停在城內的玩家可立即開始，其餘的人等 ready
+    near() {
+      if (mode === 'back' && Math.hypot(kept.x - kit.TX, kept.z - kit.TZ) < kit.R - 60) { free(); loaded = true; if (!safe(kept)) { atPlaza(); play.notice('上次的位置已走不到，先回到轉移門廣場'); } }
+      else if (mode === 'wide') title.lastChild.textContent = touch ? '起點已備妥，輕觸即可開始' : '起點已備妥，按任意鍵即可開始';
+    },
     // 各區載入完成。此後才有碰撞，可以核對舊位置
     ready() {
       loaded = true;

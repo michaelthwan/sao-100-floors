@@ -72,6 +72,13 @@ function dither(m, fade, key) {
 }
 // 每個 kit 只載入一次貼圖。skins(kit).make(材質名, 室內, fade) 傳回新的材質
 const shelf = new WeakMap();
+// 店鋪、旅館和別墅的著色器最慢，載入一開始就在背景編譯。lit 為接上全鎮光照的一套，plain 為旅館外觀所用的原樣
+export function rehearse(kit) {
+  const skin = skins(kit), dummy = new THREE.BufferGeometry();
+  for (const [name, n] of Object.entries({ position:3, normal:3, uv:2, color:3, dat:4, ex:3, rel:4 })) dummy.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * 3), n));
+  const set = () => new THREE.Group().add(...['plaster', 'stone', 'tile', 'paint', 'wood', 'iron', 'plain', 'leaf', 'glass'].map(kind => new THREE.Mesh(dummy, skin.make(kind))));
+  return { lit:set(), plain:set() };
+}
 export function skins(kit) { if (!shelf.has(kit)) shelf.set(kit, create(kit)); return shelf.get(kit); }
 function create(kit) {
   const R = relief(THREE, kit.renderer);
@@ -103,7 +110,8 @@ function create(kit) {
           vec3 L=vec3(1.,.54,.21)*ly*uLamp*uLamp*.95+vec3(1.,.52,.24)*max(vEx.y,0.)*fl*FIRE+vec3(1.,.93,.80)*max(vEx.x,0.)*uDay*7.; reflectedLight.indirectDiffuse+=diffuseColor.rgb*L*mix(.45,1.,ao); }`);
       R.dress(s);
     };
-    return dither(m, fade, name + (inside ? 1 : 0) + R.key);
+    // 室內和室外的程式碼相同，只有 uIn 的數值不同，共用一支程式。這些程式每支要編譯一至四秒
+    return dither(m, fade, name + R.key);
   };
   const glow = () => { const m = new THREE.MeshBasicMaterial({ transparent:true, opacity:.96, side:THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uLamp = kit.lamp; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform float uLamp;').replace('#include <color_fragment>', 'float d=length((vec2(fract(vG.x*6.),vG.y)-vec2(.5,.42))*vec2(.7,1.)); float k=.25+.75*uLamp; diffuseColor.rgb=mix(vec3(4.2,2.3,.75),vec3(1.05,.34,.05),smoothstep(.02,.55,d))*k;'); }; return m; };
   // 鉛條玻璃：每格菱形亮度不同。鉛條也畫在玻璃上，中、遠級沒有立體鉛條時仍看得到

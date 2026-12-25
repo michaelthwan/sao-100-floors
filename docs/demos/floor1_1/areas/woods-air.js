@@ -1,8 +1,8 @@
 // 林中的小徑、日光光束和夜裡的螢火。共三次繪製，只在樹林附近顯示。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=2';
+import { useGround } from './terrain-colour.js?v=3';
 import { trailMaterial } from './terrain-detail.js?v=1';
-import { TRAILS, GLADES } from './woods-plan.js?v=2';
+import { TRAILS, GLADES } from './woods-plan.js?v=3';
 
 const { hypot, sin, cos, PI, min, max } = Math;
 

@@ -74,11 +74,22 @@ export function createTerrain(plan) {
     const top = min(88, (a + b) * .27), t = n * 2.4;
     return [[x, z, a, b, top, n], [x + cos(t) * a * .42, z + sin(t) * b * .42, a * .6, b * .6, top * .66, n + .3], [x - cos(t + .7) * a * .45, z - sin(t + .7) * b * .45, a * .55, b * .55, top * .55, n + .6]];
   });
+  // 每格 64 公尺，只記住可能到達該格的山峰。大部分地方一座也沒有
+  const GRID = 64, WIDE = 64, near = new Array(WIDE * WIDE), every = new Float64Array(peaks.flat());
+  function around(x, z) {
+    const i = floor(x / GRID) + WIDE / 2, j = floor(z / GRID) + WIDE / 2;
+    if (!(i >= 0 && j >= 0 && i < WIDE && j < WIDE)) return every;
+    return near[j * WIDE + i] ??= new Float64Array(peaks.filter(([u, v, a, b]) => {
+      const cx = (i - WIDE / 2 + .5) * GRID, cz = (j - WIDE / 2 + .5) * GRID, gap = GRID / 2 + .01;
+      return hypot(max(0, abs(cx - u) - gap) / a, max(0, abs(cz - v) - gap) / b) <= 1.33;
+    }).flat());
+  }
   function mountain(x, z) {
     let h = 0;
-    for (const [u, v, a, b, top, n] of peaks) {
-      const p = (x - u) / a; if (p > 1.35 || p < -1.35) continue;
-      const q = (z - v) / b, r = sqrt(p * p + q * q);
+    const list = around(x, z);
+    for (let o = 0; o < list.length; o += 6) {
+      const a = list[o + 2], b = list[o + 3], top = list[o + 4], n = list[o + 5], p = (x - list[o]) / a; if (p > 1.35 || p < -1.35) continue;
+      const q = (z - list[o + 1]) / b, r = sqrt(p * p + q * q);
       // k 不小於 r / 1.32，用上限先略去不會更高的峰
       if (r > 1.3201 || top * (1 - r / 1.32) < h - 1e-9) continue;
       const on = r > 1e-3, spur = 1 - abs(2 * noise((on ? p / r : 1) * 2.4 + n * 9.1 + 40, (on ? q / r : 0) * 2.4 + 40) - 1), k = r / (1.02 + .3 * spur);

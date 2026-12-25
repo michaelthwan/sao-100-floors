@@ -15,8 +15,7 @@ import { crowns } from './horunka-crown.js?v=1';
 import { stepped } from './tolbana-lod.js?v=1';
 import { flame } from './inn-kit.js?v=6';
 import { flock } from './hamlets-beasts.js?v=2';
-import { villagers } from './villagers.js?v=1';
-import { idle } from './horunka-idle.js?v=1';
+import { villagers } from './villagers.js?v=2';
 
 const { sin, cos, PI, hypot, max, min, abs } = Math;
 // 雜項分區塊收集，再由 tolbana-lod.js 切成小格。[中心 x, z, 半寬, 半深]
@@ -24,7 +23,6 @@ const PARTS = [[-34, -58, 32, 50], [30, -58, 32, 50], [-34, 12, 32, 22], [30, 12
 const rest = () => new Promise(done => setTimeout(done));
 
 export async function build(kit) {
-  await idle();
   const [OX, OY, OZ] = ORIGIN, group = new THREE.Group(), clock = { value:0 }; group.position.set(OX, OY, OZ);
   const g = (x, z) => kit.height(x + OX, z + OZ) - OY, solids = [], lamps = [], tops = [], tufts = [];
   const makers = PARTS.map((p, i) => maker(kit.randomizer(3300 + i * 17)));

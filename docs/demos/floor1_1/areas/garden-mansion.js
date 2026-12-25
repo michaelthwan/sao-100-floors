@@ -1,7 +1,7 @@
 // 水池別墅。外形寫在 garden-villa.js，這裡負責三個級數的建造和換級。
 // 遠級併入花園的大網格，不加繪製次數，並供倒影和陰影使用。走近才換上中、近級的精細網格。
 import * as THREE from 'three';
-import { skins } from './fine-skin.js';
+import { skins } from './fine-skin.js?v=2';
 
 const { PI, min, max, abs, hypot, pow } = Math;
 const W = 6.45, D = 4, F = .45, NEAR = 24, MIDDLE = 105, FETCH = 150, FADE = .6;
@@ -12,11 +12,11 @@ const url = new URL('./garden-villa.js', import.meta.url).href;
 // 一條背景執行緒，逐級建造。開不到執行緒時改在主執行緒做
 let worker, tail = Promise.resolve();
 const make = job => new Promise((ok, bad) => {
-  worker ??= new Worker(new URL('./fine-work.js', import.meta.url), { type:'module' });
+  worker ??= new Worker(new URL('./fine-work.js?v=1', import.meta.url), { type:'module' });
   worker.onmessage = ({ data }) => data.error ? bad(new Error(data.error)) : ok(data);
   worker.onerror = e => bad(new Error(e.message || '背景執行緒停止'));
   worker.postMessage(job);
-}).catch(async () => { worker = null; return (await import('./fine-work.js')).make(job); });
+}).catch(async () => { worker = null; return (await import('./fine-work.js?v=1')).make(job); });
 const ask = level => tail = tail.catch(() => {}).then(() => make({ url, level, room:false })).then(o => o.outside);
 // 載入花園時先叫，和其他工作同時進行
 export const draft = () => ask(3);

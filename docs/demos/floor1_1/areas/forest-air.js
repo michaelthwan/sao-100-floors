@@ -1,9 +1,9 @@
 // 深林的氣氛：小徑、日光光束和夜裡的螢火。只在附近顯示，最多三次繪製。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=2';
+import { useGround } from './terrain-colour.js?v=3';
 import { trailMaterial } from './terrain-detail.js?v=1';
-import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=2';
-import { HOLES } from './forest-shapes.js?v=4';
+import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=3';
+import { HOLES } from './forest-shapes.js?v=5';
 
 const { hypot, sin, cos, PI, min, max, abs, sqrt } = Math;
 

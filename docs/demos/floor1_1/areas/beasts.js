@@ -18,7 +18,7 @@ export async function build(kit) {
   group.add(wild);
   const ground = createGround(kit);
   // 樹和石的位置由樹林區計算，種子固定，兩邊結果相同
-  try { const plan = (await import('./woods-plan.js?v=2')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
+  try { const plan = (await import('./woods-plan.js?v=3')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
 
   // ---- 野豬和狼。每種有近、遠兩個網格
   const m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), big = new THREE.Vector3(), v = new THREE.Vector3(), hidden = new THREE.Vector3();

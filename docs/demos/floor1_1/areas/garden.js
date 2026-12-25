@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 import { createPlanting } from './garden-trees.js?v=9';
 import { createPool, LEVEL } from './garden-water.js?v=4';
-import { buildSteps, draft, farShape, fineMansion } from './garden-mansion.js?v=5';
+import { buildSteps, draft, farShape, fineMansion } from './garden-mansion.js?v=6';
 
 import { glowInto, palette } from './garden-paint.js?v=1';
 import { gardenSolids } from './garden-solids.js?v=2';

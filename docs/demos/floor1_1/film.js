@@ -1,6 +1,6 @@
 // 畫面後製。場景先畫到高動態範圍的底片，再加接觸陰影、空氣透視、光暈、光束和調色。
 import * as THREE from 'three';
-import { airGLSL } from './light.js?v=3';
+import { airGLSL } from './light.js?v=4';
 
 export function createFilm(renderer, light) {
   const type = THREE.HalfFloatType, target = (w, h, more) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer:false, ...more });
@@ -135,6 +135,12 @@ export function createFilm(renderer, light) {
       const wait = renderer.compileAsync(group, camera, world);
       renderer.setRenderTarget(null);
       return wait;
+    },
+    // 後製各步的著色器同時送出編譯
+    prepare() {
+      const send = (into, ...list) => { renderer.setRenderTarget(into); for (const m of list) { plane.material = m; renderer.compile(scene, lens); } };
+      send(shade, contact, bright, smear, grade); send(null, grade, streak);
+      renderer.setRenderTarget(null);
     },
     quality(name) { samples = name === '流暢' ? 2 : 4; grade.uniforms.contactOn.value = name === '流暢' ? 0 : 1; },
     // 快門時間佔一幀（以每秒 60 幀計）的倍數，0 為關閉，可大於 1

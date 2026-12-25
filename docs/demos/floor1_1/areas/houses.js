@@ -6,7 +6,7 @@ import { CHUNK, PARTS, PLAIN, flatHouse, gableHouse, pool } from './houses-shape
 import { detail, bodyDepth, bodySkin, partDepth, partSkin, partTable, shapeTable, volumeTable } from './houses-skin.js?v=9';
 import { EXTRA, FINE, NEARER } from './houses-fine.js?v=8';
 import { ground, measure } from './houses-ground.js?v=6';
-import { buildInn } from './inn.js?v=6';
+import { buildInn } from './inn.js?v=7';
 import { lands, onShadow } from './shadow-pass.js?v=1';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
 

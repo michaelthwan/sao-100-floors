@@ -8,13 +8,11 @@ import { HALL, LAND, SEAL, hall, plate } from './labyrinth-hall.js?v=2';
 import { CAMP, camp, plaza } from './labyrinth-plaza.js?v=2';
 import { fireworks, towerSkin } from './labyrinth-skin.js?v=4';
 import { makeMaterial } from './wayside-kit.js?v=2';
-import { idle } from './horunka-idle.js?v=1';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const BLUE = '#3f9cff', AMBER = '#ff9a48';
 
 export async function build(kit) {
-  await idle();
   const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE, solids = [];
   group.name = 'labyrinth'; group.position.set(CX, 0, CZ);
   const box = (x, z, w, d, y0, y1, turn = 0) => solids.push({ kind:'box', x, z, w, d, turn, y0, y1 });

@@ -2,10 +2,11 @@
 // 遠級在載入時建好；中、近級和室內在走近時由背景執行緒建造，畫面不會停頓。
 // 加一間店：照 fine-bakery.js 寫一個檔，匯出 info 和 model(level, withRoom)，再在 fine-plots.js 打開該地塊。
 import * as THREE from 'three';
-import { skins } from './fine-skin.js';
+import { skins } from './fine-skin.js?v=2';
 import { SHOPS } from './fine-plots.js';
 
 const { sin, cos, hypot, max, abs, min, PI } = Math;
+const START = [8, 1.7, -74];   // 玩家到達的位置，鎮座標
 const NEAR = 26, MIDDLE = 85, FETCH = 150, ROOM = 18, FADE = .5;
 const SOLID = ['stone', 'plaster', 'wood', 'paint', 'tile', 'iron', 'plain', 'leaf'];
 const PARTS = { far:[...SOLID, 'glass', 'glow'], middle:[...SOLID, 'glass', 'glow', 'flame'], near:[...SOLID, 'glass', 'glow', 'flame'], inside:[...SOLID, 'pane', 'flame', 'fire'] };
@@ -19,19 +20,22 @@ function geometry(pack) {
   return g;
 }
 
-// 一條背景執行緒，逐件處理。開不到執行緒時改在主執行緒做
+// 三條背景執行緒，按次序派件。工作即時交出，不必等主執行緒有空才交下一件。開不到執行緒時改在主執行緒做
 function bench() {
-  let worker, tail = Promise.resolve();
-  const run = async job => {
-    if (worker === undefined) try { worker = new Worker(new URL('./fine-work.js', import.meta.url), { type:'module' }); } catch { worker = null; }
-    if (!worker) return (await import('./fine-work.js')).make(job);
-    return new Promise((ok, bad) => {
-      worker.onmessage = ({ data }) => data.error ? bad(new Error(data.error)) : ok(data);
-      worker.onerror = e => { worker = null; bad(new Error(e.message || '背景執行緒停止')); };
-      worker.postMessage(job);
-    }).catch(async error => { if (worker) throw error; return (await import('./fine-work.js')).make(job); });
+  let staff, count = 0, tail = Promise.resolve();
+  const waiting = new Map(), here = job => tail = tail.catch(() => {}).then(async () => (await import('./fine-work.js?v=1')).make(job));
+  const fail = () => { for (const w of staff ?? []) w.terminate(); staff = null; const left = [...waiting.values()]; waiting.clear(); for (const w of left) here(w.job).then(w.ok, w.bad); };
+  const hire = () => {
+    const worker = new Worker(new URL('./fine-work.js?v=1', import.meta.url), { type:'module' });
+    worker.onmessage = ({ data }) => { const w = waiting.get(data.id); waiting.delete(data.id); if (data.error) w?.bad(new Error(data.error)); else w?.ok(data); };
+    worker.onerror = fail;
+    return worker;
   };
-  return job => tail = tail.catch(() => {}).then(() => run(job));
+  return job => {
+    if (staff === undefined) try { staff = Array.from({ length:(navigator.hardwareConcurrency ?? 4) > 4 ? 3 : 1 }, hire); } catch { staff = null; }
+    if (!staff) return here(job);
+    return new Promise((ok, bad) => { const id = count++; waiting.set(id, { job, ok, bad }); staff[id % staff.length].postMessage({ ...job, id }); });
+  };
 }
 
 // 網格逐件送上顯示卡，每幀一件，換級時才不會停頓。畫在 1 像素的暗處，不出現在畫面
@@ -40,6 +44,7 @@ function porter(renderer) {
   box.frustumCulled = false; scene.add(box);
   return {
     send:list => new Promise(ok => { list.forEach((geometry, i) => queue.push({ geometry, done:i === list.length - 1 ? ok : null })); if (!list.length) ok(); }),
+    get length() { return queue.length; },
     step() {
       const job = queue.shift(); if (!job) return;
       const was = renderer.getRenderTarget(), { start, count } = job.geometry.drawRange;
@@ -105,7 +110,10 @@ async function shop(kit, spot, ask, freight) {
   // 灰泥的著色器要編譯三秒以上，趁背景執行緒建模時先開始
   kit.warm?.(group).catch(() => {});
   // 遠級連同碰撞和提燈位置，載入時就要齊備
-  const first = await request('far');
+  const far = request('far');
+  // 由到達位置看得見的店鋪，中級緊接遠級交給背景執行緒
+  if (hypot(spot.x - START[0], spot.z - START[2]) < FETCH) setTimeout(() => request('middle').catch(() => {}));
+  const first = await far;
   Object.assign(sets.far, { amount:1 }); sets.far.group.visible = true; for (const f of sets.far.fades) f.value = 1;
   const solids = first.solids.map(o => { const [x, z] = town(o.x, o.z), lift = spot.y ?? 0; return { ...o, x, z, turn:(o.turn ?? 0) + spot.turn, y0:o.y0 + lift, y1:o.y1 + lift }; });
   for (const [x, y, z, power] of first.lanterns) kit.addLamp(...town(x, z), { y, radius:7, power:power * .6, color:'#ffa552' });
@@ -142,7 +150,7 @@ async function shop(kit, spot, ask, freight) {
     // 人在室內時，看不到的屋頂和花葉不畫
     if (within) for (const kind of ['tile', 'leaf', 'plaster']) sets.near.meshes[kind].visible = false;
     // 頭幾幀用空網格把每種材質畫一次。顯示卡到第一次繪製才編譯，留到入店時會停頓
-    if (warm > 0) { warm--; for (const set of Object.values(sets)) if (!set.ready) { set.group.visible = warm > 0; for (const mesh of Object.values(set.meshes)) { mesh.visible = true; mesh.frustumCulled = warm < 1; } } }
+    if (warm > 0) { warm--; for (const set of Object.values(sets)) { if (!set.ready) { set.group.visible = warm > 0; for (const mesh of Object.values(set.meshes)) mesh.visible = true; } for (const mesh of Object.values(set.meshes)) mesh.frustumCulled = warm < 1 || set.ready; } }
     const pane = sets.inside.meshes.pane; pane?.material.color.copy(kit.daylight.value).multiplyScalar(.12 + 2 * (1 - kit.lamp.value));
   }
   const report = error => { console.warn(`[fine] ${info.name}`, error); };
@@ -156,12 +164,19 @@ export async function build(kit) {
   const group = kit.townGroup(), ask = bench(), freight = porter(kit.renderer);
   const shops = (await Promise.all(SHOPS.map(spot => shop(kit, spot, ask, freight).catch(error => { console.error(`[fine] ${spot.file}`, error); return null; })))).filter(Boolean);
   group.add(...shops.map(o => o.group));
+  // 到達的一刻，廣場看得見的店鋪已是中級，浮雕圖集也已建好，玩家不會看到它們變樣
+  let early = true, was = [1e6, 0, 0];
+  kit.wait?.(Promise.all([skins(kit).carve(), ...shops.filter(o => o.gapTo(...START) < FETCH).map(o => o.request('middle'))]).catch(error => console.warn('[fine]', error)).finally(() => { early = false; }));
   return {
     group, shops, solids:shops.flatMap(o => o.solids), rooms:shops.map(o => o.room),
     // 只有最近的一間用近級，其餘最多中級，幾間店相鄰時也守住預算
     update(dt, elapsed, camera) {
-      freight.step();
+      // 平時每幀送一件。載入時每秒只畫十幅，所以一幀多送幾件
+      const began = performance.now(); do freight.step(); while (early && freight.length && performance.now() - began < 8);
       const at = [camera.position.x - group.position.x, camera.position.y, camera.position.z - group.position.z];
+      // 瞬移之後直接用合適的級數，不淡入，玩家到達時不會看到店鋪變樣
+      if (hypot(at[0] - was[0], at[2] - was[2]) > 20) dt = 0;
+      was = at;
       let first = null, least = Infinity;
       for (const o of shops) { const gap = o.gapTo(...at); if (gap < least) { least = gap; first = o; } }
       for (const o of shops) o.update(dt, elapsed, ...at, o === first);

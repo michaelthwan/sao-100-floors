@@ -16,7 +16,7 @@ function noise(x, z) {
 
 // 其他區的配置只用來避開，讀不到時照常鋪草
 async function others(plan) {
-  const [way, village, woods] = await Promise.all(['./wayside-spots.js?v=1', './horunka-plan.js?v=2', './woods-plan.js?v=2'].map(f => import(f).catch(() => null)));
+  const [way, village, woods] = await Promise.all(['./wayside-spots.js?v=1', './horunka-plan.js?v=2', './woods-plan.js?v=3'].map(f => import(f).catch(() => null)));
   return { spots:(way?.bare ?? way?.keep)?.(plan) ?? [], village:village?.HOUSES && village.toRect ? village : null, trail:woods?.trail ?? null };
 }
 

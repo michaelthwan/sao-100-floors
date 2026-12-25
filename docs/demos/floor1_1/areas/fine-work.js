@@ -11,8 +11,11 @@ export async function make({ url, level, room }) {
   return { level, outside:sides[0].filter(b => b.name !== 'pane').map(b => b.pack()), inside:level < 2 ? sides[1].map(b => b.pack()) : [], solids:made.solids, lanterns:made.lists.lanterns, ms:Math.round(performance.now() - began) };
 }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  onmessage = async ({ data }) => {
-    try { const out = await make(data), list = [...out.outside, ...out.inside].flatMap(b => Object.values(b).filter(v => v.buffer).map(v => v.buffer)); postMessage(out, list); }
-    catch (error) { postMessage({ error:String(error?.stack ?? error) }); }
+  // 逐件做完才做下一件。id 原樣交回，讓對方認出是哪一件
+  let tail = Promise.resolve();
+  onmessage = ({ data }) => { tail = tail.then(() => work(data)); };
+  const work = async data => {
+    try { const out = await make(data), list = [...out.outside, ...out.inside].flatMap(b => Object.values(b).filter(v => v.buffer).map(v => v.buffer)); postMessage({ ...out, id:data.id }, list); }
+    catch (error) { postMessage({ id:data.id, error:String(error?.stack ?? error) }); }
   };
 }

@@ -2,10 +2,10 @@
 // 位置由座標的雜湊決定，每 8 公尺一塊，只算鏡頭附近的塊。兩次繪製。
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { useGround } from './terrain-colour.js?v=2';
+import { useGround } from './terrain-colour.js?v=3';
 import { TRAILS as SHORE } from './water-plan.js?v=2';
-import { TRAILS as WOODS } from './forest-plan.js?v=2';
-import { along } from '../terrain.js?v=4';
+import { TRAILS as WOODS } from './forest-plan.js?v=3';
+import { along } from '../terrain.js?v=5';
 
 const { floor, hypot, sin, cos, PI, min, max, imul, abs } = Math, TILE = 8, REACH = 30, TRIES = 74;
 const LAWNS = [[876, 1188, 40]];   // 沒有長草的草坪：雲瀑台下。[x, z, 半徑]

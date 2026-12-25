@@ -9,14 +9,12 @@ import { away } from './houses-away.js?v=1';
 import { sails, yard } from './horunka-yard.js?v=2';
 import { crowns } from './horunka-crown.js?v=1';
 import { IX, IZ, home } from './horunka-home.js?v=2';
-import { useGround } from './terrain-colour.js?v=2';
-import { idle } from './horunka-idle.js?v=1';
+import { useGround } from './terrain-colour.js?v=3';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const DOOR = [0, 1.35];   // 村屋正門：在東牆的位置、寬
 
 export async function build(kit) {
-  await idle();
   const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE;
   group.name = 'horunka'; group.position.set(CX, GROUND, CZ);
   const g = (x, z) => kit.height(x + CX, z + CZ) - GROUND;

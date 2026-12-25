@@ -111,11 +111,12 @@ export function createLight(renderer, scene, kit) {
   dome.renderOrder = -100; dome.frustumCulled = false;
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight();
   scene.add(dome, hemi, sun, sun.target);
+  let skyDone; const sky = new Promise(done => { skyDone = done; });
   new RGBELoader().load(new URL('../floor-001/textures/pbr/aincrad_sky_1k.hdr?v=1', import.meta.url).href, map => {
     const maker = new THREE.PMREMGenerator(renderer);
     scene.environment = maker.fromEquirectangular(map).texture;
-    map.dispose(); maker.dispose();
-  }, undefined, error => console.warn('環境圖未能載入', error));
+    map.dispose(); maker.dispose(); skyDone();
+  }, undefined, error => { console.warn('環境圖未能載入', error); skyDone(); });
 
   // ---- 時刻。太陽由東面升起，經北面，向西落下，主要建築的北面整天都有側光。
   const aim = new THREE.Vector3(), next = new THREE.Vector3(), tint = new THREE.Color();
@@ -245,7 +246,8 @@ export function createLight(renderer, scene, kit) {
     });
   }
   return {
-    sun, aim, film, uniforms, dress, survey, paintLamps, extra,
+    // 天空的反射貼圖載入後（或失敗後）完成。之前編譯的材質會因反射改變而要重新編譯
+    sky, sun, aim, film, uniforms, dress, survey, paintLamps, extra,
     setHour(h, now = false) { target = (h % 24 + 24) % 24; if (now) { kit.hour.value = target; apply(); } },
     // 回傳陽光方向是否改變，改變時要重畫陰影
     update(dt, elapsed, camera, drift = 0) {
