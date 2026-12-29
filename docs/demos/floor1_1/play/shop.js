@@ -1,11 +1,11 @@
 // 三間店的買賣。規則用共用商店核心，畫面為一個視窗。由對話選項打開。
 import { createShop } from '../../../shared/shop/shop.js';
-import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=2';
+import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=3';
 
 // sells 為出售的物品。buys 為收購的物品和基準價，實付一半
 const SHOPS = {
   mira:{ title:'米菈麵包店', sells:['black_bread', 'cream', 'milk'], buys:{} },
-  dorn:{ title:'多恩雜貨店', sells:['lantern', 'boots', 'black_bread'], buys:{ lantern:80, boots:150 } },
+  dorn:{ title:'多恩雜貨店', sells:['lantern', 'boots', 'black_bread'], buys:{ lantern:80, boots:150, boar_hide:24 } },
   selka:{ title:'賽爾卡藥草店', sells:['potion'], buys:{ herb:36, potion:30 } },
 };
 const WHY = { not_enough_col:'珂爾不足。', bag_full:'你已經有一件了。', not_enough_items:'你沒有這件物品。', key_item:'任務物品不能賣出。', out_of_stock:'已經賣完了。' };
@@ -78,7 +78,7 @@ export function createShops(kit) {
   start();
   play.on('reset', () => { start(); if (show) play.close(); });
   for (const name of ['col', 'bag']) play.on(name, () => show?.());
-  for (const who in SHOPS) play.topic(who, () => [{ label:'看看貨品', run:() => { open(who); } }]);
+  for (const who in SHOPS) play.topic(who, () => [{ label:'看看貨品', last:true, run:() => { open(who); } }]);
   return { open };
 }
-const UNIT = { black_bread:'個', cream:'罐', milk:'瓶', potion:'瓶', lantern:'盞', boots:'雙', herb:'株' };
+const UNIT = { black_bread:'個', cream:'罐', milk:'瓶', potion:'瓶', lantern:'盞', boots:'雙', herb:'株', boar_hide:'張' };

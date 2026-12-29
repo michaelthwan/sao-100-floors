@@ -26,7 +26,7 @@ export function createLands(kit, noise) {
   const roads = cut(Object.values(plan.roads)), river = cut([plan.river]);
   const gap = (s, x, z) => { const u = x - s[0], v = z - s[1], t = min(1, max(0, (u * s[2] + v * s[3]) / (s[2] * s[2] + s[3] * s[3]))); return hypot(u - s[2] * t, v - s[3] * t); };
   const nearest = (list, x, z, most) => { let d = most; for (const s of list) d = min(d, gap(s, x, z)); return d; };
-  const passes = [RIDGE.gap, RIDGE.ruins], straw = new THREE.Color('#c2ad68'), moss = new THREE.Color('#668f45'), lawn = new THREE.Color('#7db24a');
+  const passes = [RIDGE.gap, RIDGE.ruins], straw = new THREE.Color('#c2ad68'), moss = new THREE.Color('#668f45'), lawn = new THREE.Color('#7db24a'), deckGreen = new THREE.Color().setRGB(.150, .262, .050, THREE.LinearSRGBColorSpace);   // 與 tolbana-kit.js 的草地同色
 
   // ---- 其他區的 solids，按方塊分組。樹幹和高處的物件不算
   const blocks = new Map();
@@ -36,13 +36,14 @@ export function createLands(kit, noise) {
   // 樹林區的 dense 和 trail。疏密每 4 公尺取一點
   let woods = null, path = false;
   const thick = new Float32Array(25);
+  let decked = false;   // 托爾巴納交出地面遮罩後，高台上才長草
   function avoid(solids, extra = []) {
-    bare.push(...extra);
+    bare.push(...extra); decked ||= extra.some(f => f.deck);
     for (const s of solids) {
-      if (s.kind === 'drum' && s.r < .7 || s.y0 > T.height(s.x, s.z) + 1.2) continue;
+      if (s.kind === 'drum' && s.r < .7) continue;
       const w = s.kind === 'drum' ? s.r : s.w / 2, d = s.kind === 'drum' ? s.r : s.d / 2, r = hypot(w, d) + 1.5;
       if (!(r < 120)) continue;
-      const one = { x:s.x, z:s.z, w, d, round:s.kind === 'drum', c:cos(s.turn ?? 0), n:sin(s.turn ?? 0) };
+      const one = { low:s.y0, skip:null, x:s.x, z:s.z, w, d, round:s.kind === 'drum', c:cos(s.turn ?? 0), n:sin(s.turn ?? 0) };
       for (let j = floor((s.z - r) / TILE); j <= floor((s.z + r) / TILE); j++) for (let i = floor((s.x - r) / TILE); i <= floor((s.x + r) / TILE); i++) {
         const k = i + ',' + j; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(one);
       }
@@ -59,6 +60,11 @@ export function createLands(kit, noise) {
   function prepare(tx, tz) {
     const x = (tx + .5) * TILE, z = (tz + .5) * TILE;
     around = blocks.get(tx + ',' + tz) ?? null;
+    // 崖壁有四萬多個物件，只在首次鋪到這格草時查高度。所有相鄰格共用結果。
+    if (around) {
+      for (const o of around) if (o.skip === null) o.skip = o.low > T.height(o.x, o.z) + 1.2;
+      around = around.filter(o => !o.skip);
+    }
     R1 = roads.filter(s => gap(s, x, z) < 28); R2 = river.filter(s => gap(s, x, z) < 58);
     wet = T.wetland(x, z);
     if (woods) {
@@ -81,7 +87,7 @@ export function createLands(kit, noise) {
 
   // slope 為坡度（高差除以距離）。結果寫入 out：cover、tall、flower、dry、wood
   function sample(x, z, h, slope, out) {
-    out.cover = out.tall = out.flower = out.dry = out.wood = 0;
+    out.cover = out.tall = out.flower = out.dry = out.wood = out.deck = 0;
     const rough = noise(x / 3.1, z / 3.1), far = hypot(x, z);
     let c = smooth(R + 46, R + 56, hypot(x - TX, z - TZ) - 5 * rough) * (1 - smooth(edge - 7, edge, far + 5 * rough));
     if (c <= 0) return out;
@@ -118,7 +124,10 @@ export function createLands(kit, noise) {
     let forest = wood * (1 - high) * smooth(5, 18, road);
     for (const d of DECKS) {
       const e = (hypot((x - d.x) / d.a, (z - d.z) / d.b) - 1) * min(d.a, d.b);
-      c *= smooth(6, 9, e + 2 * rough); forest *= smooth(20, 70, e);
+      // 台面邊緣有圍牆和土坡，向內 3 公尺起才是村裡的短草
+      if (e < 0 && decked) { c *= smooth(-2, -4.5, e); tall = .10 + .16 * mid; flower *= .45; forest = 0; out.deck = 1; }
+      else c *= smooth(6, 9, e + 2 * rough);
+      forest *= smooth(20, 70, e);
     }
     // 林木越密，草越疏越短，蕨越多；空地回復草坡。小徑上不長
     let shade = .5;
@@ -157,6 +166,7 @@ export function createLands(kit, noise) {
 
   // 由地面色得出草色和長草程度。沙上的乾草不受裸土限制
   function dress(green, colour, out) {
+    if (out.deck) { colour.lerp(deckGreen, .8); return 1; }
     const rich = smooth(.12, .62, green), bare = 1 - green;
     if (out.dry > 0) colour.lerp(straw, .55 * out.dry);
     if (bare > 0) colour.lerp(out.wood > .5 ? moss : lawn, bare * (1 - out.dry));

@@ -1,21 +1,21 @@
 // 托爾巴納：兩座高台上的風車鎮。離迷宮塔最近，攻略會議在圓形劇場舉行。
 import * as THREE from 'three';
-import { BLOCK, groundMaps, groundSkin, maker, skin, spot, STONE } from './tolbana-kit.js?v=11';
+import { BLOCK, groundMaps, groundSkin, maker, skin, spot, STONE } from './tolbana-kit.js?v=15';
 import { DECKS, FOLD, HOUSES, MILLS, ORIGIN, SHEEP, SPOTS, SQUARE, edge } from './tolbana-plan.js?v=10';
-import { house, roofY } from './tolbana-house.js?v=11';
-import { walls } from './tolbana-wall.js?v=11';
-import { girth, hub, mill, sails } from './tolbana-mill.js?v=11';
-import { theatre } from './tolbana-stage.js?v=11';
-import { yard } from './tolbana-yard.js?v=11';
-import { water } from './tolbana-fountain.js?v=1';
-import { millroom, tavern } from './tolbana-inside.js?v=11';
-import { distant } from './tolbana-far.js?v=11';
-import { smoke } from './horunka-skin.js?v=3';
+import { house, roofY } from './tolbana-house.js?v=15';
+import { walls } from './tolbana-wall.js?v=15';
+import { girth, hub, mill, sails } from './tolbana-mill.js?v=15';
+import { theatre } from './tolbana-stage.js?v=15';
+import { yard } from './tolbana-yard.js?v=15';
+import { water } from './tolbana-fountain.js?v=5';
+import { millroom, tavern } from './tolbana-inside.js?v=15';
+import { distant } from './tolbana-far.js?v=15';
+import { smoke } from './horunka-skin.js?v=6';
 import { crowns } from './horunka-crown.js?v=1';
 import { stepped } from './tolbana-lod.js?v=1';
-import { flame } from './inn-kit.js?v=6';
-import { flock } from './hamlets-beasts.js?v=2';
-import { villagers } from './villagers.js?v=2';
+import { flame } from './inn-kit.js?v=7';
+import { flock } from './hamlets-beasts.js?v=3';
+import { villagers } from './villagers.js?v=9';
 
 const { sin, cos, PI, hypot, max, min, abs } = Math;
 // 雜項分區塊收集，再由 tolbana-lod.js 切成小格。[中心 x, z, 半寬, 半深]
@@ -54,7 +54,7 @@ export async function build(kit) {
   await rest();
 
   // ---- 材質和地面
-  const { map, lit } = groundMaps(SPOTS.plots, lamps), B = bar.h, mainMill = MILLS[0], windows = [[-3, 1.6, 4], [3.5, 1.6, 4], [-5.7, 1.6, -1.5], [-5.7, 1.6, 2]].map(([x, y, z]) => { const [a, b] = spot(B, x, z); return [a, y, b]; });
+  const { map, lit, bare:mask } = groundMaps(SPOTS.plots, lamps), B = bar.h, mainMill = MILLS[0], windows = [[-3, 1.6, 4], [3.5, 1.6, 4], [-5.7, 1.6, -1.5], [-5.7, 1.6, 2]].map(([x, y, z]) => { const [a, b] = spot(B, x, z); return [a, y, b]; });
   const look = skin(kit, clock, [...windows, [mainMill.x, 1.3, mainMill.z - 4.4], [mainMill.x + 3.6, 2, mainMill.z + 2]], lit);
   // 陰影深度略為後移，避免石面出現條紋
   const depth = new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:5, polygonOffsetUnits:6 });
@@ -104,5 +104,7 @@ export async function build(kit) {
     const a = hypot(x - B.x, z - B.z) < 26 && p.y < OY + 12, b = hypot(x - mainMill.x, z - mainMill.z) < 24 && p.y < OY + 12; inner.visible = a || b; barMesh.visible = flames.visible = a; millMesh.visible = b; if (a) fire.clock.value = calm.matches ? 3 : elapsed;
   }
   const world = solids.map(s => ({ ...s, x:s.x + OX, z:s.z + OZ, y0:s.y0 + OY, y1:s.y1 + OY }));
-  return { group, world:true, solids:world, rooms, movers:[...folk.movers, ...flockmates.movers], folk:folk.people, herd:flockmates.list, update, facts:{ near:shells.tris, cells:shells.cells, far:far.geometry.userData.steps[2] / 3, sail:sailSteps.map(v => v / 3), lamps:lamps.length, solids:solids.length } };
+  // 草由 meadow.js 鋪，這裡交出不長草的地方
+  const bare = Object.assign((x, z) => abs(x - OX - 43) > 132 || abs(z - OZ) > 132 ? 0 : mask(x - OX, z - OZ), { deck:true });
+  return { bare, group, world:true, solids:world, rooms, movers:[...folk.movers, ...flockmates.movers], folk:folk.people, herd:flockmates.list, update, facts:{ near:shells.tris, cells:shells.cells, far:far.geometry.userData.steps[2] / 3, sail:sailSteps.map(v => v / 3), lamps:lamps.length, solids:solids.length } };
 }

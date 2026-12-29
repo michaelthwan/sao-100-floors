@@ -9,7 +9,7 @@ export const LAND = FLOOR + 4, SEAL = { hw:4.4, spring:LAND + 7.5 };
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const under = { surf:CARVED, under:true };
 
-export function hall(m) {
+export function hall(m, leaf = m) {
   const { half, south, north, col, first, gap, count, spring, aisle } = HALL, vault = arch(0, col, spring, spring, 8).slice(1, -1), top = spring + col * Math.SQRT2;
   const deep = south - north, midZ = (south + north) / 2;
   // 地面：中央走道深色石帶，兩側大石板
@@ -62,13 +62,13 @@ export function hall(m) {
   for (let i = 0; i < 20; i++) m.block(0, FLOOR - .1, FLOOR + (i + 1) * .2, north, 127 - i * .5, 127 - i * .5 - .02, 15 - i * .02, 15 - i * .02, i % 5 === 4 ? TONE.warm : TONE.pale, { surf:CARVED });
   for (const s of [1, -1]) { m.block(s * 8.3, FLOOR - .1, LAND + .9, north, 118, 117.8, 1.8, 1.7, TONE.wall); m.block(s * 8.3, FLOOR - .1, FLOOR + 1.4, 117, 128.6, 128.4, 1.8, 1.7, TONE.wall); m.faces([[[s * 7.4, FLOOR + 1.4, 128.4], [s * 9.2, FLOOR + 1.4, 128.4], [s * 9.2, LAND + .9, 117.8], [s * 7.4, LAND + .9, 117.8]], [[s * 7.42, FLOOR, 128.4], [s * 7.42, FLOOR, 117.8], [s * 7.42, LAND + .9, 117.8], [s * 7.42, FLOOR + 1.4, 128.4]], [[s * 9.18, FLOOR, 128.4], [s * 9.18, FLOOR, 117.8], [s * 9.18, LAND + .9, 117.8], [s * 9.18, FLOOR + 1.4, 128.4]]], TONE.pale, { surf:CARVED }); }
   // 門：兩扇石門，刻有同心的迷宮紋
-  m.panel(seal, north - 1, '#46525f', { surf:CARVED }); m.band(arch(0, SEAL.hw + 1.2, LAND, SEAL.spring, 7), seal, north + .5, .6, TONE.pale); m.band(arch(0, SEAL.hw + 2.2, LAND, SEAL.spring, 7), arch(0, SEAL.hw + 1.2, LAND, SEAL.spring, 7), north + .25, .3, TONE.warm);
-  m.box(0, LAND + 6.6, north - .98, .16, 13.2, .08, TONE.deep, { surf:CARVED, extra:.9 });
-  const cy = LAND + 6.4, seam = (r0, r1, a0, a1) => { const n = 14, p = r => Array.from({ length:n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [r * sin(a), cy + r * cos(a)]; }); m.band(p(r1), p(r0), north - .9, 0, TONE.blue, { surf:RUNE, glow:2.1 }); };
+  leaf.panel(seal, north - 1, '#46525f', { surf:CARVED }); m.band(arch(0, SEAL.hw + 1.2, LAND, SEAL.spring, 7), seal, north + .5, .6, TONE.pale); m.band(arch(0, SEAL.hw + 2.2, LAND, SEAL.spring, 7), arch(0, SEAL.hw + 1.2, LAND, SEAL.spring, 7), north + .25, .3, TONE.warm);
+  leaf.box(0, LAND + 6.6, north - .98, .16, 13.2, .08, TONE.deep, { surf:CARVED, extra:.9 });
+  const cy = LAND + 6.4, seam = (r0, r1, a0, a1) => { const n = 14, p = r => Array.from({ length:n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [r * sin(a), cy + r * cos(a)]; }); leaf.band(p(r1), p(r0), north - .9, 0, TONE.blue, { surf:RUNE, glow:2.1 }); };
   [[.55, 0, TAU], [1.25, .5, 5.6], [1.95, 2.2, 7.9], [2.65, 3.9, 9.3], [3.35, 1.1, 6.9]].forEach(([r, a, b]) => seam(r, r + .11, a, b));
-  for (const [r, a] of [[1.0, .5], [1.7, 2.2], [2.4, 3.9], [3.1, 1.1]]) m.box(r * sin(a), cy + r * cos(a), north - .9, .11, .72, .04, TONE.blue, { surf:RUNE, glow:2.1, rz:-a });
+  for (const [r, a] of [[1.0, .5], [1.7, 2.2], [2.4, 3.9], [3.1, 1.1]]) leaf.box(r * sin(a), cy + r * cos(a), north - .9, .11, .72, .04, TONE.blue, { surf:RUNE, glow:2.1, rz:-a });
   // 門前橫著兩條鐵鏈
-  for (const s of [1, -1]) for (let i = 0; i < 27; i++) { const t = i / 26, x = -4.7 * s + 9.4 * s * t, y = LAND + 3 + 7 * t - 1.1 * sin(t * PI); m.add(new THREE.TorusGeometry(.25, .07, 4, 8).scale(1.25, .8, 1), '#3f4851', { surf:METAL, x, y, z:north + .32, rz:s * .62, rx:i % 2 ? PI / 2 : 0 }); }
+  for (const s of [1, -1]) for (let i = 0; i < 27; i++) { const t = i / 26, x = -4.7 * s + 9.4 * s * t, y = LAND + 3 + 7 * t - 1.1 * sin(t * PI); leaf.add(new THREE.TorusGeometry(.25, .07, 4, 8).scale(1.25, .8, 1), '#3f4851', { surf:METAL, x, y, z:north + .32, rz:s * .62, rx:i % 2 ? PI / 2 : 0 }); }
   // 名牌
   m.box(0, LAND + 16.3, north + .5, 11, 2.3, .7, TONE.warm, { surf:CARVED }); m.box(0, LAND + 16.3, north + .87, 10.4, 1.75, .06, '#33404d', { surf:CARVED });
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; m.rubble(s * m.spread(12, 17), FLOOR, m.spread(108, 152), m.spread(.25, .95), TONE.wall); }

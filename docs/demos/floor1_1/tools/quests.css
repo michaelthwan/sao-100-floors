@@ -1,0 +1,62 @@
+*{box-sizing:border-box}
+:root{--ink:#223c48;--dim:#586976;--rule:#d5dcda;--sea:#11665d;--blue:#295f93;--leaf:#e7f1ec;--branch:#91541c}
+body{margin:0;color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;background:#fcfdfa}
+button,select,input,.import{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:5px 9px}
+button:hover,.import:hover,select:hover{background:var(--leaf)}
+button:focus-visible,input:focus-visible,select:focus-visible,.import:focus-within{outline:2px solid var(--sea);outline-offset:-2px}
+header,form,#save:not([hidden]),nav,.legend{display:flex;align-items:center;gap:17px}
+header,form,#save{padding:10px max(2.4vw,16px);border-bottom:1px solid var(--rule)}
+h1{display:flex;align-items:center;gap:18px;font-size:26px;margin:0;letter-spacing:.06em}
+h1 small{font-size:16px;color:var(--sea);padding-right:16px;border-right:1px solid var(--rule)}
+header nav{margin-left:auto}
+#export,form button,#save button,.import{color:var(--blue);font-size:14px;font-weight:bold}
+#count,.legend,#save{font-size:14px;color:var(--dim)}
+nav{gap:12px}
+nav button{padding:7px 8px;border-bottom:3px solid transparent;font-weight:bold}
+nav [aria-pressed=true]{color:var(--sea);border-color:currentColor}
+form{font-size:14px;flex-wrap:wrap;gap:10px 20px;background:#f0f4f3}
+form label{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--dim)}
+select,input{color:var(--ink);border-bottom:1px solid #a5b5b2;padding:4px;min-width:86px}
+.search{flex:1}.search input{width:100%;cursor:text}
+.import{position:relative;overflow:hidden}.import input{position:absolute;inset:0;width:100%;opacity:0}
+main{display:grid;grid-template-columns:minmax(510px,1.2fr) minmax(380px,1fr);max-width:1600px;margin:auto}
+.tree,article{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;height:calc(100dvh - var(--head,120px));padding:0 max(1.9vw,18px) 24px}
+article{border-left:1px solid var(--rule);background:white}
+.legend{position:sticky;top:0;z-index:1;background:#fcfdfa;border-bottom:1px solid var(--rule);padding:14px 0;gap:24px}
+.legend>*:not(output):before{content:"";display:inline-block;width:10px;height:10px;background:var(--sea);transform:rotate(45deg);margin:0 10px 0 5px}
+.legend span:nth-child(2):before{background:none;border:2px solid #6686a2;border-radius:50%;width:8px;height:8px}
+.legend span:nth-child(3):before{content:"⑂";transform:none;color:var(--branch);background:none;font-size:20px;line-height:10px}
+output{margin-left:auto}
+#graph{position:relative;margin:6px 0}
+#graph svg{position:absolute;inset:0;pointer-events:none}
+.node{display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;column-gap:5px;line-height:1.4;position:absolute;padding:7px 9px 7px 27px;font-size:15px}
+.node[aria-current=true]{background:#e6f0ed;color:#104f48;box-shadow:inset -3px 0 var(--sea)}
+.node small{font-size:12.5px;color:var(--dim);grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.node strong{overflow-wrap:anywhere}.node em{font-size:12px;color:var(--dim);font-style:normal}
+.node:before{content:"";position:absolute;left:7px;width:9px;height:9px;border:2px solid #6488a6;background:#fcfdfa;border-radius:50%}
+.node.main:before{transform:rotate(45deg);background:var(--sea);border-color:var(--sea);border-radius:0;width:8px;height:8px}
+.node.dimmed{opacity:.46}.node.dimmed:hover{opacity:1}
+.node[data-status=已完成]:before{background:var(--sea);border-color:var(--sea)}
+.node[data-status=進行中]:before,.node[data-status=可接取]:before{border-color:var(--branch);background:#f4cc90}
+.node[data-status=未開放]:before,.node[data-status=等待中]:before{background:white;border-color:#95a0a5}
+.fork{color:var(--branch);font-size:12.5px;font-weight:normal}
+.node .fork{display:block;grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#summary{padding-top:20px}h2{font-size:24px;margin:0 0 4px;line-height:1.4}code{font-size:13px;color:var(--dim);font-weight:400;margin-left:14px}
+p{margin:6px 0 12px;overflow-wrap:anywhere}h3{font-size:16px;margin:15px 0 6px;color:var(--sea)}
+.meta,.link,.type{font-size:13px;color:var(--dim)}.link{color:var(--blue);padding:0 3px;border-bottom:1px solid #9eb3c6}
+#tabs{position:sticky;top:0;background:white;z-index:2;border-bottom:1px solid var(--rule);margin:10px 0}
+.step{display:grid;grid-template-columns:24px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.step>span{color:var(--sea);font-weight:bold}
+.choice,.info{padding:6px 10px;border-left:2px solid #c4a677;margin:7px 0;color:#75481d;background:#faf8f2}
+.info{color:var(--sea);border-color:var(--sea);background:#eef6f4}
+details{border-bottom:1px solid var(--rule);padding:8px 0}
+summary{cursor:pointer;color:var(--blue)}
+blockquote{margin:14px 0;font-size:20px;line-height:1.85;min-height:120px;padding:8px 0}
+.btn{display:block;color:var(--blue);border-bottom:1px solid var(--rule);padding:10px 6px;text-align:left;width:100%}
+.plan{position:relative;max-width:540px;margin:10px auto 16px;overflow:hidden}
+.plan img{width:100%;display:block}.plan b{position:absolute;transform:translate(-50%,-50%);border-radius:50%;min-width:22px;text-align:center;background:var(--blue);font-size:13px;color:white;box-shadow:0 0 0 2px white}
+.plan b:first-of-type{background:var(--sea)}
+@media(max-width:940px){
+header,form{gap:8px 12px;flex-wrap:wrap}#count{display:none}main{display:block}.tree,article{height:auto;padding:0 14px 16px}.tree{max-height:45dvh;overflow-y:auto}article{border:0;border-top:1px solid var(--rule)}.legend{padding:8px 0}.node{font-size:14px;padding-left:23px}.node small,.node .fork{font-size:12px}.node em{display:none}.node:before{left:6px}#summary{padding-top:10px}
+}
+@media(max-width:540px){h1{font-size:20px;gap:8px}h1 small{padding-right:8px;font-size:14px}header nav{font-size:14px;gap:0}header{padding:6px 10px}#export{display:none}form{padding:8px 12px;gap:6px 12px}form label{width:calc(50% - 8px)}select{min-width:0;flex:1}.legend{gap:10px}#save{flex-wrap:wrap;gap:2px}#tabs{gap:6px}.node{padding-right:3px}.node strong{font-size:13px}#graph{min-width:320px}}

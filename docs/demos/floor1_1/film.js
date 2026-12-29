@@ -89,22 +89,23 @@ export function createFilm(renderer, light) {
       c=mix(vec3(v)*mix(vec3(1.),vec3(.88,.98,1.22),uNight),c,mix(1.10,mix(.52,1.05,smoothstep(.0,.16,c.r-c.b)),uNight*(1.-indoor)));
       c=max(c,0.); c=mix(c,c*c*(3.-2.*c),.16);
       vec2 r=at-.5; c*=1.03-.42*dot(r,r);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c,max(1.,textureLod(picture,at,0.).a)); // 玩家的身體寫 2，見下
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5)/255.;
     }`);
-  // 動態模糊：由深度算出每點在上一幀的位置，沿移動方向取樣。只計鏡頭移動，在調色之後進行
+  // 動態模糊：由深度算出每點在上一幀的位置，沿移動方向取樣。只計鏡頭移動，在調色之後進行。
+  // 玩家的身體跟着鏡頭走，不當作景物：身體本身不模糊，背景取樣時也跳過身體
   const streak = pass({ from:{ value:still.texture }, back:{ value:new THREE.Matrix4() }, shutter:{ value:0 }, open_:{ value:0 } }, `${eye}
     uniform sampler2D from; uniform mat4 back; uniform float shutter,open_;
     void main(){
       vec4 was=back*vec4(eyeAt(at),1.); vec2 way=vec2(0.);
       if(was.w>.05) way=(at-(was.xy/was.w*.5+.5))*shutter;
       float l=length(way*vec2(stretch.x/stretch.y,1.)); way*=min(1.,(.03+.05*open_)/max(l,1e-5));
-      vec3 c=textureLod(from,at,0.).rgb;
-      if(length(way/texel)>.7){
-        float jit=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5; c=vec3(0.);
-        for(int i=0;i<24;i++) c+=textureLod(from,at+way*((float(i)+jit)/23.-.5),0.).rgb;
-        c/=24.;
+      vec4 mid=textureLod(from,at,0.); vec3 c=mid.rgb; float self=clamp(mid.a-1.,0.,1.);
+      if(length(way/texel)>.7&&self<.99){
+        float jit=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5; vec4 sum=vec4(0.);
+        for(int i=0;i<24;i++){vec4 s=textureLod(from,at+way*((float(i)+jit)/23.-.5),0.);sum+=vec4(s.rgb,1.)*clamp(2.-s.a,0.,1.);}
+        c=mix(sum.a>.5?sum.rgb/sum.a:c,c,self);
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
@@ -134,7 +135,17 @@ export function createFilm(renderer, light) {
       renderer.setRenderTarget(film);
       const wait = renderer.compileAsync(group, camera, world);
       renderer.setRenderTarget(null);
-      return wait;
+      // compileAsync 等到平行編譯完成，這時先讀取 uniform 和屬性，避免第一次轉向時才取。
+      return wait.then(materials => {
+        group.traverse(o => {
+          if (!o.material) return;
+          for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+            const program = renderer.properties.get(material).currentProgram;
+            program?.getUniforms(); program?.getAttributes();
+          }
+        });
+        return materials;
+      });
     },
     // 後製各步的著色器同時送出編譯
     prepare() {

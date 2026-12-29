@@ -1,7 +1,7 @@
 // 溪岸和池邊的石。只畫鏡頭附近的，移動一段距離才更新。
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildScatter } from './terrain-scatter.js?v=2';
+import { buildScatter } from './terrain-scatter.js?v=3';
 
 const { sin, cos, PI, hypot, max, min } = Math;
 

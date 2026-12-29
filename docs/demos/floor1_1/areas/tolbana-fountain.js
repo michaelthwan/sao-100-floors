@@ -1,7 +1,7 @@
 // 托爾巴納廣場的噴水池：八瓣石池、兩層貝殼紋水盤、銅風車。水是一個透明網格，水柱、水花和漣漪由著色器推動。
 import * as THREE from 'three';
-import { CARVE, METAL, PAINT, GOLD } from './tolbana-kit.js?v=11';
-import { noiseGLSL } from './houses-skin.js?v=9';
+import { CARVE, METAL, PAINT, GOLD } from './tolbana-kit.js?v=15';
+import { noiseGLSL } from './houses-skin.js?v=10';
 
 const { sin, cos, PI, abs, max, min, pow, hypot } = Math, TAU = PI * 2;
 const LEVEL = .93, LOW = { r:2.02, y:2.42 }, HIGH = { r:.98, y:3.86 };

@@ -1,8 +1,10 @@
 // 背包視窗，以及物品的效果。B 鍵、畫面按鈕和觸控都可打開。
-import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=2';
+import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=3';
 
-const GROUPS = { food:'食物', tool:'用具', herb:'材料', key:'任務物品' };
+const GROUPS = { food:'食物', tool:'用具', gear:'武器', herb:'材料', key:'任務物品' };
 const PACE = 1.2, GLOW = 20;
+// 回復藥水：規格寫明是緩慢回血（CORE_MECHANICS_SPEC §2），數值為猜測
+const SIP = 15, SIPS = 8;
 
 export function createBag(kit) {
   const { play, ui } = kit, { ITEMS } = play;
@@ -11,7 +13,7 @@ export function createBag(kit) {
   const light = kit.lantern;
   // 使用中的用具
   let worn = {}, redraw = null, busy = 0;
-  const using = id => !!worn[id] && play.count(id) > 0;
+  const using = id => play.count(id) > 0 && (ITEMS[id].kind === 'gear' ? kit.fight?.weapon === id : !!worn[id]);
   const setPace = () => { kit.pace = using('boots') ? PACE : 1; };
   function wear(id, on) { worn = { ...worn, [id]:on }; play.setData('bag', worn); setPace(); }
   const restore = () => { worn = play.data('bag') ?? {}; setPace(); };
@@ -23,6 +25,23 @@ export function createBag(kit) {
     redraw?.();
   });
   play.on('col', () => redraw?.());
+
+  let sips = 0, clock = 0;
+  play.on('reset', () => { sips = 0; });
+  // 先回血，確定有效才收走藥水。戰鬥模組較遲建立，所以每次才讀 kit.fight
+  function drink(say) {
+    const now = performance.now(), f = kit.fight;
+    if (now < busy || !play.count('potion')) return;
+    if (sips) { say('上一瓶的藥效還沒過，先等一等。'); return; }
+    if (!f || !f.heal(SIP)) { say('你沒有受傷，先留著吧。'); return; }
+    busy = now + 500; sips = SIPS - 1; clock = 0;
+    play.remove('potion'); say(`好苦！不過傷口不那麼痛了。HP ${Math.round(f.hp)}／${f.hpMax}，還會慢慢回復。`);
+  }
+  function wield(id, say) {
+    if (!kit.fight?.equip(id)) return;
+    say(`換上${ITEMS[id].name}了。`);
+  }
+  const sword = id => say => kit.fight ? [[using(id) ? '已裝備' : '裝備', () => using(id) ? say(`${ITEMS[id].name}已經在手上了。`) : wield(id, say), using(id)]] : [];
 
   const eat = (say, text, ...ids) => () => {
     const now = performance.now();
@@ -36,7 +55,8 @@ export function createBag(kit) {
     black_bread:say => [play.count('cream') && ['抹奶油吃', eat(say, '抹上鮮奶油的黑麵包又香又甜，像一塊蛋糕。你想再吃一個。', 'black_bread', 'cream')], ['吃', eat(say, '麵包很硬，愈嚼愈有麥香。配上鮮奶油會更好。', 'black_bread')]],
     cream:say => [play.count('black_bread') ? ['抹在麵包上', eat(say, '抹上鮮奶油的黑麵包又香又甜，像一塊蛋糕。你想再吃一個。', 'black_bread', 'cream')] : ['嘗一口', eat(say, '鮮奶油又濃又甜。可惜手邊沒有麵包。', 'cream')]],
     milk:say => [['喝', eat(say, '牛奶清甜，喝完精神好多了。', 'milk')]],
-    potion:say => [['喝', () => say('你沒有受傷，先留著吧。')]],
+    potion:say => [['喝', () => drink(say)]],
+    iron_sword:sword('iron_sword'), anneal_blade:sword('anneal_blade'),
     lantern:say => [[using('lantern') ? '熄燈' : '點燈', () => { const on = !using('lantern'); wear('lantern', on); say(!on ? '提燈熄了。' : kit.lamp.value > .3 ? '提燈亮起，照亮身邊的路。' : '提燈點好了，天黑後會照亮身邊的路。'); }, using('lantern')]],
     boots:say => [[using('boots') ? '脫下' : '穿上', () => { const on = !using('boots'); wear('boots', on); say(on ? '輕便靴穿好了，腳步輕快起來。' : '你換回原來的鞋。'); }, using('boots')]],
   };
@@ -76,11 +96,13 @@ export function createBag(kit) {
 
   let level = 0;
   return { open, light, update(dt, camera) {
+    // 開著視窗時戰鬥暫停，藥效也暫停。回滿或倒下就停止
+    if (sips && !play.panel && !kit.hold && (clock += dt) >= 1) { clock -= 1; sips = kit.fight?.heal(SIP) ? sips - 1 : 0; }
     const want = using('lantern') && !play.away ? Math.max(kit.lamp.value, kit.inside ? .3 : 0) : 0;
     level += (want - level) * Math.min(1, dt * 6);
     light.intensity = level < .003 ? 0 : level * GLOW;
     // 提在右前方，腰間高度
-    const p = camera.position, a = camera.rotation.y;
-    light.position.set(p.x + Math.cos(a) * .4 - Math.sin(a) * .7, p.y - .45, p.z - Math.sin(a) * .4 - Math.cos(a) * .7);
+    const p = kit.hero, a = p.yaw;
+    light.position.set(p.x + Math.cos(a) * .4 - Math.sin(a) * .7, p.y + 1.25, p.z - Math.sin(a) * .4 - Math.cos(a) * .7);
   } };
 }

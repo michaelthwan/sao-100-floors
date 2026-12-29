@@ -76,7 +76,23 @@ const LAND = plan => `
           float puddle=0.;
           if(road>.02){
             float rut=exp(-pow((gr_Road-.95-.10*(mid.a-.5))/.27,2.)), crown=exp(-pow(gr_Road/.42,2.)), lip=exp(-pow((gr_Road-1.42)/.16,2.));
-            float hollow=smoothstep(.60,.66,big.b*.66+mid.b*.20+rut*.16)*smoothstep(.5,.9,road);
+            // 谷道只在較深的車轍積水，乾沙吸去淺水。邊沿由碎石打斷。
+            float gorge=1.-smoothstep(72.,135.,length((landAt-vec2(91.,-300.))*vec2(1.7,.72)));
+            float basin=big.b*.66+mid.b*.20+rut*.16+gorge*((low.g-.5)*.10-.075*(1.-rut));
+            float hollow=smoothstep(.60,.66,basin)*smoothstep(.5,.9,road)*(1.-smoothstep(.3,.8,gr_Sand));
+            // 西南商道由濕草地轉為紅土，再被風沙覆蓋。車轍內留較深的土色。
+            vec2 rz=landAt-vec2(-640.,470.);
+            float along=dot(rz,vec2(-.707,.707)), verge=1.-smoothstep(10.,22.,abs(rz.x+rz.y));
+            float red=verge*smoothstep(36.,127.,along+28.*(big.b-.5))*(1.-smoothstep(255.,368.,along));
+            float blow=verge*smoothstep(216.,371.,along)*smoothstep(.26,.69,.6*big.g+.3*mid.g+.18*low.r-.23*rut);
+            hollow*=1.-verge*smoothstep(28.,197.,along)*(.82+.18*crown);
+            base=mix(base,base*vec3(1.19,.77,.59),road*red*(.52+.65*big.r));
+            base=mix(base,vec3(.78,.57,.29)*(.68+.55*low.r),blow*road*.65);
+            // 西路：橋頭濕泥帶灰，北坡露出乾赭土。只有溪畔留下連續的積水。
+            float west=(1.-smoothstep(34.,57.,abs(landAt.x+713.)))*smoothstep(156.,189.,landAt.y)*(1.-smoothstep(398.,428.,landAt.y));
+            float bank=1.-smoothstep(7.,50.,abs(landAt.y-322.+12.*(big.g-.5)));
+            hollow*=1.-west*(1.-bank)*(.84-.48*rut);
+            base=mix(base,base*mix(vec3(1.03,.82,.66),vec3(.63,.70,.81),bank),west*road*(.53+.47*mid.g));
             float seam=smoothstep(.50,.62,hollow);
             puddle=smoothstep(.72,.90,hollow)*(1.-crown);
             base*=mix(1.,.70+.42*low.g,road)*(1.-.26*rut*road);

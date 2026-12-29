@@ -1,10 +1,10 @@
 // 廣場上三個有名字的攤位：麵包、雜貨、藥草。造型在 shops-stands.js，買賣和背包在 play/shop.js、play/bag.js。
 import * as THREE from 'three';
-import { STANDS } from '../play/cast.js?v=1';
+import { STANDS } from '../play/cast.js?v=4';
 import { createParts } from './shops-parts.js?v=1';
 import { buildStand, buildFar, BLOCKS, STYLE, SIGN } from './shops-stands.js?v=1';
-import { createShops } from '../play/shop.js?v=2';
-import { createBag } from '../play/bag.js?v=3';
+import { createShops } from '../play/shop.js?v=4';
+import { createBag } from '../play/bag.js?v=5';
 
 const { sin, cos, PI, hypot } = Math;
 const NEAR = 26, FAR = 230;   // 換細模和顯示的距離，再乘細節倍數

@@ -3,7 +3,7 @@
 // 柱、角墩和內牆的位置要和 garden-solids.js 一致。
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { V, fromGeo, mat, PAL } from './fine-parts.js';
-import { start, outer } from './fine-town.js';
+import { start, outer } from './fine-town.js?v=2';
 
 const { PI, abs, sin, cos, hypot, sign } = Math;
 const W = 6.45, D = 4, IN = 2.7, F = .45, MID = 3.45, TOP = 6.5, SPRING = F + 2.08, OV = .58, SL = .5;

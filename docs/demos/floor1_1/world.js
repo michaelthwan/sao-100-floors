@@ -15,7 +15,6 @@ export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', '
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;
 const ROOFS = ['#f5f3ed', '#e8e6df', '#dcdad3', '#cbc9c4', '#dd8358', '#c96f45'];
-const CELL = 250;
 
 function randomizer(seed) {
   return () => {
@@ -328,10 +327,10 @@ export function buildWorld(plan, terrain) {
   };
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
   // 按格分組，畫面外的格不繪製。
-  function cells(items, size, key, make, into) {
+  function cells(items, size, key, make, into, ox = 0, oz = 0) {
     const groups = new Map();
     for (const it of items) {
-      const k = key(it) + '/' + floor(it.x / size) + '/' + floor(it.z / size);
+      const k = key(it) + '/' + floor((it.x + ox) / size) + '/' + floor((it.z + oz) / size);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(it);
     }
@@ -343,7 +342,8 @@ export function buildWorld(plan, terrain) {
       return mesh;
     });
   }
-  cells(houses, CELL, h => (h.town ? 't' : h.area ?? 'v') + (h.roof > 3 ? 1 : 0), list => {
+  // 每區的房屋合成一批。三角形很少，分格反而令載入時的繪製次數超標
+  cells(houses, Infinity, h => (h.town ? 't' : h.area ?? 'v') + (h.roof > 3 ? 1 : 0), list => {
     const pitched = list[0].roof > 3 ? 1 : 0, mesh = new THREE.InstancedMesh(shapes[pitched], paint, list.length);
     list.forEach((h, i) => {
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(h.x, h.y, h.z), turn.setFromAxisAngle(up, h.turn), new THREE.Vector3(h.w, h.h, h.d)));
@@ -377,11 +377,12 @@ export function buildWorld(plan, terrain) {
     return c.geometry();
   };
   const leaves = [leaf(false), leaf(true)], bark = new THREE.MeshLambertMaterial({ vertexColors:true });
-  cells(trees, 1000, t => t.pine + (t.area ?? 'land'), list => {
+  // 格線的位置令城鎮連同陰影範圍落在同一格，抵達時少畫遠處的樹
+  cells(trees, 1250, t => t.pine + (t.area ?? 'land'), list => {
     const mesh = new THREE.InstancedMesh(leaves[list[0].pine], bark, list.length);
     list.forEach((t, i) => mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(t.x, t.y ?? 0, t.z), turn.setFromAxisAngle(up, i), new THREE.Vector3(t.r, t.r, t.r))));
     return mesh;
-  }, t => stand[t.area ?? 'land']);
+  }, t => stand[t.area ?? 'land'], 625, 780);
 
   // ---- 人，高 1.7 公尺，用來看比例
   const crowd = [];

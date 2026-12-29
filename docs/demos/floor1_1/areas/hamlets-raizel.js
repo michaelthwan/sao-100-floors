@@ -1,9 +1,10 @@
 // 雷傑爾：西南沙地的小村。平頂土坯屋、彩色遮陽布、石砌蓄水池和高聳的風塔。
 // 座標以村中心 (-980, 800) 為原點，地面為 0。turn 為 0 時正門向南。
 import * as THREE from 'three';
-import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
-import { DARK, IRON, OAK, PALE, circle, fade, lantern, leaf, ring, rounded, yardKit } from './hamlets-parts.js?v=5';
-import { toLine, toRect } from './horunka-plan.js?v=2';
+import { maker, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
+import { route, toRoad } from './wayside-spots.js?v=1';
+import { shadowSkin, DARK, IRON, OAK, PALE, circle, fade, lantern, leaf, ring, rounded, yardKit } from './hamlets-parts.js?v=10';
+import { toLine, toRect } from './horunka-plan.js?v=3';
 
 const { sin, cos, PI, hypot, max, min, abs, atan2 } = Math;
 export const AT = [-980, 800, 2.4], SPAN = 180;
@@ -33,6 +34,10 @@ export function paint(x, z) {
   for (const h of [...HOUSES, GUARD, { ...TOWER, d:TOWER.w }]) { const d = toRect(h, x, z); if (d < 3) { earth = max(earth, .74 * (1 - fade(.4, 2.8, d))); dark = max(dark, 1 - fade(-.2, 1.5, d)); } }
   stone = max(stone, 1 - fade(1.28, 1.42, pool)); dark = max(dark, 1 - fade(1, 2, hypot(x - WELL[0], z - WELL[1])), .6 * (1 - fade(1.05, 1.4, pool)));
   for (const p of PALMS) dark = max(dark, .4 * (1 - fade(.2, 1.7, hypot(x - p[0], z - p[1])))); for (const f of PLOTS) soil = max(soil, 1 - fade(-.5, .3, toRect(f, x, z)));
+  // 井邊陶磚順著商隊進村的方向鋪，兩側逐漸埋入細沙。
+  const track = toLine([[45, -36], [30, -20], [18, -12], [6, -8], [1, -3], WELL], x, z);
+  stone = max(stone, (1 - fade(.85, 2.45, track + n * .7)) * (.74 + .26 * n) * (1 - fade(47, 58, far)));
+  dark = max(dark, .32 * (1 - fade(.08, .7, abs(track - .86))) * (.4 + .6 * n));
   return [earth * (.8 + .25 * n), stone, soil, dark * .85];
 }
 
@@ -79,7 +84,7 @@ function dwelling(m, h, random) {
 }
 function jar(m, x, y, z, k, hex) { m.lathe(x, y, z, [[.001, 0], [.16 * k, .01], [.3 * k, .3 * k], [.32 * k, .5 * k], [.2 * k, .78 * k], [.13 * k, .86 * k], [.19 * k, .98 * k], [.15 * k, .97 * k], [.1 * k, .84 * k]], hex, 11, { surf:PLASTER, extra:99, tone:.2 }); }
 
-function palm(m, g, random, x, z, s, pick) {
+function palm(m, g, random, x, z, s, pick, simple = false) {
   const y = g(x, z), lean = [(random() - .5) * 2.2, (random() - .5) * 2.2], H = (5.4 + random() * 1.4) * s, at = t => [x + lean[0] * t * t, y + H * t, z + lean[1] * t * t]; let last = at(-.03);
   for (let i = 1; i <= 8; i++) { const p = at(i / 8); m.rod(last, p, .46 * s * (1.12 - i * .055), 0, i % 2 ? '#8a6742' : '#79583a', { round:8, end:1.12 }); last = p; }
   const [tx, ty, tz] = at(1); m.add(new THREE.IcosahedronGeometry(.34 * s, 0), '#7a5a35', { x:tx, y:ty, z:tz }); m.fine(() => { for (let i = 0; i < 26; i++) { const a = i * 2.4, r = .28 + (i % 3) * .12; m.add(new THREE.OctahedronGeometry(.085, 0), i % 2 ? '#b5642a' : '#d08a34', { x:tx + sin(a) * r, y:ty - .25 - (i % 5) * .13, z:tz + cos(a) * r }); } });
@@ -88,7 +93,7 @@ function palm(m, g, random, x, z, s, pick) {
     const P = t => { const r = L * (t * (.96 - .18 * t)), h = L * (up * t * .85 - 1.05 * t * t * (.62 + .2 * (1 - up))); return [tx + e * r, ty + .2 + h, tz + c * r]; };
     // 羽狀葉：中肋兩側向下折
     for (const q of [1, -1]) m.sheet(7, 1, (u, v) => { const p = P(.06 + u * .94), k = .52 * s * sin(min(1, u * 1.15 + .12) * PI * .94) ** .7 * v; return [p[0] + c * q * k * .86, p[1] - k * .62, p[2] - e * q * k * .86, u * 3, v]; }, hue, { surf:LEAF, extra:.03, smooth:true, tone:.2 });
-    m.fine(() => { for (let j = 2; j < 13; j++) { const u = j / 13, p = P(u), k = .74 * s * sin(min(1, u * 1.1 + .1) * PI * .95) ** .7; for (const q of [1, -1]) leaf(m, p[0], p[1], p[2], k, .11, a + q * 1.15, -.55, hue, { extra:.035 }); } });
+    if (!simple) m.fine(() => { for (let j = 2; j < 13; j++) { const u = j / 13, p = P(u), k = .74 * s * sin(min(1, u * 1.1 + .1) * PI * .95) ** .7; for (const q of [1, -1]) leaf(m, p[0], p[1], p[2], k, .11, a + q * 1.15, -.55, hue, { extra:.035 }); } });
   }
 }
 
@@ -109,16 +114,16 @@ export function build(m, g, random) {
   }
   // ---- 風塔：四面直縫的高塔，頂部迎風
   m.group(TOWER.x, 0, TOWER.z, TOWER.turn, () => {
-    const w = TOWER.w, H = 11; clayWall(m, w + 1.6, w + 1.6, 3.4, CLAY[2], 31, null, .4);
-    ring(m, rounded(w, w, .3), [[3, .2], [6, .08], [H, -.18]], CLAY[1], { surf:PLASTER, extra:99, wob:.05, seed:4 }); for (const [yy, o, hex] of [[H, .16, WHITE], [H + .22, .16, TEAL], [15.6, .2, WHITE]]) m.box(0, yy, 0, w + o, .24, w + o, hex, { surf:PLASTER, extra:99 });
+    const w = TOWER.w, H = 17; clayWall(m, w + 1.6, w + 1.6, 3.4, CLAY[2], 31, null, .4);
+    ring(m, rounded(w, w, .3), [[3, .2], [6, .08], [H, -.18]], CLAY[1], { surf:PLASTER, extra:99, wob:.05, seed:4 }); for (const [yy, o, hex] of [[H, .16, WHITE], [H + .22, .16, TEAL], [H + 4.6, .2, WHITE]]) m.box(0, yy, 0, w + o, .24, w + o, hex, { surf:PLASTER, extra:99 });
     m.box(0, H + 2.4, 0, w - .9, 4.6, w - .9, '#3b2a20', { surf:PLASTER, extra:99 }); for (let q = 0; q < 4; q++) m.group(0, 0, 0, q * PI / 2, () => { for (let i = 0; i < 6; i++) { const x = -w / 2 + .3 + i * (w - .6) / 5; m.box(x, H + 2.45, w / 2 - .3, i % 5 ? .26 : .5, 4.6, .55, CLAY[1], { surf:PLASTER, extra:99, tone:.05 }); } for (let i = 0; i < 5; i++) { const x = -w / 2 + .3 + (i + .5) * (w - .6) / 5; m.add(new THREE.CircleGeometry(.4, 8, 0, PI), CLAY[1], { surf:PLASTER, extra:99, x, y:H + 4.36, z:w / 2 - .06 }); }
       m.box(0, H + 1.25, w / 2 - .22, w - .5, .16, .4, TEAL, { surf:PLASTER, extra:99 });
       // 塔身的菱形彩磚
-      for (const [x, yy, k] of [[0, 8.6, 1], [0, 7, .7], [-1.2, 8.6, .55], [1.2, 8.6, .55]]) { m.box(x, yy, w / 2 - .08, .95 * k, .95 * k, .16, WHITE, { surf:PLASTER, extra:99, rz:PI / 4 }); m.box(x, yy, w / 2, .62 * k, .62 * k, .08, k > .6 ? TEAL : RUST, { surf:PLASTER, extra:99, rz:PI / 4 }); }
-      pane(m, 0, 5.2, w / 2 + .16, .7, 1.1, TEAL, random, false); for (const yy of [6.1, 10.2, 14.6]) for (const s of [1, -1]) m.rod([s * 1.7, yy, w / 2 - .3], [s * 1.7, yy, w / 2 + .85], .15, 0, '#7a5634', { round:6 }); });
-    for (const [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) m.lathe(a * (w / 2 - .25), 15.7, b * (w / 2 - .25), [[.3, 0], [.34, .3], [.2, .7], [.02, 1.15]], WHITE, 8, { surf:PLASTER, extra:99 }); dome(m, 0, 0, 1.55, 15.7, CLAY[1], TEAL);
-    m.rod([0, 18.4, 0], [0, 20.6, 0], .07, .07, PALE); m.sheet(7, 2, (u, v) => [u * 2.6, 19.7 + (v - .5) * .9 * (1 - u * .8), .18 * sin(u * 7), u, v], RUST, { surf:CLOTH, extra:q => .12 }); m.box(0, 1.05, w / 2 + .9, 1.2, 2.1, .1, TEAL, { along:1 }); m.beam(0, 2.2, w / 2 + .92, 1.7, .22, .24, DARK); lantern(m, 1.1, 1.9, w / 2 + 1.15);
-  }); box(TOWER.x, TOWER.z, TOWER.w + 1.8, TOWER.w + 1.8, 3.4, TOWER.turn); box(TOWER.x, TOWER.z, TOWER.w, TOWER.w, 16, TOWER.turn, 3); { const p = spot(TOWER, 1.1, TOWER.w / 2 + 1.2); lamps.push([p[0], 1.9, p[1], 6]); }
+      for (const [x, yy, k] of [[0, 13.6, 1.4], [0, 11.7, .85], [-1.5, 13.6, .6], [1.5, 13.6, .6]]) { m.box(x, yy, w / 2 - .08, .95 * k, .95 * k, .16, WHITE, { surf:PLASTER, extra:99, rz:PI / 4 }); m.box(x, yy, w / 2, .62 * k, .62 * k, .08, k > .6 ? TEAL : RUST, { surf:PLASTER, extra:99, rz:PI / 4 }); }
+      pane(m, 0, 5.2, w / 2 + .16, .7, 1.1, TEAL, random, false); for (const yy of [6.1, 10.2, 16.2, 20.6]) for (const s of [1, -1]) m.rod([s * 1.7, yy, w / 2 - .3], [s * 1.7, yy, w / 2 + .85], .15, 0, '#7a5634', { round:6 }); });
+    for (const [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) m.lathe(a * (w / 2 - .25), H + 4.7, b * (w / 2 - .25), [[.3, 0], [.34, .3], [.2, .7], [.02, 1.15]], WHITE, 8, { surf:PLASTER, extra:99 }); dome(m, 0, 0, 1.55, H + 4.7, CLAY[1], TEAL);
+    streamer(m); m.box(0, 1.05, w / 2 + .9, 1.2, 2.1, .1, TEAL, { along:1 }); m.beam(0, 2.2, w / 2 + .92, 1.7, .22, .24, DARK); lantern(m, 1.1, 1.9, w / 2 + 1.15);
+  }); box(TOWER.x, TOWER.z, TOWER.w + 1.8, TOWER.w + 1.8, 3.4, TOWER.turn); box(TOWER.x, TOWER.z, TOWER.w, TOWER.w, 22, TOWER.turn, 3); { const p = spot(TOWER, 1.1, TOWER.w / 2 + 1.2); lamps.push([p[0], 1.9, p[1], 6]); }
 
   // ---- 廣場水井和三面遮陽帆
   { const [x, z] = WELL; m.group(x, 0, z, .3, () => { ring(m, circle(1.5, 8), [[-.2, .1], [.75, 0]], CLAY[3], { surf:PLASTER, extra:99, wob:0 }); m.add(new THREE.CylinderGeometry(1.62, 1.62, .16, 8), WHITE, { surf:PLASTER, extra:99, y:.8 }); m.add(new THREE.CylinderGeometry(1.63, 1.63, .22, 8, 1, true), TEAL, { surf:PLASTER, extra:99, y:.5 }); m.add(new THREE.CircleGeometry(1.15, 16).rotateX(-PI / 2), '#2a6a72', { surf:GLAZE, y:.89 }); m.add(new THREE.CylinderGeometry(2.7, 2.8, .12, 8), ROCK, { surf:STONE, y:.03 }); for (const s of [1, -1]) m.rod([s * 1.35, .8, 0], [s * 1.05, 2.7, 0], .15, .15, OAK, { round:7 }); m.rod([-1.3, 2.62, 0], [1.3, 2.62, 0], .14, .14, OAK, { round:7 }); m.rod([0, 2.6, 0], [0, 1.4, 0], .035, .035, '#cdb68a'); m.lathe(0, 1.05, 0, [[.001, .01], [.17, .01], [.22, .38], [.2, .38]], PALE, 9, { surf:WOOD }); }); drum(x, z, 1.66, .95);
@@ -155,6 +160,25 @@ export function build(m, g, random) {
   for (const f of PLOTS) { y.rows(f, 1.3, (x, z, i) => i % 2 ? y.pumpkin(x, z) : (y.tuft(x, z, '#7f9e45', .5, 7, .09), .6)); const a = f.w / 2 + .5, b = f.d / 2 + .5; y.fence([[f.x + a, f.z - 1], [f.x + a, f.z - b], [f.x - a, f.z - b], [f.x - a, f.z + b], [f.x + a, f.z + b], [f.x + a, f.z + 1]], .8); }
   // 龍舌蘭、乾草和石塊，向外漸疏
   for (let i = 0; i < 210; i++) { const a = random() * 6.3, r = 20 + random() * 64, x = sin(a) * r, z = cos(a) * r, k = paint(x, z); if (k && (k[0] > .2 || k[1] > .1 || k[2] > .1)) continue; const q = i % 7; if (q === 0) { for (let j = 0; j < 13; j++) leaf(m, x, g(x, z), z, .62, .15, j * 2.4, .35 + (j % 4) * .28, pick(['#7f9c78', '#8fae86']), { extra:0 }); } else if (q < 5) y.tuft(x, z, pick(dry), .42, 8, .05, .8); else for (let j = 0; j < 3; j++) { const s = .16 + random() * .3; m.add(new THREE.IcosahedronGeometry(s, 0).scale(1.3, .7, 1), pick(['#c2a071', '#ad8b60', '#d0b083']), { surf:STONE, tone:.2, x:x + (random() - .5) * 1.4, y:g(x, z) + s * .2, z:z + (random() - .5) * 1.4, ry:random() * 3 }); } }
+  // 城外汲水棚面向商道，陶壺放在棚後，前面留給牲口喝水。
+  const shade = { x:55, z:-37, turn:T.turn + PI / 2 };
+  m.group(shade.x, g(shade.x, shade.z), shade.z, shade.turn, () => {
+    awning(m, 0, -1, 4, 2, 2.85, TEAL);
+    for (const s of [-1, 1]) {
+      m.rod([s * 2, -.22, -1], [s * 2, 2.92, -1], .12, .10, OAK, { round:6 });
+      m.rod([s * 2, 1.9, -1], [s * 2, 2.55, .16], .07, .07, OAK);
+      m.rod([s * 2, -.24, 1], [s * 2, .24, 1], .17, .14, ROCK, { surf:STONE, round:6 });
+    }
+    m.beam(0, 2.82, -1, 4.3, .11, .13, OAK);
+    m.beam(0, 2.34, 1, 4.25, .09, .11, PALE);
+    lantern(m, 1.63, 2.04, 1);
+  });
+  for (const s of [-1, 1]) for (const t of [-1, 1]) drum(...spot(shade, s * 2, t), .14, t < 0 ? 2.9 : 2.36);
+  const [lx, lz] = spot(shade, 1.63, 1); lamps.push([lx, 2.04, lz, 6]);
+  y.trough(...spot(shade, 0, .72), shade.turn, 2.65);
+  for (const [u, k, dye] of [[-1.4, 1.15, RUST], [-.5, 1.42, TEAL], [.36, .85, CLAY[2]]]) pot(...spot(shade, u, -.52), k, dye);
+  // 地毯攤的陶罐不可穿過。
+  box(-7.5, 8.4, 2.35, 1.45, .68, 1);
   return { ...y, tops:[] };
 }
 
@@ -190,9 +214,180 @@ export function inside(m, random, fire) {
 export function distant(m, g) {
   const P = { surf:PLASTER, extra:99, tone:0 };
   for (const h of [...HOUSES, { ...GUARD, clay:2, trim:INDIGO }]) m.group(h.x, 0, h.z, h.turn, () => { m.box(0, h.h / 2, 0, h.w + .1, h.h + .8, h.d + .1, CLAY[h.clay], P); if (h.top) { const [x, z, a, b, t] = h.top; m.box(x, h.h + t / 2 + .2, z, a, t + .4, b, CLAY[(h.clay + 1) % 4], P); } if (h.dome) m.add(new THREE.SphereGeometry(h.dome[2], 10, 4, 0, PI * 2, 0, PI / 2), WHITE, { ...P, smooth:true, x:h.dome[0], y:h.h + .4, z:h.dome[1] }); m.box(0, 1.05, h.d / 2 + .08, 1.3, 2.1, .1, h.trim); for (const s of [1, -1]) m.add(new THREE.PlaneGeometry(1, 1.1), '#1c2a30', { surf:GLAZE, glow:-1.1, x:s * h.w * .34, y:1.6, z:h.d / 2 + .12 }); if (h.awn) m.add(new THREE.PlaneGeometry(4.4, 2.5).rotateX(-1.35), h.awn, { surf:CLOTH, x:0, y:2.7, z:h.d / 2 + 1.3 }); });
-  m.group(TOWER.x, 0, TOWER.z, TOWER.turn, () => { const w = TOWER.w; m.box(0, 1.7, 0, w + 1.7, 4.2, w + 1.7, CLAY[2], P); m.box(0, 7, 0, w, 8.2, w, CLAY[1], P); m.box(0, 11.1, 0, w + .2, .45, w + .2, TEAL, P); m.box(0, 13.4, 0, w - .8, 4.6, w - .8, '#3b2a20', P); for (let q = 0; q < 4; q++) m.group(0, 0, 0, q * PI / 2, () => { for (let i = 0; i < 6; i++) m.box(-w / 2 + .3 + i * (w - .6) / 5, 13.4, w / 2 - .3, i % 5 ? .28 : .5, 4.6, .5, CLAY[1], P); m.box(0, 8.6, w / 2, .9, .9, .1, TEAL, { ...P, rz:PI / 4 }); }); m.box(0, 15.6, 0, w + .2, .3, w + .2, WHITE, P); m.add(new THREE.SphereGeometry(1.6, 9, 4, 0, PI * 2, 0, PI / 2), WHITE, { ...P, smooth:true, y:15.8 }); });
+  m.group(TOWER.x, 0, TOWER.z, TOWER.turn, () => { const w = TOWER.w; m.box(0, 1.7, 0, w + 1.7, 4.2, w + 1.7, CLAY[2], P); m.box(0, 10, 0, w, 14.2, w, CLAY[1], P); m.box(0, 17.1, 0, w + .2, .45, w + .2, TEAL, P); m.box(0, 19.4, 0, w - .8, 4.6, w - .8, '#3b2a20', P); for (let q = 0; q < 4; q++) m.group(0, 0, 0, q * PI / 2, () => { for (let i = 0; i < 6; i++) m.box(-w / 2 + .3 + i * (w - .6) / 5, 19.4, w / 2 - .3, i % 5 ? .28 : .5, 4.6, .5, CLAY[1], P); m.box(0, 13.6, w / 2, .9, .9, .1, TEAL, { ...P, rz:PI / 4 }); }); m.box(0, 21.6, 0, w + .2, .3, w + .2, WHITE, P); m.add(new THREE.SphereGeometry(1.6, 9, 4, 0, PI * 2, 0, PI / 2), WHITE, { ...P, smooth:true, y:21.8 }); });
   m.group(GATE.x, g(GATE.x, GATE.z), GATE.z, GATE.turn, () => { for (const s of [1, -1]) m.box(s * 6.1, 2.7, 0, 3.2, 6.2, 3.2, CLAY[1], P); m.box(0, 4.8, 0, 12, .8, .4, '#7a5634'); });
   m.sheet(16, 1, (u, v) => { const t = u * PI * 2, k = 1.1 * (1 - v); return [POOL.x + sin(t) * POOL.a * k, .3, POOL.z + cos(t) * POOL.b * k, u, v]; }, '#2f8d92', { surf:GLAZE });
   for (const [x, z, s] of PALMS) { const y = g(x, z), H = 6 * s; m.rod([x, y, z], [x, y + H, z], .36 * s, 0, '#79583a', { round:4 }); for (let i = 0; i < 7; i++) { const a = i * .9, c = cos(a), e = sin(a), L = 2.4 * s; m.sheet(2, 1, (u, v) => [x + e * L * u + c * (v - .5) * .9 * (1 - u * .7), y + H + .5 * s * sin(u * 2.6) - 1.5 * s * u * u, z + c * L * u - e * (v - .5) * .9 * (1 - u * .7), u, v], '#5f8f35', { surf:LEAF, smooth:true }); } }
   m.group(WELL[0], 0, WELL[1], .3, () => { m.drum(0, 0, 0, 1.6, .9, CLAY[3], 8, 1.6, P); for (const [x, z, hex] of [[-3, -3, SUN], [4, 4, RUST], [0, 5, TEAL]]) m.add(new THREE.PlaneGeometry(5.4, 4).rotateX(-PI / 2), hex, { surf:CLOTH, x, y:3.5, z, rx:.12 }); });
+}
+function streamer(m) {
+  m.rod([0, 24, 0], [0, 27.7, 0], .11, .11, PALE);
+  m.sheet(9, 2, (u, v) => [u * 5.3, 26.4 + (v - .5) * 1.8 * (1 - u * .72) - .5 * sin(u * 3), .46 * sin(u * 7), v, u], RUST, { surf:CLOTH, extra:u => .24 * u });
+}
+
+// 商道的染場和陶窯。里程從岔路起算，正值在道路右側。只在路旁載入細節。
+export function approach(kit, mat, g) {
+  const road = route(kit.plan.roads.raizel), meshes = [], solids = [], depth = shadowSkin();
+  const at = (s, d) => {
+    const p = road.at(s, Math.sign(d), abs(d));
+    return { x:p.x - AT[0], z:p.z - AT[1], turn:toRoad(p) };
+  };
+  for (let i = 0; i < 4; i++) {
+    const random = kit.randomizer(3718 + i), m = maker(random), yard = yardKit(m, g, random);
+    const inBand = s => Math.floor(s / 110) === i;
+    if (!i) dyer(m, g, yard, at(73, -9.3));
+    if (i === 2) kiln(m, g, yard, at(246, 10.7));
+    // 風泵下的椰棗園，向村門漸密。留出灌溉道和路牌。
+    for (const [s, d, k] of [[170, 16, .9], [172, 19, 1.15], [178, 21, .72], [193, 13, .83], [195, 17, 1.3], [198, 20, 1.08], [282, -13, .85], [287, -16, 1.19], [290, -13, .92], [302, -18, .7], [357, -10, 1.22], [359, -14, .89], [364, -12, .69], [384, 8, 1.27], [389, 11, .88], [396, 6.8, 1.05], [406, -9, 1.18], [409, -13, .84]]) {
+      if (!inBand(s)) continue;
+      const { x, z } = at(s, d);
+      palm(m, g, random, x, z, k, yard.pick, true); yard.drum(x, z, .26 * k, 5 * k);
+    }
+    // 風泵的下游種瓜菜。壟頂跟隨坡度，讓壟溝留在沙地裡。
+    for (const [s, d, length, count] of [[181, -9.2, 13, 5], [315, 9.4, 14, 6], [330, -9.1, 17, 7], [354, 9.5, 13, 5]]) {
+      if (!inBand(s)) continue;
+      for (let row = 0; row < count; row++) {
+        const off = d + Math.sign(d) * row * 1.24;
+        m.sheet(4, length, (u, v) => {
+          const { x, z } = at(s + v * length, off + (u - .5) * 1.2);
+          return [x, g(x, z) - .04 + .25 * sin(u * PI) * min(1, min(v, 1 - v) * length), z, x, z];
+        }, '#97653a', { surf:SOIL });
+        for (let j = .75; j < length - .4; j += .86 + .26 * random()) {
+          const { x, z } = at(s + j, off + .14 * (random() - .5));
+          if (row % 3 === 0) yard.pumpkin(x, z);
+          else yard.tuft(x, z, yard.pick(['#63802c', '#729b39', '#839634']), .72 + .39 * random(), 13, .19, .55);
+        }
+      }
+    }
+    // 田埂以扁石壓邊，端點往田裡收。小塊碎石留在靠車道的一面。
+    for (const [s, d, n, bend] of [[45, 6, 30, .72], [83, -5.8, 18, .33], [104, 7, 22, .51], [151, -6, 27, .14], [174, 6.5, 24, .1], [196, -8, 23, .22], [238, 6, 16, .46], [265, -7.5, 23, .44], [369, -6, 24, .32], [390, 5.4, 24, .16]]) {
+      if (!inBand(s)) continue;
+      for (let j = 0; j < n; j++) {
+        const { x, z, turn } = at(s + j * .72, d + Math.sign(d) * (bend * max(0, j - n + 7) + .3 * sin(j * .4)));
+        const h = .19 + .18 * random();
+        m.add(ledge, yard.pick(['#bf8860', '#bc986f', '#a77953', '#d7ad7e']), { x, z, y:g(x, z) + h - .34, ry:turn + random() * .77, rz:random() * .42, tone:.12 });
+        if (j % 3 !== 0) continue;
+        const p = at(s + j * .72, d - Math.sign(d) * (.52 + random()));
+        m.fine(() => m.add(chip, ROCK, { ...p, y:g(p.x, p.z), ry:random() * PI }));
+      }
+    }
+    // 只讓少數植叢抽穗。高穗在根叢中央，兩旁矮株錯落，叢與叢之間保留空段。
+    const blooms = new Map([[56, 5], [117, 4], [138, 3], [202, 6], [277, 4], [353, 3], [383, 5]]);
+    for (const [s, d, h] of [
+      [43, -5, .68], [48, 5.2, .9], [56, 7.8, 1.38], [61, -5.6, 1], [77, -5, .78], [88, 5.3, 1.4], [99, -6, .85],
+      [107, 5.4, 1.12], [117, -6.1, 1.45], [128, 6, .86], [138, -6, .94], [153, -5, 1.3], [162, 5.4, .92], [170, -6.7, .75], [179, 5.6, 1.2], [188, -5, 1.1], [202, -7, 1.46],
+      [214, 6.2, .85], [226, -6.4, 1.1], [233, 5, .94], [249, -6, 1.26], [256, 5, 1.13], [263, -5.7, .85], [277, 6.1, 1.33], [287, -5.1, .92], [299, 5.5, 1], [312, -5, 1.2], [324, 6, .85],
+      [334, -5.8, 1.31], [341, 5.2, .91], [353, -5.1, 1.18], [365, 6, 1.38], [370, -5, .78], [383, -6.4, 1.26], [391, 4.9, 1.1], [399, -5, .69], [408, 5.4, .97], [412, -5.2, 1.24], [418, 4.6, .7], [437, -5, .82],
+    ]) {
+      if (!inBand(s)) continue;
+      const count = blooms.get(s) ?? 0;
+      for (let j = 0; j < 12; j++) {
+        const spike = j < count, a = j * 2.4 + s, r = Math.sqrt(j) * (spike ? .37 + random() * .27 : .65 + random() * .52);
+        const p = at(s + cos(a) * r * 1.75, Math.sign(d) * max(3.65, abs(d) + sin(a) * r));
+        const k = h * (!j ? 1 : spike ? .54 + random() * .37 : .26 + random() * .54);
+        if (!spike && j && j % 3 === 0) yard.tuft(p.x, p.z, s > 270 ? '#cba357' : '#949536', .78 * k, 16, .07, .68);
+        else rosette(m, p.x, g(p.x, p.z), p.z, random, k, s < 165, spike, s % 3);
+      }
+    }
+    solids.push(...yard.solids);
+    const mesh = new THREE.Mesh(m.finish(), mat);
+    mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; mesh.name = 'raizel-road-' + i;
+    mesh.geometry.computeBoundingSphere(); meshes.push(mesh);
+  }
+  function update(x, z, y, town) {
+    for (const mesh of meshes) {
+      const geo = mesh.geometry, { center:c, radius } = geo.boundingSphere, d = hypot(x - c.x, z - c.z, y - c.y) - radius;
+      const show = !town && d < 216, count = geo.userData.steps[d < 50 ? 2 : 1];
+      if (mesh.visible !== show || geo.drawRange.count !== count) { mesh.visible = show; geo.setDrawRange(0, count); kit.refreshShadow(); }
+    }
+  }
+  return { meshes, solids, update };
+}
+const ledge = new THREE.DodecahedronGeometry(1).scale(.53, .34, .37);
+const chip = new THREE.IcosahedronGeometry(1).scale(.16, .108, .22);
+const bud = new THREE.OctahedronGeometry(1).scale(.074, .145, .075);
+function rosette(m, x, y, z, random, k, green, bloom, tone) {
+  const hue = green ? ['#56792a', '#839838', '#9baf42'] : ['#34684e', '#60824b', '#90a352'];
+  for (let j = 0; j < 17; j++) {
+    const a = j * 2.4 + random() * .3;
+    leaf(m, x, y - .025, z, k * (.79 + random() * .47), k * (.20 + random() * .14), a, .22 + j * .069, hue[j % 3], { extra:.018 });
+  }
+  if (!bloom) return;
+  const h = k * (1.18 + random() * .63);
+  m.rod([x, y, z], [x + .16, y + h, z], .046, .045, '#818031', { surf:LEAF });
+  for (let j = 0; j < 13; j++) {
+    const a = j * 2.4, r = .13 - .009 * j;
+    m.add(bud, j > 8 ? ['#ffdc73', WHITE, SUN][tone] : ['#e59426', '#ebba50', '#d6411e'][tone], { x:x + .16 + sin(a) * r, y:y + h - .43 + .042 * j, z:z + cos(a) * r, ry:a, rx:.64, surf:LEAF });
+  }
+}
+
+// 長布掛在雙柱間，下襬保留原布色。染缸獨立碰撞，布下可通過。
+function dyer(m, g, yard, p) {
+  p.turn -= .48;
+  const y = g(p.x, p.z);
+  m.group(p.x, y, p.z, p.turn, () => {
+    for (const x of [-5, 0, 5]) {
+      const [a, b] = yard.spot(p, x, 0);
+      m.beam(x, 2.1, 0, .21, 5.4, .21, DARK);
+      m.drum(x, -.45, 0, .45, .95, ROCK, 8, .31, { surf:STONE });
+      for (const q of [-1, 1]) m.rod([x, 3.3, 0], [x + q * .78, 4.4, 0], .12, .14, OAK);
+      yard.drum(a, b, .32, 4.8);
+    }
+    m.beam(0, 4.4, 0, 12, .19, .2, PALE);
+    for (let i = 0; i < 6; i++) {
+      const x = (i % 3 - 1) * 1.42 + (i < 3 ? -2.5 : 2.5), h = 2.12 + .21 * sin(i * 4);
+      for (const [a, b, c] of [[0, .81, [INDIGO, TEAL, TEAL, RUST, SUN, RUST][i]], [.81, .86, WHITE], [.86, .93, INDIGO], [.93, 1, WHITE]]) {
+        m.sheet(9, 4, (u, v) => {
+          const t = b - v * (b - a);
+          return [x + (u - .5) * 1.26 + t * t * .28, 4.49 - h * t - .1 * t * sin(PI * u), .12 + .13 * sin(u * 10 + t + i) * t + t * t * .78, u, t];
+        }, c, { surf:CLOTH, extra:t => .16 * t });
+      }
+    }
+  });
+  for (const [u, v, c] of [[-3.7, 1.45, INDIGO], [-2.2, 1.8, TEAL], [3.7, 1.45, RUST]]) {
+    const [x, z] = yard.spot(p, u, v), b = g(x, z);
+    m.lathe(x, b, z, [[.48, -.2], [.57, .34], [.64, .84], [.68, .9], [.55, .95], [.51, .66]], '#ae6842', 14, { surf:PLASTER, extra:99 });
+    m.drum(x, b + .79, z, .55, .02, c, 14, .55, { surf:GLAZE }); yard.drum(x, z, .62, .95);
+    m.rod([x, b + .78, z], [x + .45, b + 1.47, z + .23], .064, .064, PALE);
+    m.drum(x, b + .45, z, .608, .075, DARK, 14, .617, { surf:WOOD });
+  }
+}
+
+// 西南風乾燥。陶窯建在聚落外，窯門旁擺放剛出窯的水罐。
+function kiln(m, g, yard, p) {
+  p.turn += .55;
+  const y = g(p.x, p.z), clay = { surf:PLASTER, extra:99 };
+  m.group(p.x, y, p.z, p.turn, () => {
+    m.lathe(0, 0, 0, [[2.6, -.5], [2.55, .62], [2.33, 2.1], [1.95, 3.06], [1.32, 3.8], [.73, 4.14], [.62, 5.5], [.74, 5.64], [.73, 5.84], [.48, 5.84], [.44, 5.3]], '#be6940', 22, clay);
+    m.drum(0, -.45, 0, 2.79, 1.16, '#9f7754', 18, 2.62, { surf:STONE });
+    m.drum(0, 2.14, 0, 2.37, .18, WHITE, 22, 2.3, clay);
+    m.drum(0, 4.22, 0, .82, .15, DARK, 18, .82, clay);
+    m.box(0, .42, 2.74, 1.62, 1.41, .78, CLAY[2], clay);
+    m.box(0, .44, 3.14, 1.12, 1.14, .04, '#2c1914');
+    m.add(new THREE.CircleGeometry(.56, 14, 0, PI), '#2c1914', { y:1, z:3.16 });
+    // 封窯鐵門，避免看成可進入的屋門。
+    for (let j = -3; j <= 3; j++) {
+      const x = j * .145, h = 1 + Math.sqrt(.275 - x * x);
+      m.box(x, h / 2, 3.17, .134, h, .04, j % 2 ? '#43383a' : '#534442', { surf:METAL });
+    }
+    for (const y of [.32, .98]) {
+      m.box(0, y, 3.21, 1.18, .096, .06, IRON, { surf:METAL });
+      for (const x of [-.45, .45]) m.box(x, y, 3.26, .075, .075, .05, ROCK, { surf:METAL });
+    }
+    m.box(.21, .65, 3.24, .44, .075, .12, '#b98449', { surf:METAL, rz:.15 });
+    for (let j = 0; j < 11; j++) {
+      const a = (j + .5) * PI / 11;
+      m.box(.72 * cos(a), 1 + .72 * sin(a), 2.69, .35, .207, 1.03, j % 3 ? CLAY[0] : ROCK, { ...clay, rz:a });
+    }
+    for (let j = 0; j < 10; j++) {
+      const a = j * PI / 5;
+      m.box(2.11 * sin(a), 2.67, 2.11 * cos(a), .23, .4, .08, '#4b291d', { ry:a, rx:-.38 });
+    }
+  });
+  yard.drum(p.x, p.z, 2.61, 3.35); yard.drum(p.x, p.z, .75, 5.84, 3.35);
+  yard.box(...yard.spot(p, 0, 2.73), 1.7, .95, 1.79, p.turn);
+  for (const [u, v, k] of [[3.1, 1.8, 1.65], [3.7, .92, 1.1], [3.9, 2.3, .86], [-2.2, 2.5, 1.3], [-3, 2.3, 1], [-2.9, 3.1, .7]]) {
+    const [x, z] = yard.spot(p, u, v);
+    jar(m, x, g(x, z), z, k, k > 1 ? RUST : CLAY[0]); yard.drum(x, z, .32 * k, k);
+  }
 }

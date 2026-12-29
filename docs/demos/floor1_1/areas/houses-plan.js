@@ -1,8 +1,8 @@
 // 房屋的配置。每棟按固定佔地拆成一至數個體塊，再決定門窗、店面和屋頂雜物。
 // 結果全部寫入資料表，之後不再改動。單位為公尺，原點在廣場中心，北為 Z 負向。
-import { buried, restyle, trim, wallAt } from './houses-dress.js?v=6';
-import { SHOPS } from './fine-plots.js';
-const { sin, cos, PI, hypot, min, max, floor, abs, round } = Math;
+import { buried, masonry, restyle, trim, wallAt } from './houses-dress.js?v=7';
+import { SHOPS } from './fine-plots.js?v=1';
+const { sin, cos, PI, hypot, min, max, floor, abs, round, sign } = Math;
 export const COLS = 6, MARGIN = .7, PARAPET = .42;
 
 // 牆色以白為主，約四成為米黃、赭、暖灰和灰粉。鄰近的房屋略帶同一種色調。
@@ -10,7 +10,7 @@ const WHITES = [0xf8f1e2, 0xf6ecd8, 0xf5efe2, 0xf7e9cf, 0xf3ead8], HUES = [
   [0xe6d3ab, 0xdcc394, 0xe9dcc0, 0xd3b27c], [0xf2dfb4, 0xe5c284, 0xf6ead0, 0xd9ac68], [0xe8baa2, 0xdc9f88, 0xf0d2bd, 0xd0896e], [0xf0dcae, 0xe6cf9c, 0xf5e8c8, 0xdcb880]];
 const BASES = [0x9a8c76, 0x8b8273, 0xa3937a, 0x857866, 0x94897c];
 const FLATS = [0xefeade, 0xded8ca, 0xc9c3b6, 0xb4b1a9], TILES = [0xbc5e39, 0xac5133, 0xc66e42, 0x9f4c32, 0xb86e4c, 0xac5e3f];
-const SHUTTERS = [0x5a7f98, 0x5d8a68, 0x46898c, 0xa9573d, 0x85633f, 0x7b8d9a, 0xc29a48];
+const SHUTTERS = [0x5a7688, 0x5c7d63, 0x4a7678, 0x945442, 0x745a40, 0x76858f, 0x9c8050];
 const CLOTHS = [0xe2583e, 0x3d86c6, 0xf0b63a, 0x4fa35a, 0xe9803a, 0x35a3a0, 0xc94f6a, 0x5b6fc0];
 const DOORS = [0x7a5233, 0x6b4a34, 0x3f6d78, 0x4d7050, 0x8d4433, 0x8a6a45];
 const FLOWERS = [0xe2566b, 0xf2c84b, 0xf0f0ea, 0xb06fc4, 0xee8a4a];
@@ -20,7 +20,7 @@ export const KINDS = {
   awning:900, tree:760, dormer:520, chimney:430, pergola:175, laundry:172, balcony:170, shop:150, hatch:150, ivy:135,
   well:130, crates:95, pots:90, band:112, window:0, door:0, shutters:0, hood:0, kerb:85, lantern:75, pipe:75,
   // 近景的石木細節
-  gate:0, blinds:0, arch:78, lintel:78, truss:112, quoin:92, sill:100, post:84, brace:84, footing:56, patch:60, scar:52, gash:60, damp:64, nook:64, bracket:80, sign:95, deck:150, tiles:46, stair:150,
+  gate:0, niche:104, oriel:240, blinds:0, arch:78, lintel:78, truss:112, quoin:92, sill:100, post:84, brace:84, footing:56, patch:60, scar:52, gash:60, damp:64, nook:64, bracket:80, sign:95, deck:150, tiles:46, stair:150,
 };
 export const NEAR = 112;
 for (const k in KINDS) KINDS[k] ||= NEAR;
@@ -188,6 +188,7 @@ function layOut(town, randomizer) {
   const site = { toStreet, foreign, cover, volumes, drop };
   let fronts0 = 0, pitched0 = 0;
   owners.forEach((house, i) => { if (restyle(house, i, site)) { fronts0++; if (house.volumes.some(v => v.rise && !v.shed && !v.bay)) pitched0++; } });
+  masonry(owners);
 
   // ---- 門窗。面的次序為 +z、-z、+x、-x，和著色器相同。
   const FACE = [[0, 1, 0], [0, -1, PI], [1, 0, PI / 2], [-1, 0, -PI / 2]];
@@ -270,6 +271,7 @@ function layOut(town, randomizer) {
       add('stair', x, 0, z, FACE[face][2] - v.a, 1, v.fh / 2.7, 1, house.stone, house.stone); rects.has(v) || rects.set(v, [[], [], [], []]);
       rects.get(v)[face].push([u, 2.1, 0, v.fh], [u + 1.2, .8, v.fh, v.fh + 2.1]);
     }
+    let oriels = false;
     for (const e of all) {
       const { v } = e;
       for (let f = 0; f < v.floors; f++) {
@@ -281,6 +283,8 @@ function layOut(town, randomizer) {
         const bit = 2 ** (f * COLS + e.c), lamp = !v.shed && r() < house.home ? glowOf(v, f * COLS + e.c) : 0;
         v.mask[e.face] += bit;
         if (lamp) v.lit[e.face] += bit;
+        // 二樓臨街的木凸窗，代替普通的窗。前方要有空位
+        if (f === 1 && house.street && !v.bay && !v.shed && !v.y0 && open > 2.2 && v.fh > 2.5 && r2(e) < .16 && e.wide > 1.75 && !oriels && !foreign(e.x + e.nx, e.z + e.nz) && !house.volumes.some(o => o.jetty === e.face)) { oriels = true; on(e, 'oriel', y + .88, 0, 1, min(1, (v.fh - .75) / 1.95), 1, v.house.shutter, white, 0, lamp || .3); mark(e, .95, y - .1, y + 2.8); continue; }
         on(e, 'window', sill, 0, v.ww, v.wh / 1.2, 1, v.wall, r() < .35 ? 0xe8dfcc : 0xc8d4d8, 0, lamp);
         const stone = v.shed ? '' : house.opening, frame = floor(v.style / 16) % 2 && (f || v.style > 63) && stone ? 'lintel' : stone;
         mark(e, (stone ? .78 : .66) * v.ww + (v.style & 1 ? .28 : 0), y + v.sill - .24, sill + v.wh + (frame === 'arch' ? .34 : .28));
@@ -304,8 +308,10 @@ function layOut(town, randomizer) {
         if (v.seed > .35) for (let f = 1; f < v.floors; f++) !(v.style & 16) && add('band', ...swapY(at(0, 0), v.y0 + f * v.fh - .06), turn - v.a, long + .1, 1, 1, house.timber || v.style & 16 ? 0x7d5f43 : 0xddd0b6);
         if (v.y0) return;
         const end = (r() < .5 ? -1 : 1) * (long / 2 - .2);
-        if (r() < .28) add('pipe', ...swapY(at(end, 0), 0), turn - v.a, 1, (v.h - (v.rise ? .15 : .6)) / 3);
-        else if (r() < .09) add('ivy', ...swapY(at(end * .72, 0), 0), turn - v.a, 1 + r() * .5, min(1.2, v.h / 5));
+        // 水管和爬藤避開門窗、店面和角石
+        const taken2 = rects.get(v)?.[face] ?? [], clash = (u, hw, top) => taken2.some(q => abs(q[0] - u) < q[1] + hw && q[2] < top);
+        if (r() < .28) { const u = house.corners && house.street ? sign(end) * (long / 2 - .78) : end; if (!clash(u, .12, v.h)) add('pipe', ...swapY(at(u, 0), 0), turn - v.a, 1, (v.h - (v.rise ? .15 : .6)) / 3); }
+        else if (r() < .09) { const u = end * .72, k = 1 + r() * .5; if (!clash(u, .55 * k, 3.4)) { add('ivy', ...swapY(at(u, 0), 0), turn - v.a, k, min(1.2, v.h / 5)); if (!rects.has(v)) rects.set(v, [[], [], [], []]); rects.get(v)[face].push([u, .8, 0, 3.4]); } }
       });
       const top = v.y0 + v.h - PARAPET, place = (lx, lz) => [v.x + lx * v.c - lz * v.s, v.z + lx * v.s + lz * v.c], bare = (x, z) => cover(x, z) < v.y0 + v.h + v.rise + .2;
       if (v.rise) {

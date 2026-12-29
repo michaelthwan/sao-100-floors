@@ -1,16 +1,17 @@
-// 托爾巴納、梅達伊、雷傑爾的村民：外觀、每日的去處和招呼。座標以各村中心為原點。
+// 托爾巴納、梅達伊、雷傑爾、霍倫卡的村民：外觀、每日的去處和招呼。座標以各村中心為原點。
 // stops：[x, z, 望向 x, 望向 z, 停留秒數, 手勢]，第一個是家門前。兩處之間的路見 villagers-routes.js。
 // 改動 stops 後，要重新產生路線。late 的人入夜後仍在外面，day、night 為日夜的招呼。
-import { HOUSES as M } from './hamlets-medai.js?v=5';
-import { HOUSES as R } from './hamlets-raizel.js?v=5';
+import { HOUSES as M } from './hamlets-medai.js?v=10';
+import { HOUSES as R } from './hamlets-raizel.js?v=11';
 import { HOUSES as T, STALLS } from './tolbana-plan.js?v=10';
+import { HOUSES as H } from './horunka-plan.js?v=3';
 import { S } from './street-body.js?v=18';
 
 const { sin, cos } = Math;
 // 門前一步，面向外
 // side 為向旁移開的距離，免得兩人站在同一處
 const door = (h, deep, wait = 14, hold = 'rest', side = 0) => { const s = sin(h.turn), c = cos(h.turn); return [h.x + s * deep + c * side, h.z + c * deep - s * side, h.x + s * 20, h.z + c * 20, wait, hold]; };
-const hut = (i, w, h) => door(M[i], M[i].r + 1.1, w, h), mud = (i, w, h) => door(R[i], R[i].d / 2 + 1.1, w, h), town = (id, w, h, side) => { const o = T.find(v => v.id === id); return door(o, o.d / 2 + 1.1, w, h, side); };
+const hut = (i, w, h) => door(M[i], M[i].r + 1.1, w, h), mud = (i, w, h) => door(R[i], R[i].d / 2 + 1.1, w, h), farm = (id, w, h, side) => { const o = H.find(v => v.id === id); return door(o, o.d / 2 + (o.porch ? 2.3 : 1.3), w, h, side); }, town = (id, w, h, side) => { const o = T.find(v => v.id === id); return door(o, o.d / 2 + 1.1, w, h, side); };
 // 攤位的內側和外側
 const keep = (i, w) => { const { x, z, turn } = STALLS[i], s = sin(turn), c = cos(turn); return [x - s * 1.75, z - c * 1.75, x + s * 9, z + c * 9, w, 'sell']; };
 const shop = (i, w, side = 0) => { const { x, z, turn } = STALLS[i], s = sin(turn), c = cos(turn); return [x + s * 1.75 + c * side, z + c * 1.75 - s * side, x - s + c * side, z - c - s * side, w, 'look']; };
@@ -111,5 +112,25 @@ export const PEOPLE = {
     { name:'瑪格', type:crone, colours:['8C9A70', '6E5E4C', '8A6E50', 'A0626A', 'D6C296'], hair:'C9C6BE', skin:'F4CBAE', eyes:'3F7F86', size:.92, prop:'pail', speed:.72, fill:.6,
       day:['井水清得很，喝一口再走。', '橋那邊熱鬧，這邊安靜，我喜歡這邊。'], night:['夜了，過橋要扶好繩子。'],
       stops:[town('h34', 20, 'clasp'), [109.4, 1.6, 112, 0, 20], [90, 1.6, 78, 0, 14]] },
+  ],
+  horunka:[
+    { name:'奧托', type:{ ...man, old:true, beard:true, cane:true, stout:1.08 }, colours:['E3D9C4', '5E5148', '5A6B4A', '5A6B4A', 'C18D2F'], hair:'C9C6BE', skin:'F0C4A2', eyes:'5A4632', size:.99, speed:.8,
+      day:['我是村長。村子小，事情倒不少。', '西邊的樹林別走太深，花會動。'], night:['門口的燈，我每晚都點著。'],
+      stops:[farm('headman', 16, 'rest'), [-7.6, -2.2, -10.5, -4.5, 22, 'think'], [30, -9.6, 42, -22, 14, 'clasp'], [2.6, 14, -25, 60, 12]] },
+    { name:'芙蕾', type:lass, colours:['EADFC6', '6E7F4E', '6E7F4E', '6E7F4E', 'DFA43A'], hair:'A44F36', skin:'FBDCC6', eyes:'4F8A5A', size:.94, prop:'pail', speed:1.1,
+      day:['井水早上最甜，中午就普通了。', '我數過，從井邊到田裡是六十八步。'], night:['桶子放好了，明天再打。'],
+      stops:[farm('b', 9), [-9.4, -1.8, -10.5, -4.5, 16, 'look'], [35.4, 24, 45, 29.5, 18], [3, -14, -10, -4.5, 8]] },
+    { name:'賓諾', type:{ ...man, hair:'mop', moustache:true, glove:S.LEATHER, boot:.40 }, colours:['A5432E', '4F4A44', '6A4A36', '6A4A36', 'D8BE82'], hair:'4A2E1C', skin:'E2B48E', eyes:'5A4632', size:1.05, prop:'sack', speed:.95, fill:.5,
+      day:['我只砍做了記號的樹，其他的留給孩子。', '聽見狼叫就爬樹。牠們不會爬，我試過。'], night:['斧頭收了。夜裡的樹林不是我的。'],
+      stops:[farm('d', 12), [2, -36, 24, -42, 12, 'think'], farm('c', 14, 'tell', 1.4), [-36, -10.6, -48, -14, 12]] },
+    { name:'艾格妮', type:crone, colours:['7C6A8A', '5E5148', '6F5846', '6A7A5A', 'E0B45E'], hair:'D6D2C8', skin:'F4CBAE', eyes:'3F7F86', size:.91, prop:'basket', speed:.7, fill:.7,
+      day:['小食人花的胚珠能退燒，也能要命。', '開花的那種別打，會叫來一大群。'], night:['草藥要在月亮下晾，你別碰翻。'],
+      stops:[farm('f', 20, 'clasp'), [-26, 31, -34, 40, 16, 'think'], [-5.4, 4.4, -10.5, -4.5, 18, 'tell']] },
+    { name:'尤里', type:{ ...field, beard:true, stout:1.1 }, colours:['B9A27C', '5F5644', '4D7A48', '4D7A48', '3D6D8C'], hair:'7A4A2A', skin:'D8A580', eyes:'5A4632', size:1.02, prop:'hoe', speed:.95,
+      day:['野豬昨晚又來了，只吃最甜的那一排。', '風車轉得順，麵粉就細。'], night:['田也要睡覺，走吧。'],
+      stops:[farm('g', 12), [35.6, 31, 45, 31, 26], [41.6, 4.4, 49, 2.5, 14], [6, 22.4, -10, 10, 8]] },
+    { name:'蒂亞', type:miss, colours:['8FB0A8', '9A6A7A', '66745A', '5E8A80', 'EEDCB4'], hair:'E0B45E', skin:'FBDCC6', eyes:'3F6FA8', size:.71, speed:1.6,
+      day:['繞井跑三圈再許願，會比較準！', '賓諾叔叔說他會爬樹，我沒看過。'], night:['我還不睏，真的。'],
+      stops:[farm('i', 6), [-7, -7.6, -10.5, -4.5, 7], [2.8, 6.4, 23, 0, 7], [-5, 27, -22, 22.5, 7], [4.4, 40, 9, 50, 6]] },
   ],
 };

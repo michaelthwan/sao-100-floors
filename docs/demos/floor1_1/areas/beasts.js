@@ -1,10 +1,15 @@
-// 城外的動物：狂暴野豬、灰狼、草裡的鳥和小食人花。這一版都不攻擊人。
+// 城外的動物：狂暴野豬、灰狼、草裡的鳥和小食人花。野豬被打才還手，見 beasts-fight.js；其他都不攻擊人。
 // 傳回的 nepent(i) 為第 i 株（次序同 cast.js 的 NEPENTS），見下方 plants。
 import * as THREE from 'three';
-import { NEPENTS } from '../play/cast.js?v=1';
-import { beast, clamp, smooth } from './beasts-shapes.js?v=2';
-import { createGround, createAnimal, createFlock } from './beasts-mind.js?v=2';
-import { nepentGeometry, nepentMotion } from './beasts-nepent.js?v=2';
+import { NEPENTS } from '../play/cast.js?v=4';
+import { clamp, smooth } from './beasts-shapes.js?v=3';
+import { createGround, createFlock } from './beasts-mind.js?v=11';
+import { createTroop } from './beasts-troop.js?v=6';
+import { createSounder } from './boar-troop.js?v=5';
+import { bindFoes, ANGRY } from './beasts-fight.js?v=20';
+import { createShards } from './beasts-shards.js?v=1';
+import { FOES } from '../play/combat-data.js?v=20';
+import { nepentGeometry, nepentMotion } from './beasts-nepent.js?v=4';
 import { birdGeometry } from './life-birds.js?v=4';
 
 const { hypot, sin, cos, min, max, exp } = Math;
@@ -18,52 +23,21 @@ export async function build(kit) {
   group.add(wild);
   const ground = createGround(kit);
   // 樹和石的位置由樹林區計算，種子固定，兩邊結果相同
-  try { const plan = (await import('./woods-plan.js?v=3')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
+  try { const plan = (await import('./woods-plan.js?v=6')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
 
-  // ---- 野豬和狼。每種有近、遠兩個網格
-  const m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), big = new THREE.Vector3(), v = new THREE.Vector3(), hidden = new THREE.Vector3();
-  function furry(shape, name) {
-    const material = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86, metalness:0 }), [hy, hz] = shape.pivot;
-    material.onBeforeCompile = s => {
-      s.uniforms.beastLamp = lamp;
-      s.vertexShader = `attribute vec4 rig, pose; attribute vec3 foot0, foot1, foot2, foot3; varying float vEye; varying vec3 vRest;
-        void beast(inout vec3 p, inout vec3 n){
-          float L=rig.x, t=rig.y; vec3 f=L<.5?vec3(0.):L<1.5?foot0:L<2.5?foot1:L<3.5?foot2:foot3;
-          // 腿：腳掌準確落在 CPU 給的位置，膝在提腳時彎起
-          p+=f*t; p.z+=(L<2.5?1.:-1.)*4.*t*(1.-t)*max(f.y,0.)*.55; n.y+=dot(f.xz,n.xz)*2.*step(.02,t);
-          float w=rig.z; if(w>0.){ float a=pose.x*w, b=pose.y*w, c=cos(a), d=sin(a); vec3 q=p-vec3(0.,${hy.toFixed(3)},${hz.toFixed(3)});
-            q.yz=vec2(q.y*c-q.z*d,q.y*d+q.z*c); n.yz=vec2(n.y*c-n.z*d,n.y*d+n.z*c); c=cos(b); d=sin(b);
-            q.xz=vec2(q.x*c+q.z*d,q.z*c-q.x*d); n.xz=vec2(n.x*c+n.z*d,n.z*c-n.x*d); p=q+vec3(0.,${hy.toFixed(3)},${hz.toFixed(3)}); }
-          float k=max(rig.w,0.); p.x+=pose.z*k; p.y+=pose.w*k*.25; vEye=max(-rig.w,0.);
-        }
-        ` + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 bPos=position; vRest=position; beast(bPos,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=bPos;');
-      s.fragmentShader = `varying float vEye; varying vec3 vRest; uniform float beastLamp;
-        float bH(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-        float bN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bH(i),bH(i+vec3(1,0,0)),f.x),mix(bH(i+vec3(0,1,0)),bH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bH(i+vec3(0,0,1)),bH(i+vec3(1,0,1)),f.x),mix(bH(i+vec3(0,1,1)),bH(i+vec3(1,1,1)),f.x),f.y),f.z);}
-        ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-          { // 毛的明暗，順着身體方向；遠處淡去
-            float far=length(vViewPosition), fine=1.-smoothstep(1.8,4.,far), near=1.-smoothstep(4.,10.,far); vec3 q=vRest+vec3(0.,.25*vRest.z,0.);
-            float fur=mix(.5,bN(q*vec3(95.,95.,17.)),fine)*.6+bN(q*vec3(38.,38.,8.))*.4; diffuseColor.rgb*=mix(1.,.62+.76*fur,near*(1.-min(vEye,1.))); }`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*min(vEye,1.)*(.22+1.2*beastLamp);');
-    };
-    material.customProgramCacheKey = () => 'beast-' + name;
-    return material;
-  }
-  function troop(kind) {
-    const list = HERDS.filter(h => h[0] === kind).flatMap(([, x, z, r, n]) => Array.from({ length:n }, () => [x, z, r, kind === 'wolf'])), close = beast(kind, random, 1), material = furry(close, kind);
-    const levels = [close, beast(kind, random, .74)].map(shape => {
-      const g = shape.geometry, mesh = new THREE.InstancedMesh(g, material, list.length), feet = [0, 1, 2, 3].map(() => new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3).setUsage(THREE.DynamicDrawUsage)), pose = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4).setUsage(THREE.DynamicDrawUsage);
-      feet.forEach((f, i) => g.setAttribute('foot' + i, f)); g.setAttribute('pose', pose);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.receiveShadow = true;
-      for (let i = 0; i < list.length; i++) mesh.setColorAt(i, new THREE.Color(1, 1, 1));
-      wild.add(mesh); return { mesh, feet, pose, n:0 };
-    });
-    const animals = list.map(home => createAnimal(kind, home, ground, kit, random, close.feet));
-    animals.forEach(a => { a.dye = new THREE.Color().setScalar(.88 + .22 * random()); a.dye.r *= .97 + .08 * random(); });
-    return { kind, levels, animals, rest:close.feet };
-  }
-  const troops = [troop('boar'), troop('wolf')], everyone = troops.flatMap(t => t.animals);
+  // ---- 野豬和狼。網格見 beasts-troop.js，形狀 beasts-boar.js，材質 beasts-skin.js，走路 beasts-mind.js，戰鬥姿勢 beasts-pose.js
+  const m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), big = new THREE.Vector3(), hidden = new THREE.Vector3();
+  // 狂暴野豬用 boar.bin 的網格。讀不到時改用原來由程式砌的野豬，其他動物不受影響
+  const homes = kind => HERDS.filter(h => h[0] === kind).flatMap(([, x, z, r, n]) => Array.from({ length:n }, () => [x, z, r, kind === 'wolf'])), troop = kind => createTroop(kind, homes(kind), wild, ground, kit, random);
+  const boars = await createSounder(homes('boar'), wild, ground, kit, random).catch(error => { console.warn('[beasts] 沒有野豬的網格，改用舊的', error); return troop('boar'); });
+  const troops = [boars];
+  if (!FOES.wolf?.field) troops.push(troop('wolf'));
+  for (const F of Object.values(FOES)) if (F.field) troops.push(await F.field(wild, ground, kit, kit.randomizer(4128)));
+  const everyone = troops.flatMap(t => t.animals);
   everyone.forEach(a => { a.others = everyone; });
+  const chance = kit.randomizer(4127), shards = createShards(chance); wild.add(shards.mesh);
+  const pack = bindFoes(kit, everyone.filter(a => FOES[a.kind]), ground, chance);
+  const { foes, revive, disengage } = pack;
 
   // ---- 鳥，用鎮上鴿子的形狀，換成褐色羽毛
   const PER = 7, ready = [0, 3, 8, 11], flocks = ready.map(i => { PERCHES[i].taken = true; return createFlock(PERCHES[i], PERCHES, PER, ground, kit, random); });
@@ -102,8 +76,9 @@ export async function build(kit) {
   plants.customDepthMaterial = shade; plants.castShadow = plants.receiveShadow = true; wild.add(plants);
   const list = NEPENTS.map(({ at:[x, z], bloom }, i) => {
     const y = kit.height(x, z), size = bloom ? 1.0 : .88 + .2 * random(), turn = [.9, 2.2, 1.2, .5, 1.9][i] ?? random() * 6.28;
-    plants.setMatrixAt(i, m4.compose(at.set(x, y - .01, z), quat.setFromEuler(euler.set(0, turn, 0)), big.setScalar(size)));
-    solids.push({ kind:'drum', x, z, r:.56 * size, y0:y - .5, y1:y + 1.75 * size });
+    const replaced = FOES.nepent?.field && !bloom;
+    plants.setMatrixAt(i, m4.compose(at.set(x, y - .01, z), quat.setFromEuler(euler.set(0, turn, 0)), big.setScalar(replaced ? 0 : size)));
+    if (!replaced) solids.push({ kind:'drum', x, z, r:.56 * size, y0:y - .5, y1:y + 1.75 * size });
     // open 為 0 至 1。close(秒) 受驚合攏，秒數為 Infinity 時等 open() 才打開。crown() 為頂飾的世界座標
     const p = { i, x, y, z, bloom, turn, size, shut:0, want:0, left:0, lx:0, lz:0, close(seconds = 20) { p.want = 1; p.left = seconds; }, release() { p.want = 0; p.left = 0; }, get closed() { return p.want > .5; }, get openness() { return 1 - p.shut; }, crown:(into = new THREE.Vector3()) => into.set(0, 1.93 * size, -.34 * size).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn).add(hidden.set(x, y, z)) };
     p.open = p.release; mood.setXYZW(i, 0, 0, 0, bloom ? 1 : 0);
@@ -115,7 +90,8 @@ export async function build(kit) {
   kit.play?.on('reset', () => list.forEach(p => p.release()));
 
   // ---- 每幀
-  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.5), up = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3(), lay = new THREE.Quaternion();
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.2), up = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3(), lay = new THREE.Quaternion();
+  const who = { x:0, z:0, near:false, roll:false };   // roll 為玩家正在閃避
   let shadows = 0;
   function shadow(x, z, yaw, w, l, high = 0) {
     const k = max(0, 1 - high / 7); if (k < .05) return;
@@ -128,28 +104,35 @@ export async function build(kit) {
     // 室外量天光時用俯視的正交鏡頭，不當作玩家
     if (!camera?.isPerspectiveCamera) return;
     const { x:px, y:py, z:pz } = camera.position, show = hypot(px - kit.TX, pz - kit.TZ) > 520 && !kit.inside;
-    wild.visible = show;
-    if (!show) return;
-    dt = min(dt, .05); clock.value = elapsed;
+    wild.visible = show; pack.time(elapsed);
+    if (!show) { for (const a of foes) if (a.foe.state !== 'idle' && a.foe.state !== 'dead') a.foe.rest(); return; }
+    dt = min(dt, .05) * (kit.slow ?? 1); clock.value = elapsed;
+    // 野豬看的是玩家的腳，沒有 kit.hero 時用鏡頭
+    const hero = kit.hero ?? { x:px, y:py - 1.7, z:pz }, held = !!kit.play?.panel && kit.play.panel !== 'fall' || !!kit.hold;
+    who.x = hero.x; who.z = hero.z; who.roll = !!kit.fight?.roll; who.near = hero.y + 1.7 - kit.height(hero.x, hero.z) < 7;
+    shards.update(held ? 0 : dt);
     const sight = SIGHT * clamp(Math.sqrt(kit.detail.value), .7, 1.6), near = NEAR * clamp(kit.detail.value, .5, 3), seen = py - kit.height(px, pz) < 7;
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()));
     shadows = 0;
-    for (const { levels, animals, rest } of troops) {
-      for (const l of levels) l.n = 0;
-      for (const a of animals) {
+    for (const t of troops) {
+      t.begin();
+      for (const a of t.animals) {
         const far = hypot(a.x - px, a.z - pz, a.y - py);
-        if (far > sight + 30) continue;
-        if (dt > 0) a.step(dt, px, pz, seen);
+        if (a.foe?.state === 'dead') revive(a, who.x, who.z, elapsed);
+        if (far > sight + 30) { if (a.foe && a.foe.state !== 'idle' && a.foe.state !== 'dead') a.foe.rest(); continue; }
+        const foe = a.foe;
+        if (!foe) { if (dt > 0) a.step(dt, px, pz, seen); } else if (dt > 0 && !(held && foe.state !== 'idle')) {
+          if (foe.state === 'dead') { foe.think(dt, who); foe.after(dt, a.x, a.z); if (foe.look.burst >= 1 && !a.burst) { a.burst = true; shards.burst(a); } }
+          else { const x0 = a.x, z0 = a.z; foe.think(dt, who); a.step(dt, who.x, who.z, who.near); foe.after(dt, x0, z0); }
+          a.body?.step(dt);   // 骨架，見 boar-rig.js
+        }
+        if (foe?.state === 'dead' && foe.look.burst >= 1) continue;
         ball.center.set(a.x, a.y + .5, a.z);
         if (far > sight || !frustum.intersectsSphere(ball)) continue;
-        const l = levels[far < near ? 0 : 1], i = l.n++, grow = a.size * (1 - smooth(sight - 14, sight, far) * .98);
-        m4.compose(at.set(a.x, a.y + a.bob, a.z), quat.setFromEuler(euler.set(a.pitch + a.tip, a.yaw, a.roll, 'YXZ')), big.setScalar(grow));
-        l.mesh.setMatrixAt(i, m4); l.mesh.setColorAt(i, a.dye); inv.copy(m4).invert();
-        for (let k = 0; k < 4; k++) { const f = a.feet[k]; v.set(f.x, f.y, f.z).applyMatrix4(inv); l.feet[k].setXYZ(i, v.x - rest[k][0], v.y, v.z - rest[k][1]); }
-        l.pose.setXYZW(i, a.head, a.look, a.tail, a.lift);
+        const grow = a.size * (1 - smooth(sight - 14, sight, far) * .98); t.draw(a, far < near, grow, far / near);
         shadow(a.x, a.z, a.yaw, .85 * grow, 1.75 * grow);
       }
-      for (const l of levels) { l.mesh.count = l.n; l.mesh.visible = l.n > 0; if (l.n) { l.mesh.instanceMatrix.needsUpdate = l.mesh.instanceColor.needsUpdate = l.pose.needsUpdate = true; for (const f of l.feet) f.needsUpdate = true; } }
+      t.end();
     }
     let n = 0;
     for (const flock of flocks) {
@@ -176,5 +159,5 @@ export async function build(kit) {
       mood.needsUpdate = true;
     }
   }
-  return { group, world:true, update, solids, nepent:i => list[i], animals:everyone, flocks, ground };
+  return { group, world:true, update, solids, nepent:i => list[i], animals:everyone, flocks, ground, foes, shards, disengage, get engaged() { return foes.reduce((n, a) => n + ANGRY.has(a.foe.state), 0); } };
 }

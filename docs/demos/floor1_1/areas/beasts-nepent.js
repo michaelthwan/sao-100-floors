@@ -1,7 +1,7 @@
 // 小食人花。一人高的瓶子草，靠六條藤腳站立。五株共用一個網格，花苞和花由每株的數值切換。
 // 頂點帶 rig：x 為搖擺量，y 為瓶蓋，z 為頂飾（1 花、2 苞、3 花心），w 為藤臂。
 import * as THREE from 'three';
-import { bin, tube, fromThree, clamp, smooth } from './beasts-shapes.js?v=2';
+import { bin, tube, fromThree, clamp, smooth } from './beasts-shapes.js?v=3';
 
 const { sin, cos, PI, hypot, max, min, abs, exp } = Math, V = THREE.Vector3;
 const HINGE = [1.50, -.20], CROWN = [0, 1.87, -.38];   // 蓋的轉軸 y、z；花的中心
@@ -21,30 +21,47 @@ const line = pts => { const c = new THREE.CatmullRomCurve3(pts.map(p => new V(p[
 const lean = (x, y, z) => [x, y - z * .55 * smooth(1.02, 1.46, y), z + .055 * smooth(.9, 1.5, y)];
 const bodySway = y => clamp((y - .25) / 1.3) ** 1.4;
 
-export function nepentGeometry(random) {
+// 會打人的一種，藤臂改用曲線座標：position 為沿臂的位置（0 至 1）、橫向、厚度，normal 同理，side 為哪一邊（0 不是臂）
+export const BLADE = .72;
+function vines(out, mix) {
+  for (const s of [1, -1]) {
+    const N = 26, K = 7, pos = [], nor = [], index = [], quad = (a, b, c, d, to = index) => to.push(a, b, c, c, b, d);
+    for (let i = 0; i <= N; i++) for (let j = 0; j < K; j++) { const a = j / K * PI * 2, t = i / N * (BLADE + .02), r = .052 * (1 - t * .72); pos.push(t, cos(a) * r, sin(a) * r); nor.push(0, cos(a), sin(a)); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) quad(i * K + j, i * K + (j + 1) % K, i * K + K + j, i * K + K + (j + 1) % K);
+    out.add({ pos, nor, index }, t => mix('#4c7d34', '#9cbf50', t * 1.3), () => [0, 0, 0, s * 2]);
+    // 刺，向梢傾斜
+    for (let i = 0; i < 13; i++) { const t = .14 + i * .045, a = i * 2.4, r = .052 * (1 - t * .72), ca = cos(a), sa = sin(a), w = .012; out.add({ pos:[t - w, ca * r * .8 - sa * w, sa * r * .8 + ca * w, t - w, ca * r * .8 + sa * w, sa * r * .8 - ca * w, t + w, ca * r * .8, sa * r * .8, t + .02, ca * (r + .062), sa * (r + .062)], nor:[-.5, ca, sa, -.5, ca, sa, .5, ca, sa, 0, ca, sa], index:[0, 1, 3, 1, 2, 3, 2, 0, 3] }, (x, y, z, n, m, d, k) => k === 3 ? '#e8d49a' : '#7c4a34', () => [0, 0, 0, s * 2]); }
+    // 葉刃：鋸齒邊，中脈凸起
+    const U = 14, W = 6, bp = [], bn = [], bi = [];
+    for (const face of [1, -1]) { const base = bp.length / 3; for (let i = 0; i <= U; i++) for (let j = 0; j <= W; j++) { const u = i / U, q = j / W * 2 - 1, edge = abs(q) === 1, w = .125 * sin(PI * min(1, .13 + u * .87)) ** .75 * (edge && i % 2 ? .76 : 1); bp.push(BLADE + u * (1 - BLADE), q * w, face * (.018 * (1 - abs(q)) * (1 - u) + .003) + q * q * .02); bn.push(0, q * .45, face); } for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) { const a = base + i * (W + 1) + j; face > 0 ? quad(a, a + 1, a + W + 1, a + W + 2, bi) : quad(a + 1, a, a + W + 2, a + W + 1, bi); } }
+    out.add({ pos:bp, nor:bn, index:bi }, (x, y, z, n, m, d, k) => { const j = k % (W + 1); return j === 0 || j === W ? mix('#c23a55', '#e8765c', x) : j === W / 2 ? '#dbe48a' : mix('#5f9438', '#b4cb58', (x - BLADE) / (1 - BLADE)); }, () => [0, 0, 0, s * 2]);
+  }
+}
+
+export function nepentGeometry(random, fighter = false) {
   const out = bin(), c = new THREE.Color(), mix = (a, b, k) => c.set(a).lerp(new THREE.Color(b), clamp(k)).clone();
   const still = (x, y) => [bodySway(y), 0, 0, 0];
   // ---- 瓶身
-  const shell = line(OUT), inner = line(IN), N = 32;
+  const shell = line(OUT), inner = line(IN), N = fighter ? 60 : 32, R = fighter ? 10 : 6;   // 會打人的一種會近看，網格較密
   const spin = (f, rib) => (u, v) => { const p = f(u), a = v * PI * 2, r = p.x * (1 + rib * cos(a * 10) * smooth(.52, .75, p.y) * smooth(1.42, 1.15, p.y)); return lean(sin(a) * r, p.y, cos(a) * r); };
   const weld = part => { for (let i = 0; i < part.nor.length; i += (N + 1) * 3) for (let k = 0; k < 3; k++) { const m = (part.nor[i + k] + part.nor[i + N * 3 + k]) / 2; part.nor[i + k] = part.nor[i + N * 3 + k] = m; } return part; };
   const spots = Array.from({ length:34 }, () => [random() * PI * 2, .72 + random() * .68, .035 + random() * .05]);
-  out.add(weld(grid(20, N, spin(shell, .045), true)), (x, y, z) => {
+  out.add(weld(grid(fighter ? 46 : 20, N, spin(shell, .045), true)), (x, y, z) => {
     const a = Math.atan2(x, z), q = mix('#4f8a35', '#a9c654', smooth(.55, 1.3, y));
     q.lerp(new THREE.Color('#2f6330'), .5 * smooth(-.3, -1, cos(a * 10)) * smooth(1.45, 1.2, y));
     for (const [b, h, r] of spots) { const d = hypot(Math.atan2(sin(a - b), cos(a - b)) * .3, y - h); if (d < r) q.lerp(new THREE.Color('#7b2450'), .8 * smooth(r, r * .45, d)); }
     return q.lerp(new THREE.Color('#a5304a'), smooth(1.40, 1.50, y + z * .4) * .9);
   }, still);
-  out.add(weld(grid(10, N, spin(inner, 0), true)), (x, y) => mix('#2a0714', '#9c2b45', smooth(1.0, 1.42, y)), still);
+  out.add(weld(grid(fighter ? 16 : 10, N, spin(inner, 0), true)), (x, y) => mix('#2a0714', '#9c2b45', smooth(1.0, 1.42, y)), still);
   // ---- 唇和牙
   const rim = Array.from({ length:N + 1 }, (_, i) => { const a = i / N * PI * 2; return new V(...lean(sin(a) * .300, 1.492, cos(a) * .300)); });
-  out.add(grid(N, 6, (u, v) => { const i = Math.round(u * N), p = rim[i], a = u * PI * 2, b = v * PI * 2, r = .034 * (1 + .16 * cos(i * PI)); return [p.x + sin(a) * cos(b) * r, p.y + sin(b) * r, p.z + cos(a) * cos(b) * r]; }), (x, y, z, a, b, d, i) => mix('#8e1f3a', '#dd5a4c', Math.floor(i / 7) % 2 ? .85 : .2), still);
+  out.add(grid(N, R, (u, v) => { const i = Math.round(u * N), p = rim[i], a = u * PI * 2, b = v * PI * 2, r = .034 * (1 + .16 * (fighter ? cos(a * 20) : cos(i * PI))); return [p.x + sin(a) * cos(b) * r, p.y + sin(b) * r, p.z + cos(a) * cos(b) * r]; }), (x, y, z, a, b, d, i) => mix('#8e1f3a', '#dd5a4c', fighter ? .5 + .35 * sin(Math.floor(i / (R + 1)) / N * PI * 40) : Math.floor(i / 7) % 2 ? .85 : .2), still);
   for (let i = 0; i < 17; i++) {
     const a = (i / 17 - .5) * PI * 1.72 + .02, long = .085 + .035 * ((i * 7 % 5) / 4), p = new V(...lean(sin(a) * .285, 1.50, cos(a) * .285)), q = p.clone().add(new V(-sin(a) * .022, long, -cos(a) * .022)), m = p.clone().lerp(q, .5).add(new V(sin(a) * .014, 0, cos(a) * .014));
     out.add(tube([p, m, q], t => .019 * (1 - t * .94), 5, 4), (x, y) => mix('#d9c78c', '#fffbe8', smooth(p.y, p.y + .05, y)), still);
   }
   // 舌：由口內伸出，搭在下唇
-  out.add(tube([new V(0, 1.12, .02), new V(0, 1.30, .16), new V(.01, 1.385, .335), new V(.02, 1.27, .435), new V(.045, 1.13, .425)], t => .062 * (1 - t * .15) * (t > .82 ? Math.sqrt(max(.02, 1 - ((t - .82) / .18) ** 2)) : 1), 8, 12, .34), (x, y) => mix('#c4445a', '#7c1b38', abs(x - .015) < .014 ? .7 : 0), (x, y) => [bodySway(y), 0, 0, .12 * smooth(1.35, 1.1, y)]);
+  out.add(tube([new V(0, 1.12, .02), new V(0, 1.30, .16), new V(.01, 1.385, .335), new V(.02, 1.27, .435), new V(.045, 1.13, .425)], t => .062 * (1 - t * .15) * (t > .82 ? Math.sqrt(max(.02, 1 - ((t - .82) / .18) ** 2)) : 1), fighter ? 12 : 8, fighter ? 26 : 12, .34), (x, y) => mix('#c4445a', '#7c1b38', abs(x - .015) < .014 ? .7 : 0), (x, y) => [bodySway(y), 0, 0, .12 * smooth(1.35, 1.1, y)]);
   // ---- 瓶蓋：由後面拱向前方的葉
   const lid = (u, v) => { const s = v * 2 - 1, w = .30 * sin(PI * min(1, u * .93 + .07)) ** .75 * (1 + .05 * sin(u * 22)), y = HINGE[0] + .40 * sin(u * 1.75) - .12 * u - .10 * s * s * sin(PI * u) + .02 * cos(s * 9), z = HINGE[1] - .06 * sin(u * PI) + .58 * u * u ** .25; return [s * w, y, z]; };
   const lidRig = () => [1, 1, 0, 0];
@@ -63,7 +80,7 @@ export function nepentGeometry(random) {
     for (const [off, flip] of [[0, false], [-.005, true]]) out.add(grid(7, 4, leaf(off), flip), (x, y, z, n, m, d, k) => mix('#3f7a34', '#86b34a', k % 5 === 2 ? .1 : clamp(Math.floor(k / 5) / 7)), (x, y) => [bodySway(y), 0, 0, .06]);
   }
   // ---- 兩條藤臂，末端為葉刃
-  for (const s of [1, -1]) {
+  if (fighter) vines(out, mix); else for (const s of [1, -1]) {
     const pts = [new V(s * .26, 1.02, .02), new V(s * .46, 1.08, .06), new V(s * .62, 1.30, .12), new V(s * .70, 1.52, .20), new V(s * .64, 1.68, .30)], arm = (x, y) => [bodySway(y), 0, 0, s * smooth(.28, .72, abs(x)) * (.4 + .6 * smooth(1.05, 1.6, y))];
     out.add(tube(pts, t => .034 * (1 - t * .62), 6, 14), (x, y) => mix('#4c7d34', '#8fb64a', smooth(1, 1.6, y)), arm);
     const tip = pts[4], way = new V(-s * .30, .50, .55).normalize(), side = new V(.8, .1 * s, .5 * s).normalize();
@@ -71,7 +88,7 @@ export function nepentGeometry(random) {
     for (const [off, flip] of [[0, false], [.004, true]]) out.add(grid(9, 4, blade(off), flip), (x, y, z, n, m, d, k) => k % 5 === 0 || k % 5 === 4 ? mix('#a5304a', '#a5304a', 0) : mix('#6fa03f', '#c0cf62', Math.floor(k / 5) / 9), () => arm(s * .8, 1.7));
   }
   // ---- 頂飾：短梗、青苞、粉紅花
-  const top = [1, 0, 0, 0];
+  const top = [1, 0, 0, 0]; if (fighter) return out.geometry();
   out.add(tube([new V(0, 1.44, -.24), new V(0, 1.62, -.41), new V(...CROWN)], t => .026 * (1 - t * .3), 6, 7), '#4c7d34', (x, y) => [bodySway(min(y, 1.55)), 0, 0, 0]);
   const O = new V(...CROWN);
   out.add(tube([O.clone().add(new V(0, -.02, 0)), O.clone().add(new V(0, .06, .005)), O.clone().add(new V(0, .15, .02)), O.clone().add(new V(0, .21, .035))], t => .062 * sin(PI * min(1, .18 + t * .82)) ** .8 + .002, 9, 9), (x, y) => mix('#4b7f36', '#a8bd58', smooth(1.87, 2.07, y)), () => [1, 0, 2, 0]);

@@ -1,12 +1,12 @@
 // 近景零件：有倒角的石塊、拱石、破口灰泥、筒瓦、托架、菱格窗。零件的 +Z 向外，原點在牆面。
 // 每種零件有自己的可見距離，由零長出來，所以走近時不會突然彈現。
 // 光滑度為負代表質地：-1 石，-2 直紋木，-3 橫紋木，-4 陶瓦。
-import { IRON, maker, PARTS, reveal } from './houses-shapes.js?v=7';
+import { IRON, leafShape, maker, PARTS, reveal } from './houses-shapes.js?v=8';
 import * as THREE from 'three';
 
 const { sin, cos, PI, sqrt, floor, min, max, abs } = Math;
-const TIMBER = '#94683f', DEEP = '#62432a', MORTAR = '#6f6250';
-const ROCKS = ['#f8ecd6', '#ecdcc0', '#f2e5cc', '#e2d1b3', '#efe0c4', '#e8d5b4', '#d9c8aa', '#f6ebd6'];
+const TIMBER = '#7c5f45', DEEP = '#4f3a28', MORTAR = '#5d5344';
+const ROCKS = ['#fbf6ea', '#e9e1d2', '#f3ecde', '#d9d1c2', '#efe6d6', '#e2d6c2', '#cfc8bb', '#f7efe0'];
 const chance = seed => { let k = seed; return (a = 0, b = 1) => { k = sin(k * 91.7 + 12.9898) * 43758.5453; k -= floor(k); return a + (b - a) * k; }; };
 const dim = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 const ROCK = { tint:1, gloss:-1 }, CUT = { more:{ tint:2, gloss:-1 } };
@@ -17,7 +17,7 @@ function rock(m, x, y, w, h, z0, z1, r, { hide = '', bevel = .042, more = ROCK, 
   const outer = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + p * w / 2 + j() * .6, y + q * h / 2 + j() * .6, z1 - b * r(.8, 1.3)]);
   const inner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q], i) => { const c = i === chip ? 2.3 : r(.8, 1.4); return [x + p * (w / 2 - b * c), y + q * (h / 2 - b * c), z1 + j() * .7 - (i === chip ? .012 : 0)]; });
   // 倒角的法線由正面漸變到側面，石塊看來是磨圓的
-  const c = new THREE.Color(hex), side = [[0, -1], [1, 0], [0, 1], [-1, 0]], nI = [[-.32, -.32], [.32, -.32], [.32, .32], [-.32, .32]].map(([p, q]) => [p, q, .9]), nO = [[-.62, -.62], [.62, -.62], [.62, .62], [-.62, .62]].map(([p, q]) => [p, q, .42]);
+  const c = new THREE.Color(hex), side = [[0, -1], [1, 0], [0, 1], [-1, 0]], nI = [[-.11, -.11], [.11, -.11], [.11, .11], [-.11, .11]].map(([p, q]) => [p, q, .9]), nO = [[-.62, -.62], [.62, -.62], [.62, .62], [-.62, .62]].map(([p, q]) => [p, q, .42]);
   soft4(m, inner, nI, c, more);
   const tone = [.80, .94, 1, .94];
   for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; soft4(m, [outer[i], outer[n], inner[n], inner[i]], [nO[i], nO[n], nI[n], nI[i]], dim(hex, tone[i]), more); }
@@ -34,7 +34,7 @@ function soft4(m, p, n, hex, more) {
 function vault(m, hw, spring, rise, t, n, z0, z1, r, more = ROCK) {
   const at = (a, k) => [cos(a) * (hw + t * k), spring + sin(a) * (rise + t * k)];
   for (let i = 0; i < n; i++) {
-    const a = PI - PI * i / n, b = PI - PI * (i + 1) / n, g = .035, key = i === (n - 1) / 2, k1 = key ? 1.22 : r(.92, 1.08), zf = z1 + (key ? .025 : r(-.012, .012)), hex = ROCKS[floor(r() * 8)];
+    const a = PI - PI * i / n, b = PI - PI * (i + 1) / n, g = .014, key = i === (n - 1) / 2, k1 = key ? 1.22 : r(.92, 1.08), zf = z1 + (key ? .025 : r(-.012, .012)), hex = ROCKS[floor(r() * 8)];
     const o = [at(a - g, 0), at(b + g, 0), at(b + g, k1), at(a - g, k1)], e = .028, mid = [(o[0][0] + o[1][0] + o[2][0] + o[3][0]) / 4, (o[0][1] + o[1][1] + o[2][1] + o[3][1]) / 4];
     const inn = o.map(p => { const x = mid[0] - p[0], y = mid[1] - p[1], l = Math.hypot(x, y); return [p[0] + x / l * e * 1.5, p[1] + y / l * e * 1.5, zf]; }), out = o.map(p => [...p, zf - e]);
     m.quad(...inn, hex, more);
@@ -116,6 +116,55 @@ export const FINE = {
     return m.finish();
   },
 };
+// 店面和花箱的近景
+Object.assign(FINE, {
+  shop() {
+    const m = maker(), r = chance(.47), P = { tint:1, hex:'#ffffff' }, W = { tint:0, hex:TIMBER };
+    // 石腳、漆木裙板、三格菱格窗、簷板
+    for (let i = 0; i < 4; i++) rock(m, (i - 1.5) * .59, .13, .58, .27, .02, .235 + r(0, .02), r, { hide:'dt', more:{ tint:0, gloss:-1 }, hexes:['#c8bca6', '#b9ae9b', '#d0c5b1'] });
+    m.box(0, .56, .1, 2.24, .62, .16, '#a8a8a8', { tint:1, gloss:-2, skip:'bdt' });
+    for (let i = 0; i < 3; i++) { const x = (i - 1) * .74; for (const s of [1, -1]) timber(m, x + s * .30, .56, .19, .085, .56, .05, r, P); timber(m, x, .795, .19, .6, .08, .05, r, P); timber(m, x, .325, .19, .6, .08, .05, r, P); m.quad([x - .25, .37, .184], [x + .25, .37, .184], [x + .25, .75, .184], [x - .25, .75, .184], '#c4c4c4', { tint:1, gloss:-2 }); }
+    m.quad([-1.05, .86, .05], [1.05, .86, .05], [1.05, 2.06, .05], [-1.05, 2.06, .05], '#34444a', { gloss:.95, glow:.85 }); lattice(m, .062, 1.03, .88, 2.05, .19);
+    for (const x of [-1.11, 1.11]) { timber(m, x, 1.18, .13, .17, 2.1, .22, r, P); timber(m, x, 2.02, .17, .23, .12, .24, r, P); }
+    for (const x of [-.36, .36]) timber(m, x, 1.46, .1, .085, 1.2, .13, r, P);
+    timber(m, 0, 1.76, .1, 2.1, .06, .1, r, P); timber(m, 0, 2.2, .14, 2.42, .27, .22, r, P); timber(m, 0, 2.36, .18, 2.54, .08, .34, r, P);
+    timber(m, 0, .885, .27, 2.42, .075, .46, r, W); for (const x of [-.85, 0, .85]) { timber(m, x, .77, .28, .08, .17, .22, r, W); }
+    // 櫃上的貨：麵包、碗、果籃
+    const ball = (x, y, z, a, b, hex) => m.add(new THREE.SphereGeometry(1, 7, 4).scale(a, b, a * .8), hex, { x, y, z, ry:r(0, 3), smooth:true });
+    for (const [x, hex] of [[-.78, '#9a6a3c'], [.08, '#8c7350'], [.80, '#7a5a3a']]) { m.drum(x, .92, .34, .15, .085, hex, 8, .19, { gloss:-2 }); }
+    for (let i = 0; i < 4; i++) { ball(-.78 + (i % 2 - .5) * .15, 1.03 + (i > 2 ? .06 : 0), .34 + (i > 1 ? .06 : -.05), .095, .058, ['#b98246', '#a87038'][i % 2]); ball(.80 + (i % 2 - .5) * .14, 1.03, .34 + (i > 1 ? .07 : -.05), .065, .06, ['#a8432f', '#b8752f'][i % 2]); }
+    for (let i = 0; i < 3; i++) ball(.08 + (i - 1) * .11, 1.02, .34 + (i % 2) * .05, .07, .05, ['#6f8a3e', '#7f9a4a'][i % 2]);
+    return m.finish();
+  },
+  crates() {
+    const m = maker(), r = chance(.29);
+    // 木條釘成的箱：四角立條、上下橫條，內裡是板
+    const crate = (x, y, z, s, ry) => {
+      const t = s * .13, c = cos(ry), n = sin(ry), put = (u, v, w, a, b, d, hex, g) => m.box(x + u * c + w * n, y + v, z - u * n + w * c, a, b, d, dim(hex, r(.86, 1.08)), { gloss:g, skip:'', ry });
+      put(0, s / 2, 0, s * .94, s * .94, s * .94, '#7d6044', -3);
+      for (const p of [1, -1]) for (const q of [1, -1]) put(p * (s - t) / 2, s / 2, q * (s - t) / 2, t * 1.12, s, t * 1.12, '#8f7050', -2);
+      for (const v of [t / 2, s - t / 2]) for (const p of [1, -1]) { put(0, v, p * (s - t * .8) / 2, s * .8, t, t * .9, '#977654', -3); put(p * (s - t * .8) / 2, v, 0, t * .9, t, s * .8, '#937350', -3); }
+    };
+    crate(-.42, 0, 0, .62, .1); crate(-.36, .62, .02, .46, .5);
+    // 木桶：中間鼓起，兩道鐵箍
+    const R = [[.245, 0], [.318, .42], [.245, .82]], N = 10;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < N; i++) { const a = i / N * PI * 2, b = (i + 1) / N * PI * 2, p = (t, [q, y]) => [.36 + sin(t) * q, y, .05 + cos(t) * q], n = t => [sin(t), 0, cos(t)]; soft4(m, [p(a, R[j]), p(b, R[j]), p(b, R[j + 1]), p(a, R[j + 1])], [n(a), n(b), n(b), n(a)], dim('#86654a', .82 + .3 * abs(sin(i * 7.7))), { gloss:-2 }); }
+    for (const [y, q] of [[.16, .296], [.62, .296]]) m.drum(.36, y, .05, q, .04, '#4a4744', N, q, { open:true });
+    m.drum(.36, .77, .05, .225, .012, '#5d4631', N); 
+    m.drum(.02, 0, .55, .19, .28, '#a8875a', 9, .25, { gloss:-3, open:true }); m.drum(.02, .26, .55, .262, .04, '#b8966a', 9, .262, { gloss:-3 });
+    for (let i = 0; i < 6; i++) { const t = i * 2.4, q = Math.sqrt(i / 6) * .19; m.add(new THREE.SphereGeometry(.08, 5, 3), dim('#ffffff', r(.8, 1)), { tint:2, x:.02 + cos(t) * q, y:.33 + (i < 3 ? .05 : 0), z:.55 + sin(t) * q, smooth:true }); }
+    return m.finish();
+  },
+  pots() {
+    const m = maker(), r = chance(.71);
+    m.quad([-.44, .33, .16], [.44, .33, .16], [.44, .33, -.16], [-.44, .33, -.16], '#3b2c20');
+    for (const s of [1, -1]) { m.box(0, .17, s * .19, .96, .30, .04, '#8d5b40', { gloss:-4, skip:'d' }); m.box(s * .47, .17, 0, .04, .30, .36, '#855339', { gloss:-4, skip:'d' }); m.box(0, .345, s * .205, 1.04, .07, .06, '#a06a4c', { gloss:-4, skip:'' }); m.box(s * .50, .345, 0, .06, .07, .40, '#a06a4c', { gloss:-4, skip:'' }); }
+    for (let i = 0; i < 46; i++) { const t = i * 2.4, q = Math.sqrt((i + .5) / 46), x = cos(t) * q * .50, z = sin(t) * q * .23, y = .42 + (1 - q * q) * .20 + r(0, .07);
+      m.add(leafShape(.105 + r(0, .06)), ['#48713a', '#5a8745', '#3d6333', '#6a9550'][floor(r() * 4)], { x, y, z, rx:-.5 - r(0, .8), ry:x * 1.6 + r(-.5, .5) + (i % 2 ? PI : 0), rz:PI + r(-.7, .7) }); }
+    for (let i = 0; i < 11; i++) { const t = i * 2.4 + 1, q = Math.sqrt((i + .5) / 11), x = cos(t) * q * .43, z = sin(t) * q * .19 + .03, y = .53 + (1 - q * q) * .17 + r(0, .05), s = r(.04, .058); m.add(new THREE.ConeGeometry(s, s * .55, 6, 1, true).rotateX(PI), '#ffffff', { tint:1, x, y, z, rx:.7, ry:x }); m.add(new THREE.OctahedronGeometry(s * .32), '#e2c05a', { x, y:y + s * .2, z:z + s * .25 }); }
+    return m.finish();
+  },
+});
 // 煙囪和天窗的近景
 Object.assign(FINE, {
   chimney() {
@@ -152,6 +201,7 @@ Object.assign(FINE, {
 });
 function leaf(m, r, tall) {
   reveal(m, 1.12, tall, .3, '#8f897e', false);
+  m.quad([-.56, 0, -.262], [.56, 0, -.262], [.56, tall, -.262], [-.56, tall, -.262], '#17110c');   // 門板後的暗底，板縫才不透光
   for (let i = 0; i < 6; i++) timber(m, (i - 2.5) * .183, 1.05, -.23, .176, 2.1, .06 + r(0, .02), r, { hex:['#ffffff', '#dcdcdc', '#f3f3f3', '#cfcfcf', '#ededed'][i % 5] });
   for (const y of [.42, 1.6]) { m.box(-.1, y, -.175, .82, .075, .03, IRON); for (const x of [-.42, -.2, .02, .24]) m.box(x, y, -.155, .03, .03, .02, '#6d7780'); }
   m.add(new THREE.TorusGeometry(.065, .014, 5, 9), '#a98a55', { x:.36, y:1.02, z:-.155, gloss:.7 });
@@ -167,34 +217,69 @@ function slab(m, x, y, z, w, h, d, r) {
   m.quad(...t, c, o); for (let i = 0; i < 4; i++) if (i !== 2) { const n = (i + 1) % 4; m.quad(e[i], e[n], t[n], t[i], c, o); m.quad([e[i][0], y - h / 2, e[i][2]], [e[n][0], y - h / 2, e[n][2]], e[n], e[i], dim(c, .75), o); }
 }
 
+// 角石：六層厚石，一長一短咬合，層層相接。長短與牆面著色器的底色相同
 function corner(plain) {
-  const m = maker(), r = chance(.23), n = 8, o = ROCK, z = .046, coat = { tint:2, gloss:.012 };
-  const tall = Array.from({ length:n }, () => r(.72, 1.3)), sum = tall.reduce((a, b) => a + b, 0);
-  // 兩面各自在 (u, z) 平面上畫：u 向牆內為負
-  const front = (u, y, q) => [u, y, q], side = (u, y, q) => [q, y, u];
-  const quad = (at, a, b, c, d, hex, more) => { const p = [a, b, c, d].map(v => at(...v)); m.quad(...(at === side ? p.reverse() : p), hex, more); };
-  let y0 = 0;
+  const m = maker(), r = chance(.23), n = 6, H = 2.7 / n, o = ROCK, e = .026, g = .004;
   for (let i = 0; i < n; i++) {
-    const h = tall[i] / sum * 2.7, y1 = y0 + h, g = .007, e = .028, out = .032 + r(0, .012), hex = ROCKS[floor(r() * 8)], bias = i % 2 ? .1 : -.1;
-    for (const [at, dir] of [[front, 1], [side, -1]]) {
-      const w = min(.57, max(.2, .38 + dir * bias + r(-.10, .10))), k = dim(hex, dir > 0 ? 1 : .95), a = -w + r(-.03, .03), b = -w + r(-.03, .03);
-      quad(at, [-w - .04, y0 + g + e, out], [out - e, y0 + g + e, out], [out - e, y1 - g - e, out], [-w - .04, y1 - g - e, out], k, o);
-      if (!plain) {
-        quad(at, [-w - .04, y1 - g - e, out], [out - e, y1 - g - e, out], [out - e, y1 - g, .012], [-w - .04, y1 - g, .012], k, o);
-        quad(at, [-w - .04, y0 + g, .012], [out - e, y0 + g, .012], [out - e, y0 + g + e, out], [-w - .04, y0 + g + e, out], dim(hex, .62), o);
-        quad(at, [a, y0, .012], [a, y0, z], [b, y1, z], [b, y1, .012], '#8f8778', coat);
-      }
-      // 灰泥蓋住石端，外側是一條窄斜邊
-      quad(at, [a - .035, y0, .002], [a, y0, z], [b, y1, z], [b - .035, y1, .002], '#ffffff', coat);
-      quad(at, [-w - .04, y0, .014], [.014, y0, .014], [.014, y1, .014], [-w - .04, y1, .014], MORTAR, { gloss:-1 });
+    const y0 = i * H + g, y1 = (i + 1) * H - g, out = .040 + r(-.006, .008) + (i ? 0 : .034), hex = ROCKS[floor(r() * 8)], long = i % 2 === 0;
+    for (const [front, w0] of [[true, long ? .60 : .46], [false, long ? .46 : .60]]) {
+      const w = w0 + r(-.03, .03), at = (u, y, z) => front ? [u, y, z] : [z, y, u], N = (u, y, z) => front ? [u, y, z] : [z, y, u], tone = front ? 1 : .96;
+      const put = (p, k, t = 1) => { if (!front) { p = [p[1], p[0], p[3], p[2]]; k = [k[1], k[0], k[3], k[2]]; } soft4(m, p, k, dim(hex, t * tone), o); };
+      if (plain) { put([at(-w, y0, out), at(out, y0, out), at(out, y1, out), at(-w, y1, out)], [N(-.2, -.1, 1), N(.4, -.1, 1), N(.4, .2, 1), N(-.2, .2, 1)]); continue; }
+      const j = () => r(-.007, .007), a = [-w + e + j(), y0 + e, out + j()], b = [out - e, y0 + e, out], c = [out - e, y1 - e, out], d = [-w + e + j(), y1 - e, out + j()], q = out - e;
+      const inn = [N(-.08, -.08, .98), N(.1, -.08, .98), N(.1, .08, .98), N(-.08, .08, .98)];
+      put([at(...a), at(...b), at(...c), at(...d)], inn);
+      put([at(-w, y1, q), at(...d), at(...c), at(q, y1, q)].reverse(), [N(-.3, .6, .7), inn[3], inn[2], N(.3, .6, .7)].reverse(), 1);
+      put([at(-w, y0, q), at(q, y0, q), at(...b), at(...a)], [N(-.3, -.5, .8), N(.3, -.5, .8), inn[1], inn[0]], .84);
+      put([at(-w, y0, .0), at(-w, y0, q), at(-w, y1, q), at(-w, y1, .0)], [N(-1, 0, .6), N(-.8, -.2, .8), N(-.8, .2, .8), N(-1, 0, .6)], .8);
+      put([at(-w, y0, q), at(...a), at(...d), at(-w, y1, q)], [N(-.8, -.2, .5), inn[0], inn[3], N(-.8, .2, .5)], .92);
     }
-    m.quad([out - e, y0 + g + e, out], [out, y0 + g + e, out - e], [out, y1 - g - e, out - e], [out - e, y1 - g - e, out], hex, o);
-    y0 = y1;
+    if (!plain) soft4(m, [[out - e, y0 + e, out], [out, y0 + e, out - e], [out, y1 - e, out - e], [out - e, y1 - e, out]], [[.5, -.2, .8], [.8, -.2, .5], [.8, .2, .5], [.5, .2, .8]], dim(hex, 1.04), o);
   }
+  // 石縫的底
+  m.quad([-.40, 0, .022], [.022, 0, .022], [.022, 2.7, .022], [-.40, 2.7, .022], '#8a7e6a'); m.quad([.022, 0, .022], [.022, 0, -.40], [.022, 2.7, -.40], [.022, 2.7, .022], '#8a7e6a');
+  return m.finish();
+}
+// 封起的舊窗：石拱、窗台和略為凹入的砌石
+function niche(plain) {
+  const m = maker(), r = chance(.39), hw = .46, spring = .98, rise = .34, n = 10, o = ROCK;
+  const edge = [[-hw, 0], [hw, 0], ...Array.from({ length:n + 1 }, (_, i) => { const a = PI * i / n; return [cos(a) * hw, spring + sin(a) * rise]; })];
+  for (let i = 1; i < edge.length - 1; i++) m.quad([...edge[0], .012], [...edge[i], .012], [...edge[i + 1], .012], [...edge[0], .012], '#5b5244', { tint:0, gloss:-1 });
+  // 內裡的石塊，每行錯開
+  const rows = [.02, .29, .53, .79, 1.02, 1.24];
+  for (let j = 0; j < 5; j++) { const y0 = rows[j], y1 = rows[j + 1], t = max(0, (y1 - spring) / rise), half = hw * sqrt(max(.05, 1 - t * t)) - .02; let x = -half; while (x < half - .06) { let w = r(.24, .42); if (half - x - w < .16) w = half - x; const X = x + w / 2, Y = (y0 + y1) / 2;
+    plain ? m.quad([x + .01, y0 + .01, .03], [x + w - .01, y0 + .01, .03], [x + w - .01, y1 - .01, .03], [x + .01, y1 - .01, .03], dim(ROCKS[floor(r() * 8)], .86), o) : rock(m, X, Y, w - .014, y1 - y0 - .014, .01, .034 + r(0, .014), r, { bevel:.026, hide:'drtl', hexes:ROCKS.map(h => '#' + dim(h, .88).getHexString()) }); x += w; } }
+  if (plain) { const p = (a, k) => [cos(a) * (hw + .25 * k), spring + sin(a) * (rise + .25 * k)]; for (let i = 0; i < 7; i++) { const a = PI - PI * i / 7, b = PI - PI * (i + 1) / 7; m.quad([...p(a, 0), .09], [...p(b, 0), .09], [...p(b, 1), .09], [...p(a, 1), .09], ROCKS[i], o); }
+    for (const s of [1, -1]) m.box(s * .58, .49, .045, .24, .98, .09, ROCKS[2], { ...o, skip:'bdt' }); m.box(0, -.08, .08, 1.5, .16, .16, ROCKS[4], { ...o, skip:'bs' }); return m.finish(); }
+  vault(m, hw, spring, rise, .25, 7, .01, .095, r);
+  for (const s of [1, -1]) { let y = 0; for (let i = 0; i < 3; i++) { const h = [.36, .30, .32][i]; rock(m, s * (.575 + (i % 2 ? .04 : 0)), y + h / 2, .23 + (i % 2 ? .1 : 0), h - .012, 0, .08 + r(0, .018), r, { hide:'dt' }); y += h; } }
+  for (let i = 0; i < 2; i++) rock(m, (i - .5) * .76, -.085, .75, .165, -.02, .165, r);
+  return m.finish();
+}
+// 二樓的木凸窗：托木、裙板、三面菱格窗和小瓦頂。原點在窗台中央
+function oriel(plain) {
+  const m = maker(), r = chance(.63), W = .72, D = .52, o = { tint:0, hex:TIMBER }, w = (...a) => plain ? m.box(a[0], a[1], a[2], a[3], a[4], a[5], TIMBER, { gloss:a[3] > a[4] ? -3 : -2, skip:'b' }) : timber(m, ...a, r, o), F = 1.30;
+  const pane = (a, b, l) => m.quad([a[0], .06, a[1]], [b[0], .06, b[1]], [b[0], F, b[1]], [a[0], F, a[1]], '#34444a', { gloss:.95, glow:.9 });
+  pane([-W + .05, D - .05], [W - .05, D - .05]); pane([W - .05, D - .05], [W - .05, 0]); pane([-W + .05, 0], [-W + .05, D - .05]);
+  if (!plain) lattice(m, D - .044, W - .06, .06, F, .165);
+  // 裙板和上下樑
+  for (const x of [-1, 1]) { w(x * (W - .03), .66, D - .05, .11, 1.36, .11); m.box(x * (W - .04), -.20, D / 2, .06, .46, D - .06, '#ffffff', { tint:1, gloss:-2, skip:'bdt' }); m.box(x * (W - .02), F + .04, D / 2, .1, .13, D, TIMBER, { gloss:-3, skip:'b' }); m.box(x * (W - .02), .03, D / 2, .1, .1, D, TIMBER, { gloss:-3, skip:'b' }); m.box(x * (W - .03), .66, .04, .1, 1.3, .08, TIMBER, { gloss:-2, skip:'bdt' }); }
+  w(0, .03, D - .02, W * 2 + .10, .11, .15); w(0, F + .05, D - .03, W * 2 + .08, .14, .13); w(0, -.45, D - .05, W * 2 + .02, .12, .13);
+  for (const x of [-.24, .24]) w(x, .68, D - .05, .065, 1.22, .08);
+  for (let i = 0; i < (plain ? 1 : 6); i++) plain ? m.box(0, -.2, D - .06, W * 2 - .1, .42, .05, '#e4e4e4', { tint:1, gloss:-2, skip:'bdts' }) : timber(m, (i - 2.5) * .225, -.2, D - .065, .218, .42, .05 + r(0, .012), r, { hex:['#ffffff', '#dddddd', '#f0f0f0'][i % 3] });
+  m.quad([-W, -.5, 0], [W, -.5, 0], [W, -.5, D], [-W, -.5, D], DEEP, { gloss:-3 });
+  for (const x of [-.5, .5]) for (let i = 0; i < 3; i++) { const p = t => [.02 + (D - .1) * sin(t * PI / 2), -.98 + .5 * (1 - cos(t * PI / 2))], [a, y] = p(i / 3), [b, t] = p((i + 1) / 3), h = .055; m.quad([x - h, y - .1, a], [x + h, y - .1, a], [x + h, t - .1, b], [x - h, t - .1, b], DEEP, { gloss:-2 }); for (const s of [1, -1]) { const q = [[x + s * h, y - .1, a], [x + s * h, t - .1, b], [x + s * h, t + .05, b], [x + s * h, y + .1, a]]; m.quad(...(s > 0 ? q.reverse() : q), TIMBER, { gloss:-2 }); } }
+  // 瓦頂
+  const top = F + .52, low = F + .12, out = D + .13, side = W + .15; m.quad([-side, low, out], [side, low, out], [side - .2, top, 0], [-side + .2, top, 0], '#7a4634', { gloss:-4 });
+  m.quad([side, low, out], [side, low, 0], [side - .2, top, 0], [side - .2, top, 0], '#6e3f30', { gloss:-4 }); m.quad([-side, low, 0], [-side, low, out], [-side + .2, top, 0], [-side + .2, top, 0], '#6e3f30', { gloss:-4 });
+  m.quad([-side, low, out], [-side, low, 0], [side, low, 0], [side, low, out], DEEP);
+  if (!plain) for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { const k = r(.7, 1), t = (j + .5) / 2, sl = Math.hypot(out, top - low), g = new THREE.CylinderGeometry(.10, .125, sl / 2 + .05, 4, 1, true, -PI / 2, PI); g.rotateX(PI / 2 - Math.atan2(top - low, out)); m.add(g, new THREE.Color('#b0583c').multiplyScalar(k), { gloss:-4, x:(i - 3.5) * .215 * (1 - .16 * (1 - t)), y:top + (low - top) * t, z:out * t, smooth:true }); }
   return m.finish();
 }
 
 export const EXTRA = {
+  niche:[[0, () => niche(false)], [26, () => niche(true)]],
+  oriel:[[0, () => oriel(false)], [32, () => oriel(true)]],
   // 窗的石邊和拱石，和窗同一比例
   arch:[[0, () => {
     const m = maker(), r = chance(.19);
@@ -247,7 +332,7 @@ export const EXTRA = {
   }]],
   // 轉角石。原點在牆角，向 +X 和 +Z 露出，高 2.7
   // 石面幾乎與牆齊平，長短不一；灰泥略為高出，蓋住石塊的末端
-  quoin:[[0, () => corner(false)], [34, () => corner(true)]],
+  quoin:[[0, () => corner(false)], [24, () => corner(true)]],
   // 牆腳石，長 1.3
   footing:[[0, () => {
     const m = maker(), r = chance(.87);
@@ -307,6 +392,9 @@ export const EXTRA = {
       const a = x0 + j * run, b = j === n - 1 ? end : a + run + .05; for (let k = 0; k < (j === n - 1 ? 3 : 1); k++) { const w = (b - a) / (j === n - 1 ? 3 : 1); slab(m, a + w * (k + .5), y + up - .03, W / 2 + .03, w - .008, .075, W + .10, r); }
       m.quad([a, y, 0], [a, y, W], [a, y + up, W], [a, y + up, 0], '#b7a684', { gloss:-1 });
       for (let k = 0; k < 2; k++) m.quad([end, y + .01, W * (1 - k * .5)], [end, y + .01, W * (.5 - k * .5) + .015], [end, y + up - .012, W * (.5 - k * .5) + .015], [end, y + up - .012, W * (1 - k * .5)], ROCKS[floor(r() * 8)], ROCK);
+      // 石塊後的灰漿，石縫不透光
+      m.quad([a + .02, y, W - .05], [end - .02, y, W - .05], [end - .02, y + up, W - .05], [a + .02, y + up, W - .05], '#6b6150', { gloss:-1 });
+      m.quad([end - .02, y, W], [end - .02, y, 0], [end - .02, y + up, 0], [end - .02, y + up, W], '#6b6150', { gloss:-1 });
     }
     const wood = (...a) => timber(m, ...a, r, { tint:0, hex:TIMBER }), top = n * up;
     for (const [x, y] of [[x0 + .12, up], [x0 + 1.2, up * 5], [.55, top], [1.86, top]]) wood(x, y + .48, W - .08, .09, 1, .09);
@@ -397,4 +485,4 @@ function barrels(sides) {
   return m.finish();
 }
 // 近景用新形狀，中距離沿用原來的形狀
-export const NEARER = { chimney:34, dormer:36, window:44, shutters:40, door:40 };
+export const NEARER = { shop:26, crates:13, pots:15, chimney:34, dormer:36, window:44, shutters:40, door:40 };

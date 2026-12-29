@@ -1,7 +1,7 @@
 // 村裡的牲口：牛、綿羊、山羊。會低頭吃草、抬頭、轉身和走幾步，不離開圍欄。前方為 +Z，單位公尺。
 // 一村的牲口一次畫完，影子一次。姿勢存在一張小貼圖，由著色器擺腿；踏地的腳相對地面不動。
 import * as THREE from 'three';
-import { animal, FACE, FORM } from './herd-shapes.js?v=1';
+import { animal, FACE, FORM } from './herd-shapes.js?v=2';
 
 const { sin, cos, PI, hypot, min, max, abs, atan2 } = Math;
 // 背高、半身長、半身寬，用於影子和步幅

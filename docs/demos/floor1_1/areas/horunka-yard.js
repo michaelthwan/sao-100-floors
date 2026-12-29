@@ -1,7 +1,7 @@
 // 村中的院子：水井、水槽、風車、菜田、圍欄、草堆、晾衣繩、樹和雜物。座標以村中心為原點。
 import * as THREE from 'three';
 import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
-import { FIELDS, MILL, SHED, TREES, WELL, toLine, ROAD } from './horunka-plan.js?v=2';
+import { FIELDS, MILL, SHED, TREES, WELL, toLine, ROAD } from './horunka-plan.js?v=3';
 import { flowers, lantern, leaf, woodpile } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, max, min, sqrt, floor } = Math;
@@ -100,7 +100,7 @@ export function yard(m, g, random) {
       const [ax, az] = points[i - 1], [bx, bz] = points[i], l = hypot(bx - ax, bz - az), n = max(1, Math.round(l / 1.9)), turn = atan2(-(bz - az), bx - ax), seats = [];
       for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = g(x, z), hi = tall + random() * .16; seats.push([x, y, z]); m.rod([x, y - .15, z], [x + (random() - .5) * .07, y + hi, z + (random() - .5) * .07], .13, .13, pick([GREY, '#7d6a50', '#957f61']), { round:6, end:.85 }); }
       for (let k = 1; k <= n; k++) for (const h of [.42, .84]) { const a = seats[k - 1], b = seats[k]; m.rod([a[0], a[1] + h + random() * .07, a[2]], [b[0], b[1] + h + random() * .07, b[2]], .075, .1, pick([GREY, '#86745a', '#998468'])); }
-      box((ax + bx) / 2, (az + bz) / 2, l + .1, .16, tall, turn);
+      box((ax + bx) / 2, (az + bz) / 2, l + .1, .16, tall, turn); solids.at(-1).vault = true;
     }
   }
   const [A, Bf, C] = FIELDS, edge = (f, k = .9) => [f.x - f.w / 2 - k, f.x + f.w / 2 + k, f.z - f.d / 2 - k, f.z + f.d / 2 + k];

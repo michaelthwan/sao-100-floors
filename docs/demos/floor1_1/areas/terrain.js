@@ -1,10 +1,10 @@
 // 城外的地面：整層的草坡、土路、沙地、林地和山，以及溪水和岸石。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=3';
+import { useGround } from './terrain-colour.js?v=4';
 import { buildGround } from './terrain-mesh.js?v=1';
 import { buildWater } from './terrain-water.js?v=1';
-import { buildTiles } from './terrain-tiles.js?v=3';
-import { buildStones } from './terrain-stones.js?v=3';
+import { buildTiles } from './terrain-tiles.js?v=8';
+import { buildStones } from './terrain-stones.js?v=4';
 
 function groundMaterial(kit, ground) {
   const f = v => v.toFixed(2), gates = kit.town.gates.map(g => g * Math.PI / 180);
@@ -34,7 +34,8 @@ function groundMaterial(kit, ground) {
         vec2 landAt=landIn.xz, landTown=landAt-vec2(${f(kit.TX)},${f(kit.TZ)});
         float landOut=length(landTown), landEdge=(texture2D(gr_Noise,landAt/96.).b-.5)*2.4, landGate=1e3, landBump=0., landBumpy=0.;
         ${gates.map(a => `{ vec2 w=vec2(${Math.sin(a).toFixed(5)},${(-Math.cos(a)).toFixed(5)}); if(dot(landTown,w)>0.) landGate=min(landGate,abs(dot(landTown,vec2(-w.y,w.x)))); }`).join(' ')}
-        float landShow=smoothstep(${f(kit.R + 34)},${f(kit.R + 36)},landOut+landEdge)*mix(smoothstep(${f(kit.R + 38)},${f(kit.R + 44)},landOut+landEdge),1.,smoothstep(8.4,9.4,landGate+landEdge*.3))*step(length(landAt),${f(kit.plan.radius)});
+        // 石橋止於 R + 40。橋端以前完成混合，避免透出底圖的斜切路肩。
+        float landShow=smoothstep(${f(kit.R + 34)},${f(kit.R + 36)},landOut+landEdge)*mix(smoothstep(${f(kit.R + 36)},${f(kit.R + 39)},landOut+landEdge*.6),1.,smoothstep(8.4,9.4,landGate+landEdge*.3))*step(length(landAt),${f(kit.plan.radius)});
         if(landShow<.004) discard;
         vec4 land=groundColour(landAt);
         // 近看的草葉和砂粒。遠處由 mipmap 變成平均色

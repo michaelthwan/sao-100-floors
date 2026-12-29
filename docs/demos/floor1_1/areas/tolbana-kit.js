@@ -1,8 +1,8 @@
 // 托爾巴納共用的材質和小工具。以霍倫卡村的 maker 和表面為底，另加砌石、岩面和會搖晃的木料。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=9';
+import { noiseGLSL } from './houses-skin.js?v=10';
 import { cube, maker as base, PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE } from './horunka-tools.js?v=2';
-import { villageSkin } from './horunka-skin.js?v=3';
+import { villageSkin } from './horunka-skin.js?v=6';
 import { GATES, HOUSES, LANES, SQUARE, STAGE, YARD, MILLS } from './tolbana-plan.js?v=10';
 
 export { PAINT, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE };
@@ -102,9 +102,11 @@ export function groundMaps(plots, lamps) {
   const data = new Uint8Array(SIZE * SIZE * 4), light = new Uint8Array(SIZE * SIZE);
   const glow = layer(g => { g.globalCompositeOperation = 'lighter'; for (const [x, z, r, a] of lamps) { disc(g, x, z, r, a * .5, .02); disc(g, x, z, r * .5, a * .4, .02); } });
   for (let i = 0; i < SIZE * SIZE; i++) { for (let c = 0; c < 4; c++) data[i * 4 + c] = all[c][i * 4]; light[i] = glow[i * 4]; }
+  // 不長草的程度：巷道、廣場、菜田和屋旁。x、z 以高台中心為原點
+  const bare = (x, z) => { const i = Math.floor(((x - MIDX) / SPAN + .5) * SIZE), j = Math.floor((z / SPAN + .5) * SIZE), k = (j * SIZE + i) * 4; return i < 0 || j < 0 || i >= SIZE || j >= SIZE ? 0 : Math.min(1, Math.max(data[k] * 1.5, data[k + 1] * 2, data[k + 2] * 1.35, data[k + 3]) / 255); };
   const map = new THREE.DataTexture(data, SIZE, SIZE), lit = new THREE.DataTexture(light, SIZE, SIZE, THREE.RedFormat);
   for (const t of [map, lit]) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; }
-  return { map, lit };
+  return { map, lit, bare };
 }
 
 export function groundSkin(kit, map, lit) {

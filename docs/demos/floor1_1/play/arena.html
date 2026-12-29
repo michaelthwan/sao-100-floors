@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>雲庭 · 戰鬥演練</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#294961;color:white;font:14px/1.6 "Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#view{display:block;touch-action:none;outline:0}#play{pointer-events:none}#fight-pad button{pointer-events:auto}
+#play #keys{display:none}
+aside,details,footer,#read{position:fixed;background:linear-gradient(120deg,#0f2b3af5,#132739d9);border:1px solid #ccedff50;box-shadow:0 5px 25px #001b3126;backdrop-filter:blur(10px);border-radius:8px}
+aside{left:18px;top:18px;padding:12px 18px}
+header{display:flex;align-items:center;gap:17px;justify-content:space-between;letter-spacing:2px;color:#ffe1a2;font-size:16px}
+header span{font-size:12px;color:#ccebf2;letter-spacing:1px}
+#numbers{display:flex;gap:18px;margin-top:7px}small{font-size:12px;color:#bedaeb}strong{display:block;font-size:20px;line-height:1.2}
+details{right:18px;top:18px;padding:12px 16px;max-height:calc(100vh - 120px);overflow:auto}
+summary{cursor:pointer;letter-spacing:2px;color:#ffe1a2}
+form{width:212px}section{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;border-top:1px solid #a5c7d245;margin-top:10px;padding-top:10px}
+.wide{grid-column:1/-1}.two{grid-column:span 2}
+label{color:#c8e6f3;font-size:13px;min-width:0}input,button,select{font:inherit;color:white;border:1px solid #b0d5e94a;background:#234355;border-radius:5px;padding:5px 7px;cursor:pointer}
+input[type=number],form select{display:block;width:100%;margin-top:3px}
+input[type=checkbox]{accent-color:#f2ca81;vertical-align:middle;margin:0 5px 2px 0}
+button:hover,select:hover{background:#345973}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffe1a2}
+#reset{background:#f7dca2;color:#183347;font-weight:700}
+footer{bottom:18px;left:18px;padding:8px;display:flex;gap:6px;align-items:center}
+#help,#state{position:fixed;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 1px 3px #03243d,0 0 9px #03243d;font-weight:700;pointer-events:none}
+#help{bottom:88px;white-space:nowrap;font-size:13px}#state{top:28px;font-size:18px;color:#fff2cd}
+#read{left:18px;bottom:90px;padding:10px 14px;white-space:pre;font-size:13px}
+#cheats{color:#ffbb88}#cheats:not(:empty){margin-top:4px}
+@media(max-width:980px){#help{display:none}#play #skill{bottom:20px}footer{bottom:75px}}
+@media(max-width:650px){aside{left:6px;top:6px;padding:6px 10px}strong{font-size:15px}details{right:6px;top:6px}#state{top:104px}footer{left:6px;padding:4px}#read{left:6px;bottom:137px}}
+</style>
+<body>
+<canvas id="view" tabindex="0" aria-label="練劍場"></canvas><dialog id="plan"></dialog><div id="play"></div>
+<aside><header>雲庭<span id="wave">戰鬥演練</span></header>
+<div id="numbers"><small>每秒傷害<strong id="dps">—</strong></small><small>受擊次數<strong id="taken">0</strong></small><small>擊倒時間<strong id="ttk">—</strong></small></div>
+<div id="cheats"></div></aside>
+<div id="help">WASD 移動　拖曳轉向　左鍵斬擊　空白鍵閃避　1 至 4 劍技　Tab 鎖定</div>
+<div id="state" role="status">準備練劍場…</div><div id="read" hidden></div>
+<footer><button id="pause">暫停 P</button><button id="step">逐格 .</button><select id="rate" aria-label="速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">¼ 倍</option><option value=".1">⅒ 倍</option></select>
+<label><input id="ranges" type="checkbox">判定</label></footer>
+<details id="panel" open><summary>演練設定</summary>
+<form id="config" autocomplete="off">
+<section><label class="two">對手<select name="kind"></select></label><label>等級<input name="enemy" type="number" min="1" max="20" value="1"></label>
+<label>數量<input name="count" type="number" min="1" max="6" value="3"></label>
+<label>距離 m<input name="gap" type="number" min="1.5" max="10" step=".5" value="2.5"></label>
+<label>波數<input name="waves" type="number" min="1" max="10" value="1"></label></section>
+<section><label>玩家等級<input name="level" type="number" min="1" max="20" value="1"></label>
+<label class="two">武器<select name="weapon"><option value="iron_sword">鐵劍</option><option value="anneal_blade">韌煉之劍</option></select></label></section>
+<section><small class="wide">作弊選項 · 不列入平衡測試</small>
+<label class="wide"><input name="hp" type="checkbox">無限生命</label><label class="wide"><input name="sp" type="checkbox">無限體力</label></section>
+<section><button id="reset" class="two">套用並重置</button><button id="share" type="button">分享</button>
+<small class="wide">僅供練習，不會改動遊戲存檔。</small></section></form></details>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">import('./arena.js?v=19').catch(e=>{document.getElementById('state').textContent='載入失敗，請重新整理'; console.error(e)})</script>
+</body></html>

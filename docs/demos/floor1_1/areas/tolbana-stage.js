@@ -1,6 +1,6 @@
 // 圓形劇場：半圓形石階、舞台和殘柱。北面為舞台，觀眾可望見迷宮塔。
 import * as THREE from 'three';
-import { spun, PAINT, STONE, WOOD, METAL, CLOTH, BLOCK, CREAM, GREY, IRON } from './tolbana-kit.js?v=11';
+import { spun, PAINT, STONE, WOOD, METAL, CLOTH, BLOCK, CREAM, GREY, IRON } from './tolbana-kit.js?v=15';
 import { STAGE } from './tolbana-plan.js?v=10';
 import { leaf } from './horunka-house.js?v=2';
 const { sin, cos, PI, hypot, atan2, round, max } = Math, PALE = '#d8ccb0', WARM = '#c6b797';

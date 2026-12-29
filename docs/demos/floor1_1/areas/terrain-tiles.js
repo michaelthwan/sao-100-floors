@@ -1,9 +1,9 @@
 // 草原網格以外的整層地面。64 公尺一塊，放進一個 BatchedMesh，只佔一次繪製。
 // 粗的兩級載入時全部算好；細的兩級按鏡頭位置在背景計算，放進固定數目的格位循環使用。
 import * as THREE from 'three';
-import { forestPlan } from './forest-plan.js?v=3';
-import { useGround } from './terrain-colour.js?v=3';
-import { refineGround } from './terrain-detail.js?v=1';
+import { forestPlan } from './forest-plan.js?v=4';
+import { useGround } from './terrain-colour.js?v=4';
+import { refineGround } from './terrain-detail.js?v=4';
 import { CHUNK, buildPair, findRocks } from './terrain-tile.js?v=1';
 
 const { hypot, max, min, floor } = Math;
@@ -62,6 +62,8 @@ export async function buildTiles(kit, material, skip) {
   for (const [a, k] of [['position', 3], ['normal', 3], ['stone', 1]]) blank.setAttribute(a, new THREE.BufferAttribute(new Float32Array(k * 3), k));
   blank.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
   for (const s of slots) for (let i = 0; i < s.n; i++) s.free.push(mesh.addGeometry(blank, ...ROOM[s.l]));
+  // 初次上傳已包含全部粗地形與預留空位。只保留日後替換的細塊範圍。
+  for (const a of [mesh.geometry.index, ...Object.values(mesh.geometry.attributes)]) a.clearUpdateRanges();
   mesh.name = 'floor-ground'; mesh.receiveShadow = true; mesh.sortObjects = false; mesh.renderOrder = -1; mesh.frustumCulled = false;
 
   const ready = [];

@@ -1,9 +1,9 @@
 // 有名字的人物：站在 play/cast.js 的位置，會轉身望向走近的玩家，也負責開啟對話視窗。
 // 全部人物一次繪製，影子一次，名牌一次。遠處的人不顯示。
 import * as THREE from 'three';
-import { CAST } from '../play/cast.js?v=1';
-import '../play/cast-far.js?v=1';
-import { createDialogue } from '../play/dialogue.js?v=3';
+import { CAST } from '../play/cast.js?v=4';
+import '../play/cast-far.js?v=4';
+import { createDialogue } from '../play/dialogue.js?v=8';
 import { OUTLOOK, LEVELS, body } from './folk-cast.js?v=4';
 import { FAR } from './folk-far.js?v=1';
 import { WIDE, folkMaterial, shadeMaterial } from './folk-skin.js?v=2';
@@ -22,6 +22,9 @@ const HOLD = {
   think:[.42, 1.60, .55, 2.18, .06, 1.12, .02, .42], tell:[.10, .60, .22, 1.10, .04, .25, .10, .15], spear:[.02, .20, .10, 1.00, .02, .15, .00, .00], cane:[.04, .30, .10, .62, .03, .2, .00, .00], ladle:[.10, 1.05, .18, 1.10, .00, .62, .10, .12],
 };
 Object.assign(OUTLOOK, FAR);
+// 西北門的抄手沿用旅人的服裝與手勢，仍在同一批繪製。
+OUTLOOK.man = { ...OUTLOOK.fenn, type:{ ...OUTLOOK.fenn.type, name:'man', girl:true, hair:'tail' }, extra:null,
+  size:.92, colours:['CCD9E1','394466','34486A','326777','F2B655'], hair:'412A32', holds:['think','clasp'] };
 const REACH = [5.2, 12, 25, 45, 80], SIGHT = 140, INSIDE = 45;
 const limit = (v, k) => max(-k, min(k, v)), wrap = a => a - PI * 2 * round(a / (PI * 2)), ease = t => t * t * (3 - 2 * t);
 

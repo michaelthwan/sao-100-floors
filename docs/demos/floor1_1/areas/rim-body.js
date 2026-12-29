@@ -1,7 +1,7 @@
 // 浮空城的外緣：草和岩石的斷口、下方的石環、六根承托上層的巨柱。
 // 分成 72 段，每段有近、中、遠三級，全部放進一個 BatchedMesh。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=3';
+import { useGround } from './terrain-colour.js?v=4';
 import { RELIEF } from './cliffs-rock.js?v=5';
 import { planRim, polar, smooth, noise, PILLARS, PILLAR_R } from './rim-plan.js?v=2';
 

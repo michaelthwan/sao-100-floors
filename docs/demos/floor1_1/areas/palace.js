@@ -1,6 +1,7 @@
 // 黑鐵宮外觀和前庭。北面（Z 負向）朝向廣場。
 import * as THREE from 'three';
 import { archLine, at, sculptor, plated, leafy, side, steady, KIND } from './palace-tools.js?v=4';
+import { lean } from './lean.js?v=2';
 import { buildCourt } from './palace-court.js?v=5';
 import { buildHall, FLOOR } from './palace-hall.js?v=5';
 import { palaceSolids } from './palace-solids.js?v=4';
@@ -178,8 +179,10 @@ export async function build(kit) {
     if (y < 33) return y > 1.3 && Math.max(u, v, (u + v) * Math.SQRT1_2) < 31.7;
     return y < 67 && Math.hypot(u, v) < (y < 42 ? 31.6 : 31.5 * sqrt(1 - ((y - 42) / 26.2) ** 2));
   });
+  const cuts = group.children.filter(mesh => mesh.isMesh && !mesh.isBatchedMesh && !mesh.isInstancedMesh).map(mesh => lean(mesh));
   const hall = buildHall(kit, group, Z, state, still);
   const eye = new THREE.Vector3();
+  await Promise.all(cuts);
   return {
     group, solids:[...palaceSolids(Z), ...hall.solids, ...court.solids], rooms:hall.rooms,
     update(dt, elapsed, camera) {

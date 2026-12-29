@@ -2,7 +2,7 @@
 // 每處一至兩次繪製，只在走近時顯示。任務邏輯在 play/quests.js。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BELL, POLES, DOOR } from '../play/cast-far.js?v=1';
+import { BELL, POLES, DOOR } from '../play/cast-far.js?v=4';
 
 const { PI, sin, cos, hypot } = Math;
 const tint = (g, hex) => {
@@ -62,6 +62,8 @@ tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.12, .06, .04], [-.30,
     bell.visible = quests.going('bell') && quests.lacks('bell').length > 0 && hypot(p.x - BELL[0], p.z - BELL[1]) < 70 * k;
     poles.visible = strips.visible = hypot(p.x + 982, p.z - 787) < 130 * k;
     ring.visible = kit.inside === '迷宮塔入口大廳' || hypot(p.x - dx, p.z - dz) < 45;
+    ring.position.y = seals.position.y = kit.areas.labyrinth?.gateY ?? 0;
+    ring.visible &&= ring.position.y > -3.6;
     seals.visible = ring.visible && quests.state('door') === 'done';
   } };
 }

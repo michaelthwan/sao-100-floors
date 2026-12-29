@@ -2,6 +2,7 @@
 // 先在「正北」建模，再繞廣場轉到所屬方位。角度為地圖順時針度數。
 import { createWaterMaterial } from '../../../shared/water/water-material.js';
 import { steady } from './palace-tools.js?v=4';
+import { lean } from './lean.js?v=2';
 import { gateSolids } from './gate-solids.js?v=2';
 
 const { sin, cos, PI, sqrt, hypot, round, abs, atan2 } = Math;
@@ -650,12 +651,15 @@ export async function build(kit) {
   put(mixed, plants, '#ffffff');
   plants.setAttribute('color', new THREE.Float32BufferAttribute(hues, 3));
 
+  const cuts = [];
   for (const [mat, list] of parts) {
     const m = new THREE.Mesh(mergeGeometries(list), mat);
     m.castShadow = m.receiveShadow = true;
     if (mat === paving) m.castShadow = false;
+    cuts.push(lean(m));
     group.add(m);
   }
+  await Promise.all(cuts);
   group.add(moat, ground);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');

@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { blow } from '../../floor-001/vegetation/wind.js';
-import { FADE } from './forest-shapes.js?v=5';
+import { veilUniforms, veilHead, veilBody } from './leaf-veil.js?v=1';
+import { FADE } from './forest-shapes.js?v=6';
 
 export function forestSkin(kit, eye, scale) {
   const m = new THREE.MeshLambertMaterial({ map:leafMaterial(false).map, vertexColors:true, side:THREE.DoubleSide, alphaTest:.42 });
   m.map.anisotropy = 4;
-  const uniforms = { woodEye:eye, woodDetail:scale }, k = (1 - FADE).toFixed(2);
+  const uniforms = { woodEye:eye, woodDetail:scale, ...veilUniforms }, k = (1 - FADE).toFixed(2);
   const place = `
     vec3 woodHome=batchingMatrix[3].xyz; float woodFar=distance(woodHome,woodEye)/woodDetail;
     float woodIn=span.x>0.?smoothstep(span.x*${k},span.x,woodFar):1., woodOut=smoothstep(span.y*${k},span.y,woodFar);`;
@@ -27,10 +28,10 @@ export function forestSkin(kit, eye, scale) {
           }
           transformed+=windIn(batchingMatrix,push);
         }`);
-    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + shader.fragmentShader
+    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + veilHead + shader.fragmentShader
       .replace('#include <map_fragment>', `
         float woodDot=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
-        if(woodDot<woodFade.y||woodDot>=woodFade.x&&woodFade.x<1.) discard;
+        if(woodDot<woodFade.y||woodDot>=woodFade.x&&woodFade.x<1.) discard;${veilBody}
         #include <map_fragment>
         if(vMapUv.x>.06) diffuseColor.a*=1.+.9*smoothstep(12.,110.,woodFade.z);`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>

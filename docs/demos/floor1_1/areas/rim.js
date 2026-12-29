@@ -1,9 +1,9 @@
 // 樓層的外緣：岩石斷口、石環、六根巨柱、欄杆、雲瀑台，以及河水落入雲海的瀑布。世界座標。
 import * as THREE from 'three';
 import { planRim, polar, PILLARS, RAIL } from './rim-plan.js?v=2';
-import { buildBody, seat } from './rim-body.js?v=11';
+import { buildBody, seat } from './rim-body.js?v=12';
 import { createWild } from './rim-wild.js?v=2';
-import { buildFalls } from './rim-falls.js?v=3';
+import { buildFalls } from './rim-falls.js?v=4';
 import { createSet } from './water-set.js?v=1';
 import * as shape from './rim-shapes.js?v=4';
 

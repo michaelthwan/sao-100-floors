@@ -1,22 +1,22 @@
 // 水池別墅。外形寫在 garden-villa.js，這裡負責三個級數的建造和換級。
 // 遠級併入花園的大網格，不加繪製次數，並供倒影和陰影使用。走近才換上中、近級的精細網格。
 import * as THREE from 'three';
-import { skins } from './fine-skin.js?v=2';
+import { skins } from './fine-skin.js?v=3';
 
 const { PI, min, max, abs, hypot, pow } = Math;
 const W = 6.45, D = 4, F = .45, NEAR = 24, MIDDLE = 105, FETCH = 150, FADE = .6;
 const SOLID = ['stone', 'plaster', 'wood', 'paint', 'tile', 'iron', 'plain', 'leaf'], KINDS = [...SOLID, 'glass', 'glow', 'flame'];
 const ATTRIBUTES = { position:3, normal:3, uv:2, color:3, dat:4, ex:3, rel:4 };
-const url = new URL('./garden-villa.js', import.meta.url).href;
+const url = new URL('./garden-villa.js?v=1', import.meta.url).href;
 
 // 一條背景執行緒，逐級建造。開不到執行緒時改在主執行緒做
 let worker, tail = Promise.resolve();
 const make = job => new Promise((ok, bad) => {
-  worker ??= new Worker(new URL('./fine-work.js?v=1', import.meta.url), { type:'module' });
+  worker ??= new Worker(new URL('./fine-work.js?v=2', import.meta.url), { type:'module' });
   worker.onmessage = ({ data }) => data.error ? bad(new Error(data.error)) : ok(data);
   worker.onerror = e => bad(new Error(e.message || '背景執行緒停止'));
   worker.postMessage(job);
-}).catch(async () => { worker = null; return (await import('./fine-work.js?v=1')).make(job); });
+}).catch(async () => { worker = null; return (await import('./fine-work.js?v=2')).make(job); });
 const ask = level => tail = tail.catch(() => {}).then(() => make({ url, level, room:false })).then(o => o.outside);
 // 載入花園時先叫，和其他工作同時進行
 export const draft = () => ask(3);
@@ -61,9 +61,9 @@ function geometry(pack) {
   return g;
 }
 
-// 精細級。far 為併入花園的網格，最後 tail 個頂點是遠級別墅
-export function fineMansion(kit, far, count, x0, y0, z0) {
-  const skin = skins(kit), group = new THREE.Group(), all = far.geometry.attributes.position.count, sets = {}, queue = [];
+// 精細級。far 為併入花園的網格，其中遠級別墅的三角形可以隱藏，見 lean.js 的 tag
+export function fineMansion(kit, far, x0, y0, z0) {
+  const skin = skins(kit), group = new THREE.Group(), sets = {}, queue = [];
   group.name = '水池別墅'; group.position.set(x0, y0, z0);
   // 先放好材質，讓光照設定在載入時一併接上
   for (const [name, level] of [['middle', 2], ['near', 1]]) {
@@ -76,8 +76,6 @@ export function fineMansion(kit, far, count, x0, y0, z0) {
   }
   // 遠級一直負責投影。精細級完整顯示後，畫面不再畫遠級
   let hidden = false;
-  far.onBeforeShadow = () => far.geometry.setDrawRange(0, Infinity);
-  far.onAfterShadow = far.onBeforeRender = () => far.geometry.setDrawRange(0, hidden ? all - count : Infinity);
   // 網格逐件送上顯示卡，每幀一件，換級時才不會停頓
   const target = new THREE.WebGLRenderTarget(1, 1), scene = new THREE.Scene(), eye = new THREE.Camera(), box = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial());
   box.frustumCulled = false; scene.add(box);
@@ -111,7 +109,7 @@ export function fineMansion(kit, far, count, x0, y0, z0) {
     // 新一級逐種材料疊上，新一級完整後舊一級即時收起，中間不會看穿
     if (to) { to.amount = min(1, to.amount + step); if (to.amount >= 1) for (const s of others) s.amount = 0; }
     else for (const s of others) s.amount = max(0, s.amount - step);
-    hidden = !!to && to.amount >= 1;
+    far.userData.lean.hidden = hidden = !!to && to.amount >= 1;
     for (const set of Object.values(sets)) {
       set.group.visible = set.ready && set.amount > 0;
       for (const mesh of Object.values(set.meshes)) mesh.userData.fade.value = set.amount;

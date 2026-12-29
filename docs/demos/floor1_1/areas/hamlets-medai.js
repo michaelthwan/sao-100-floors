@@ -2,8 +2,8 @@
 // 座標以村中心 (450, 36) 為原點，地面為 0。turn 為 0 時正門向南。
 import * as THREE from 'three';
 import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
-import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=5';
-import { toLine, toRect } from './horunka-plan.js?v=2';
+import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=10';
+import { toLine, toRect } from './horunka-plan.js?v=3';
 import { woodpile } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, max, min, abs, asin } = Math;
@@ -196,6 +196,22 @@ export function build(m, g, random) {
   y.bed(-19.5, 74.4, .5, 2.4); y.bed(TOWER.x - 3.2, TOWER.z + 1.2, 1.2, 2); y.bed(TOWER.x + 3, TOWER.z + 1.8, -1, 2); y.bed(-17, -4.8, .1, 2);
   // 野花散在屋後和草地
   for (let i = 0; i < 260; i++) { const a = random() * 6.3, r = 24 + random() * 44, x = sin(a) * r, z = cos(a) * r, k = paint(x, z); if (k && (k[0] > .25 || k[2] > .1 || k[3] > .4) || toRect(WHEAT, x, z) < .5) continue; y.tuft(x, z, pick(['#6ea23f', '#7fb04a', '#5a8f36']), .34, 5, .07); if (i % 3 === 0) flowers(m, random, 1, t => [x + (t - .5) * .9, g(x, z) + .12, z + (random() - .5) * .7], 4); }
+  // 牛舍通往石塔的小道旁，擱著待運的奶罐。
+  const rack = { x:10, z:-7, turn:-.26 };
+  m.group(rack.x, g(rack.x, rack.z), rack.z, rack.turn, () => {
+    for (const s of [-1, 1]) {
+      m.beam(s * 1.05, .2, 0, .16, .58, .7, OAK);
+      m.beam(0, .5, s * .2, 2.7, .09, .38, PALE);
+      m.beam(0, .32, s * .27, 2.34, .15, .08, DARK);
+    }
+    for (const [x, h] of [[-.83, .7], [-.21, .83], [.48, .78]]) {
+      m.lathe(x, .545, 0, [[.2, 0], [.24, .05], [.24, h - .19], [.15, h - .1], [.15, h], [.19, h], [.19, h + .04], [.001, h + .05]], '#a8b5b5', 12, { surf:METAL });
+      m.beam(x, .62 + h, 0, .16, .07, .06, DARK);
+      for (const s of [-1, 1]) m.add(new THREE.TorusGeometry(.07, .016, 4, 10), IRON, { x:x + s * .22, y:.37 + h, z:0, surf:METAL });
+    }
+  });
+  box(rack.x, rack.z, 2.7, .8, 1.45, rack.turn);
+  y.bed(10, -7.65, rack.turn, 2.8);
   return { ...y, tops };
 }
 

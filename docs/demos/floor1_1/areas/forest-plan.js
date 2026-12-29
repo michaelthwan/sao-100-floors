@@ -2,7 +2,7 @@
 // 其他區可用 forestPlan(kit)：trees 為每棵樹 { x, z, y, r（樹幹半徑）, kind }；nearTree(x, z, 半徑) 查附近有沒有樹；trail(x, z) 為到林中小徑的距離。
 import { along } from '../terrain.js?v=5';
 import { KEEP as SHORE, TRAILS as SHORE_WAYS } from './water-plan.js?v=2';
-import { KEEP as RUINS } from './ruins-plan.js?v=1';
+import { KEEP as RUINS } from './ruins-plan.js?v=2';
 
 const { hypot, sin, cos, floor, max, min, abs, PI, atan2 } = Math, TAU = PI * 2;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

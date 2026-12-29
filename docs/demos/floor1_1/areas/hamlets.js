@@ -1,14 +1,14 @@
 // 梅達伊和雷傑爾。每村一個群組：遠景只有一個剪影網格，走近才顯示全部。
 import * as THREE from 'three';
 import { maker } from './horunka-tools.js?v=2';
-import { smoke } from './horunka-skin.js?v=3';
+import { smoke } from './horunka-skin.js?v=6';
 import { crowns } from './horunka-crown.js?v=1';
-import { flame } from './inn-kit.js?v=6';
-import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=5';
-import { flock } from './hamlets-beasts.js?v=2';
-import { villagers } from './villagers.js?v=2';
-import * as medai from './hamlets-medai.js?v=5';
-import * as raizel from './hamlets-raizel.js?v=5';
+import { flame } from './inn-kit.js?v=7';
+import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=10';
+import { flock } from './hamlets-beasts.js?v=3';
+import { villagers } from './villagers.js?v=9';
+import * as medai from './hamlets-medai.js?v=10';
+import * as raizel from './hamlets-raizel.js?v=11';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,13 +35,16 @@ function village(kit, name, V, { seed, tone, openings, herds, pens, span, stones
   group.add(far, near); folk.group.position.set(-CX, -Y, -CZ); group.add(folk.group);
   const R = V.ROOM, room = { name:name + '-house', x:CX + H.x, z:CZ + H.z, w:R.w ?? R.r * 1.72, d:R.d ?? R.r * 1.72, turn:H.turn, y0:Y - .2, y1:Y + R.h + (R.r ? 1.5 : .1), hide:[],
     lights:R.lights.map(([x, y, z, color, power, distance]) => { const [u, v] = at(x, z); return { x:CX + u, y:Y + y, z:CZ + v, color, power, distance }; }) }, full = room.lights[0].power;
+  const verge = V.approach?.(kit, mat, g);
+  if (verge) { group.add(...verge.meshes); made.solids.push(...verge.solids); }
   let level = -1;
   function update(dt, elapsed, camera, town) {
     const p = camera.position;
     const k = kit.detail.value, x = p.x - CX, z = p.z - CZ, gap = hypot(max(0, hypot(x, z) - 45), max(0, p.y - Y)), next = town || gap > 270 * k ? 0 : gap > 65 * k ? 1 : 2;
     if (next !== level) { level = next; near.visible = next > 0; far.visible = !next; if (next) shell.geometry.setDrawRange(0, steps[next]); kit.refreshShadow(); }
+    verge?.update(x, z, p.y - Y, town);
+    if (!calm.matches && (next || verge)) clock.value = elapsed;
     folk.update(dt, elapsed, camera, next > 0); if (!next) return;
-    if (!calm.matches) clock.value = elapsed;
     light.visible = kit.lamp.value > .02; if (plume) plume.visible = gap < 200 * k; cattle.hold(calm.matches); cattle.update(dt, p, gap < 190 * k);
     inner.visible = kit.inside === room.name || hypot(x - H.x, z - H.z, max(0, p.y - Y - 6)) < 32;
     if (inner.visible) { const t = calm.matches ? 3 : elapsed; fire.clock.value = t; room.lights[0].power = full * (1 + .1 * sin(t * 9.1) * sin(t * 5.3) + .06 * sin(t * 17.7)); }

@@ -1,11 +1,11 @@
 // 廣場噴水池、市集、菜圃、晾衣繩、手推車、水井、路燈、樹和雜物。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE, GOLD } from './tolbana-kit.js?v=11';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, ROPE, GOLD } from './tolbana-kit.js?v=15';
 import { FOLD, LANES, SPOTS, SQUARE, STALLS, YARD, lane, open } from './tolbana-plan.js?v=10';
-import { lamp } from './tolbana-house.js?v=11';
-import { sack } from './tolbana-mill.js?v=11';
+import { lamp } from './tolbana-house.js?v=15';
+import { sack } from './tolbana-mill.js?v=15';
 import { flowers, leaf, woodpile } from './horunka-house.js?v=2';
-import { fountain } from './tolbana-fountain.js?v=1';
+import { fountain } from './tolbana-fountain.js?v=5';
 const { sin, cos, PI, hypot, floor, abs, max, atan2 } = Math, WATER = '#3b8896', FOAM = '#d3ecef';
 
 // pick 按位置選擇網格區塊

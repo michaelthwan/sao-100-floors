@@ -1,6 +1,6 @@
 // 室內。各區在 build 的結果加上 rooms（鎮座標）：
 //   { name, x, z, w, d, turn, y0, y1, lights:[{ x, y, z, color, power, distance }], hide:['houses'] }
-// 鏡頭在範圍內時 kit.inside 為名稱，hidden 為要隱藏的區，由 main.js 決定實際顯示。最近的室內可用三盞真實燈光。
+// 顯示和燈光按鏡頭的位置決定，不按玩家：看到甚麼由鏡頭而定。鏡頭在範圍內時 kit.inside 為名稱，hidden 為要隱藏的區，由 main.js 決定實際顯示。最近的室內可用三盞真實燈光。
 import * as THREE from 'three';
 
 export function createRooms(kit, scene) {
@@ -12,6 +12,8 @@ export function createRooms(kit, scene) {
   };
   return {
     list, hidden:[],
+    // 某點在哪個房間。kit.inside 以鏡頭為準，主角進門時鏡頭可能仍在門外
+    at(p) { for (const r of list) { const [u, v] = local(r, p); if (u < 0 && v < 0 && p.y > (r.y0 ?? 0) && p.y < r.y1) return r.name; } return null; },
     add(rooms) { list.push(...rooms); },
     // 回傳 hidden 是否改變
     update(camera) {

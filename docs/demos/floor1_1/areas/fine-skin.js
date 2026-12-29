@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { relief } from './fine-relief.js';
 const NOISE = `
-varying vec3 vP; varying vec3 vON; varying vec4 vDat; varying vec3 vEx; uniform float uLamp, uTime, uIn; uniform vec3 uDay; uniform sampler2D tN; uniform sampler2D tC;
+varying vec3 vP; varying vec3 vON; varying vec4 vDat; varying vec3 vEx; uniform float uLamp, uTime; uniform vec3 uDay; uniform sampler2D tN; uniform sampler2D tC;
 float hh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fb(vec3 p){ return vn(p)*.5+vn(p*2.13+3.1)*.3+vn(p*4.7+9.)*.2; }
@@ -65,12 +65,25 @@ const COLOR = {
 const GAIN = ['1.35', '1.25', '1.7', '1.45', '1.6', '1.2'], HUE = ['.85', '.9', '.85', '.88', '1.', '1.'];
 const FADE = `float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); if(uFade>=0.?grain>=uFade:grain<-uFade) discard;`;
 // 換級時以細點交替淡入淡出。fade.value 1 為完整，0..1 淡入，-0..-1 淡出
-function dither(m, fade, key) {
+// 合批的店鋪（fine-batch.js）一件網格內有多間店，頂點的 slot 指出屬於哪一件：uAt 為店的位置和朝向，uItem 為淡化值和室內。
+// 旅館和別墅沒有 slot，讀到 0，照用 uFade 和 uIn。兩者共用同一支程式，載入時不必多編譯一套
+export const SLOTS = 24;
+const ALONE = { uAt:{ value:new Float32Array(SLOTS * 4) }, uItem:{ value:new Float32Array(SLOTS * 2) } };
+const PLACE = `attribute float slot; uniform vec4 uAt[${SLOTS}]; uniform vec2 uItem[${SLOTS}]; uniform float uFade, uIn; flat varying vec2 vItem;
+vec3 turnIn(vec3 v,float a){ float c=cos(a),s=sin(a); return vec3(v.x*c-v.z*s,v.y,v.x*s+v.z*c); }
+void main() {
+int item=int(slot+.5); vec4 spot=uAt[item]; vItem=item==0?vec2(uFade,uIn):uItem[item];
+vec3 homeP=item==0?position:turnIn(position-spot.xyz,spot.w);`;
+function dither(m, fade, key, table) {
   const patch = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { patch?.call(m, s, r); s.uniforms.uFade = fade; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uFade;\nvoid main() {').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE); };
+  m.onBeforeCompile = (s, r) => {
+    patch?.call(m, s, r); s.uniforms.uFade = fade; s.uniforms.uIn ??= { value:0 }; Object.assign(s.uniforms, table ?? ALONE);
+    s.vertexShader = s.vertexShader.replace('void main() {', PLACE);
+    s.fragmentShader = '#define uFade vItem.x\n#define uIn vItem.y\nflat varying vec2 vItem;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE);
+  };
   m.customProgramCacheKey = () => 'fine-' + key; return m;
 }
-// 每個 kit 只載入一次貼圖。skins(kit).make(材質名, 室內, fade) 傳回新的材質
+// 每個 kit 只載入一次貼圖。skins(kit).make(材質名, 室內, fade, 合批用的 table) 傳回新的材質
 const shelf = new WeakMap();
 // 店鋪、旅館和別墅的著色器最慢，載入一開始就在背景編譯。lit 為接上全鎮光照的一套，plain 為旅館外觀所用的原樣
 export function rehearse(kit) {
@@ -85,12 +98,12 @@ function create(kit) {
   const T = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(n, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const rockT = T('../../floor-090/textures/stone_detail_2k_diff.webp', true), rockN = T('../../floor-090/textures/stone_detail_2k_nor.webp'), plaster = T('../../floor-001/textures/pbr/plaster_nor.webp'), oak = T('../../floor-090/textures/pbr_2k/oak_wood_diff.webp', true), time = { value:0 };
   const base = { stone:[0, .9], plaster:[1, .93], wood:[2, .74], paint:[2, .62], tile:[3, .84], iron:[4, .5], plain:[5, .8], leaf:[5, .75] };
-  const solid = (name, inside, fade) => {
+  const solid = (name, inside, fade, table) => {
     const [K, rough] = base[name], m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:rough, metalness:K === 4 ? .65 : 0, map:K === 2 ? oak : null, side:name === 'leaf' ? THREE.DoubleSide : THREE.FrontSide });
     m.defines = { ...m.defines, KIND:K, FIRE:'1.15', ...(name === 'paint' ? { PAINT:1 } : {}) };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uLamp:kit.lamp, uTime:time, uIn:{ value:inside ? 1 : 0 }, uDay:kit.daylight, tN:{ value:plaster }, tR:{ value:rockT }, tRN:{ value:rockN } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 dat; attribute vec3 ex; varying vec3 vP; varying vec3 vON; varying vec4 vDat; varying vec3 vEx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vON=normal; vDat=dat; vEx=ex;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 dat; attribute vec3 ex; varying vec3 vP; varying vec3 vON; varying vec4 vDat; varying vec3 vEx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=homeP; vON=item==0?normal:turnIn(normal,spot.w); vDat=dat; vEx=ex;');
       s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + NOISE.replace('uniform sampler2D tC;', ''))
         .replace('#include <map_fragment>', 'px=length(fwidth(vP));').replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOR[K] + `diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,mix(${(HUE[K])},.80,uIn))*mix(${GAIN[K]},1.4,uIn);`)
         .replace('#include <normal_fragment_maps>', K === 5 ? '' : `{ vec3 X=dFdx(vP),Y=dFdy(vP);
@@ -111,9 +124,9 @@ function create(kit) {
       R.dress(s);
     };
     // 室內和室外的程式碼相同，只有 uIn 的數值不同，共用一支程式。這些程式每支要編譯一至四秒
-    return dither(m, fade, name + R.key);
+    return dither(m, fade, name + R.key, table);
   };
-  const glow = () => { const m = new THREE.MeshBasicMaterial({ transparent:true, opacity:.96, side:THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uLamp = kit.lamp; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform float uLamp;').replace('#include <color_fragment>', 'float d=length((vec2(fract(vG.x*6.),vG.y)-vec2(.5,.42))*vec2(.7,1.)); float k=.25+.75*uLamp; diffuseColor.rgb=mix(vec3(4.2,2.3,.75),vec3(1.05,.34,.05),smoothstep(.02,.55,d))*k;'); }; return m; };
+  const glow = () => { const m = new THREE.MeshBasicMaterial({ transparent:true, opacity:.96, side:THREE.DoubleSide, forceSinglePass:true }); m.onBeforeCompile = s => { s.uniforms.uLamp = kit.lamp; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform float uLamp;').replace('#include <color_fragment>', 'float d=length((vec2(fract(vG.x*6.),vG.y)-vec2(.5,.42))*vec2(.7,1.)); float k=.25+.75*uLamp; diffuseColor.rgb=mix(vec3(4.2,2.3,.75),vec3(1.05,.34,.05),smoothstep(.02,.55,d))*k;'); }; return m; };
   // 鉛條玻璃：每格菱形亮度不同。鉛條也畫在玻璃上，中、遠級沒有立體鉛條時仍看得到
   const glass = () => { const glass = new THREE.MeshStandardMaterial({ color:'#2a2a26', roughness:.18, metalness:0, transparent:true, opacity:.97, envMapIntensity:1.4 });
   glass.onBeforeCompile = s => { s.uniforms.uLamp = kit.lamp; s.uniforms.uDay = kit.daylight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; varying vec4 vC;attribute vec4 dat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=uv; vC=dat;');
@@ -131,10 +144,10 @@ function create(kit) {
           diffuseColor.rgb*=c*(.86+.22*h2(k+3.)); }`); }; return m; };
   // 火焰：邊緣透明、中心亮，隨時間搖動；重疊的幾片相加，看不出剪影
   const burn = (core, rim, power) => { const m = new THREE.MeshBasicMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending });
-    m.onBeforeCompile = s => { s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vNo, vTo; varying float vHi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHi=uv.y; float sw=uv.y*uv.y; transformed.x+=sw*.028*sin(uTime*7.+position.x*31.+position.y*9.); transformed.z+=sw*.018*sin(uTime*5.3+position.x*47.); vNo=normalize(normalMatrix*normal); vTo=-(modelViewMatrix*vec4(transformed,1.)).xyz;');
+    m.onBeforeCompile = s => { s.uniforms.uTime = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vNo, vTo; varying float vHi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHi=uv.y; float sw=uv.y*uv.y; transformed+=turnIn(vec3(sw*.028*sin(uTime*7.+homeP.x*31.+homeP.y*9.),0.,sw*.018*sin(uTime*5.3+homeP.x*47.)),-spot.w); vNo=normalize(normalMatrix*normal); vTo=-(modelViewMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNo, vTo; varying float vHi;').replace('#include <color_fragment>', `float body=pow(clamp(abs(dot(normalize(vNo),normalize(vTo))),0.,1.),1.6); diffuseColor.rgb=mix(vec3(${rim}),vec3(${core}),body*(1.-vHi*.55))*${power}; diffuseColor.a=body*(1.-smoothstep(.55,1.,vHi)*.8);`); }; return m; };
   const flame = () => burn('1.,.74,.34', '1.,.36,.06', '1.5'), fire = () => burn('1.,.52,.12', '.9,.16,.02', '1.0');
   const extra = { glass, pane, glow, flame, fire };
   // carve 在第一幀後叫一次：建浮雕圖集，每幀幾毫秒
-  return { time, carve:() => R.bake(), relief:R, make:(name, inside = false, fade = { value:1 }) => extra[name] ? dither(extra[name](), fade, name) : solid(name, inside, fade) };
+  return { time, carve:() => R.bake(), relief:R, make:(name, inside = false, fade = { value:1 }, table) => extra[name] ? dither(extra[name](), fade, name, table) : solid(name, inside, fade, table) };
 }

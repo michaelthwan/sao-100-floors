@@ -1,10 +1,10 @@
 // 遠景：全鎮合併為一個網格，只保留輪廓、屋頂和燈窗。
 import * as THREE from 'three';
-import { maker, PAINT, PLASTER, STONE, GLAZE, WOOD, BLOCK, CREAM } from './tolbana-kit.js?v=11';
+import { maker, PAINT, PLASTER, STONE, GLAZE, WOOD, BLOCK, CREAM } from './tolbana-kit.js?v=15';
 import { BRIDGE, DECKS, GATES, HOUSES, LANES, MILLS, SQUARE, STAGE, SPOTS, edge } from './tolbana-plan.js?v=10';
-import { rampart } from './tolbana-wall.js?v=11';
-import { size } from './tolbana-house.js?v=11';
-import { doorway, girth } from './tolbana-mill.js?v=11';
+import { rampart } from './tolbana-wall.js?v=15';
+import { size } from './tolbana-house.js?v=15';
+import { doorway, girth } from './tolbana-mill.js?v=15';
 const { sin, cos, PI, max } = Math;
 
 export function distant(kit, g) {

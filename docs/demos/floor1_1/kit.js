@@ -13,6 +13,26 @@ export function randomizer(seed) {
   };
 }
 
+// 石板倒角直接求斜率。用相鄰像素的高度差會讓斜縫每兩個像素跳一級。
+function pavingStone() {
+  const mat = ashlar('#e2d6bf', .9, .9), compile = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => key + '-paving';
+  mat.onBeforeCompile = (s, renderer) => {
+    compile.call(mat, s, renderer);
+    s.fragmentShader = s.fragmentShader
+      .replace('float fabRelief=0.;', 'float fabRelief=0.; vec3 bevel=vec3(0.);')
+      .replace('fabRelief=(smoothstep(0.,.07,edge)*.028+.012*fabNoise(fab*7.))*sharp;', `
+        vec2 span=vec2(wide,courseH), at=vec2(u,v), rim=min(at,span-at);
+        float width=.07+px*.65, t=clamp(edge/width,0.,1.);
+        float alongX=1.-smoothstep(-.005-px,.005+px,rim.x-rim.y);
+        vec2 slope=vec2(alongX,1.-alongX)*sign(span*.5-at)*(.168*t*(1.-t)*sharp/width);
+        bevel=mat3(viewMatrix)*(ft*slope.x+cross(fn,ft)*slope.y);
+        fabRelief=.012*fabNoise(fab*7.)*sharp;`)
+      .replace('normal=fabBump(-vViewPosition,normal,fabRelief);', 'normal=normalize(fabBump(-vViewPosition,normal,fabRelief)-bevel);');
+  };
+  return mat;
+}
+
 export function createKit(base) {
   const { town, places } = base.plan, [TX, TZ] = town.at;
   const cache = new Map();
@@ -23,7 +43,7 @@ export function createKit(base) {
     wallStone:once('wallStone', () => ashlar('#cdbf9f', 1.5, .7)),      // 城牆、城門
     paleStone:once('paleStone', () => ashlar('#e6dcc4', 1.2, .55)),     // 迴廊、鐘塔、石欄
     darkStone:once('darkStone', () => ashlar('#8c8a86', 1.2, .55)),     // 基座、排水邊
-    paving:once('paving', () => ashlar('#e2d6bf', .9, .9)),             // 大路和廣場地面，方形石板
+    paving:once('paving', pavingStone),             // 大路和廣場地面，方形石板
     kerb:once('kerb', () => ashlar('#c9bca2', 1.1, .5)),
     plaster:once('plaster', () => limewash('#f1eee6')),                 // 房屋主牆
     plasterWarm:once('plasterWarm', () => limewash('#eadfca')),

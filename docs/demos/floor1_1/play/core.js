@@ -1,13 +1,13 @@
 // 遊玩的共用狀態：物品、金錢、旗標、互動目標、視窗和存檔。不含畫面內容。
 // 對話、商店、任務各自接在這裡，彼此不直接引用。
 import { createInteractTargets } from '../../../shared/interact/target.js';
-import { ITEMS } from './items.js?v=2';
+import { ITEMS } from './items.js?v=7';
 
-const KEY = 'floor1_1-play', START = { v:1, col:200, bag:{}, flags:{}, data:{} };
+const KEY = 'floor1_1-play', START = { v:1, col:200, bag:{ iron_sword:1 }, flags:{}, data:{} };   // 一開始就有劍
 
 export function createPlay(kit) {
   let state = structuredClone(START), saved = true, panel = null;
-  try { const kept = JSON.parse(localStorage.getItem(KEY)); if (kept?.v === 1) state = { ...state, ...kept }; } catch { /* 存檔損壞或被封鎖時由頭開始 */ }
+  try { const kept = JSON.parse(localStorage.getItem(KEY)); if (kept?.v === 1) { state = { ...state, ...kept }; if (!state.bag?.iron_sword && !state.bag?.anneal_blade) state.bag = { ...state.bag, iron_sword:1 }; } } catch { /* 存檔損壞或被封鎖時由頭開始 */ }
   const heard = new Map(), targets = new Map(), topics = new Map();
   const emit = (name, detail) => { for (const fn of heard.get(name) ?? []) try { fn(detail); } catch (error) { console.error(`[play:${name}]`, error); } };
   function save() {
@@ -50,16 +50,17 @@ export function createPlay(kit) {
     close() { const was = panel; panel = null; was?.close?.(); emit('panel', null); },
     get panel() { return panel?.name ?? null; },
     get current() { return pick.current; },
-    use() { const t = pick.getInteractTarget(); return t ? pick.dispatch({ id:'world.interact', target:t }) : null; },
-    // 每幀。walking 為是否步行
+    use() { const t = pick.getInteractTarget(); if (t) emit('use', targets.get(t));   // t 為編號
+      return t ? pick.dispatch({ id:'world.interact', target:t }) : null; },
+    // 每幀。walking 為是否步行。距離由玩家的腳計，不由鏡頭計
     update(camera, walking) {
       play.away = !walking;
-      const p = camera.position, near = [];
+      const p = kit.hero, near = [];
       if (walking && !panel) for (const t of targets.values()) {
         const x = t.x - p.x, z = t.z - p.z, far = Math.hypot(x, z);
-        if (far > (t.range ?? 2.6) || Math.abs((t.y ?? kit.height(t.x, t.z)) - (p.y - 1.7)) > 2) continue;
-        // 只選面前的物件
-        const look = -Math.sin(camera.rotation.y) * x - Math.cos(camera.rotation.y) * z;
+        if (far > (t.range ?? 2.6) || Math.abs((t.y ?? kit.height(t.x, t.z)) - p.y) > 2) continue;
+        // 只選面前的物件：身體或鏡頭朝向它便算
+        const ahead = yaw => -Math.sin(yaw) * x - Math.cos(yaw) * z, look = Math.max(ahead(camera.rotation.y), ahead(p.yaw));
         if (far > .9 && look < far * .35) continue;
         near.push({ id:t.id, distance:far, range:t.range ?? 2.6, available:() => typeof t.available === 'function' ? t.available() : t.available ?? true, prompt:typeof t.prompt === 'function' ? t.prompt() : t.prompt, use:t.use });
       }

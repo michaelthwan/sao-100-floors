@@ -24,6 +24,18 @@ export function createWalk(kit, base) {
   let feet = 0, fall = 0, lag = 0, grounded = false, checked = false;
   let lastX = NaN, lastY = NaN, lastZ = NaN;
 
+  // 可開啟的門沿用同一格網，人物與鏡頭同時切換。
+  const gates = new Map(), fences = new Map();
+  let vault = null;
+  function setGate(id, open) {
+    const gate = gates.get(id);
+    if (!gate || gate.open === open) return;
+    gate.open = open;
+    data[gate.index + 6] = open ? -1e5 : gate.y0;
+    data[gate.index + 7] = open ? -1e5 : gate.y1;
+    checked = false;
+  }
+
   function add(name, solids) {
     for (const s of solids) {
       const kind = KINDS[s.kind], drum = kind === DRUM, turn = drum ? 0 : s.turn ?? 0, c = cos(turn), n = sin(turn);
@@ -36,6 +48,8 @@ export function createWalk(kit, base) {
         next = grown(next, links + 1); item = grown(item, links + 1);
         item[links] = count; next[links] = heads[j * SIDE + i]; heads[j * SIDE + i] = links++;
       }
+      if (s.vault === true && kind === BOX && hd <= .25 && !s.gate) fences.set(count * F, s.rail ?? s);
+      if (s.gate) gates.set(s.gate, { index:count * F, y0:s.y0, y1:s.y1, open:false });
       count++;
     }
     checked = false;   // 新物件可能蓋住站立處，下一步再檢查
@@ -67,13 +81,16 @@ export function createWalk(kit, base) {
   const inWay = (m, y) => m.y + m.tall > y + STEP && m.y < y + TALL;
 
   // 是否有物件和人重疊
-  function hits(x, z, y, skin = .002, alive = true) {
+  function hits(x, z, y, skin = .002, alive = true, over = -1) {
     const r = RADIUS - skin;
     if (alive) for (const m of around) if (inWay(m, y) && hypot(x + kit.TX - m.x, z + kit.TZ - m.z) < m.r + r) return true;
     if (hypot(x + kit.TX, z + kit.TZ) > edge + .01) return true;
     for (let l = head(x, z); l; l = next[l]) {
       const o = item[l] * F;
-      if (!blocks(o, y)) continue;
+      // 翻越時略過矮圍欄，轉角的兩段一起跨過。從地面到弧頂上方都須淨空。
+      if (over < 0) { if (!blocks(o, y)) continue; }
+      else if (data[o + 7] <= y + .08 || data[o + 6] >= y + TALL + 1.35 ||
+        fences.has(o) && data[o + 7] <= feet + 1.3 + 1e-9) continue;
       const dx = x - data[o], dz = z - data[o + 1], hw = data[o + 2];
       if (data[o + 8] === DRUM) { if (dx * dx + dz * dz < (hw + r) ** 2) return true; continue; }
       const c = data[o + 4], n = data[o + 5], a = max(0, abs(dx * c - dz * n) - hw), b = max(0, abs(dx * n + dz * c) - data[o + 3]);
@@ -182,11 +199,114 @@ export function createWalk(kit, base) {
     return y;
   }
 
+  // 由 (x,y,z) 掃一個半徑 r 的球到 (x+dx,y+dy,z+dz)，傳回可走的比例 0..1。世界座標，供跟隨鏡頭和日影使用
+  // 起點已在物件內的不算。細柱只在終點落在柱上時才算，鏡頭便不會被每支燈柱推近
+  function sight(x, y, z, dx, dy, dz, r = .3, thin = .34) {
+    x -= kit.TX; z -= kit.TZ;
+    let t = 1;
+    const ex = x + dx, ez = z + dz, ey = y + dy;
+    for (let j = cell(min(z, ez) - r), j1 = cell(max(z, ez) + r); j <= j1; j++) for (let i = cell(min(x, ex) - r), i1 = cell(max(x, ex) + r); i <= i1; i++) for (let l = heads[j * SIDE + i]; l; l = next[l]) {
+      const o = item[l] * F, kind = data[o + 8], hw = data[o + 2], hd = data[o + 3], low = data[o + 6], high = data[o + 7], c = data[o + 4], n = data[o + 5];
+      if (max(y, ey) < low - r || min(y, ey) > high + r) continue;
+      const px = x - data[o], pz = z - data[o + 1];
+      if (kind === DRUM) {
+        const R = hw + r, k = px * px + pz * pz - R * R, a = dx * dx + dz * dz, b = px * dx + pz * dz;
+        if (b >= 0 || a < 1e-9) continue;
+        if (k < 0) { if (hw >= thin && y > low - r && y < high + r && b * b > a * (px * px + pz * pz - hw * hw)) t = 0; continue; }   // 已貼着柱身，再向柱心移便是穿過去
+        const q = b * b - a * k; if (q <= 0) continue;
+        const h = (-b - sqrt(q)) / a, out = (-b + sqrt(q)) / a; if (h >= t || hw < thin && out < 1) continue;
+        const at = y + dy * h; if (at < low - r || at > high + r) continue;
+        t = h; continue;
+      }
+      const u = px * c - pz * n, v = px * n + pz * c, du = dx * c - dz * n, dv = dx * n + dz * c;
+      let a = 0, b = t, inside = true, miss = false;
+      for (let k = 0; k < 3; k++) {
+        const p = k ? k > 1 ? y : v : u, d = k ? k > 1 ? dy : dv : du, lo = k > 1 ? low - r : -(k ? hd : hw) - r, hi = k > 1 ? high + r : (k ? hd : hw) + r;
+        if (p < lo || p > hi) inside = false;
+        if (abs(d) < 1e-9) { if (p < lo || p > hi) { miss = true; break; } continue; }
+        const f = (lo - p) / d, g = (hi - p) / d; a = max(a, min(f, g)); b = min(b, max(f, g));
+        if (a > b) { miss = true; break; }
+      }
+      if (miss) continue;
+      if (kind === RAMP) {
+        // 斜面：由上方穿到下方才算
+        const above = s => y + dy * s - r - (low + (high - low) * min(1, max(0, .5 - (v + dv * s) / hd / 2)));
+        const p = above(a), q = above(b); if (p < 0 || q >= 0) continue;
+        t = min(t, a + (b - a) * p / (p - q)); continue;
+      }
+      if (inside) {
+        // 起點已貼着牆（少於 r）。向外或沿牆可走，向牆內則不可
+        if (min(hw, hd) < .16 && max(hw, hd) < thin) continue;
+        const e = .02; let g = 0, h = t, clear = false;
+        for (let k = 0; k < 3; k++) {
+          const p = k ? k > 1 ? y : v : u, d = k ? k > 1 ? dy : dv : du, lo = k > 1 ? low - e : -(k ? hd : hw) - e, hi = k > 1 ? high + e : (k ? hd : hw) + e;
+          if (abs(d) < 1e-9) { if (p < lo || p > hi) { clear = true; break; } continue; }
+          const m = (lo - p) / d, w = (hi - p) / d; g = max(g, min(m, w)); h = min(h, max(m, w));
+          if (g > h) { clear = true; break; }
+        }
+        if (!clear && g > 0) t = min(t, max(0, g - r / Math.hypot(dx, dy, dz)));
+        continue;
+      }
+      if (min(hw, hd) < .16 && max(hw, hd) < thin && b < t - 1e-6) continue;
+      t = min(t, a);
+    }
+    return t;
+  }
+
+  // 導航提供第一個阻擋點作預查，起跳前再查一次。
+  function crossing(p, u, v, probe, limit) {
+    const x = p.x - kit.TX, z = p.z - kit.TZ, T = kit.terrain;
+    for (let l = head(x + probe * u, z + probe * v); l; l = next[l]) {
+      const o = item[l] * F;
+      if (!fences.has(o)) continue;
+      const c = data[o + 4], s = data[o + 5], h = data[o + 7] - feet, normal = u * s + v * c;
+      if (abs(normal) < .64 || h <= STEP || h > 1.3 + 1e-9) continue;
+      const a = data[o] - x, b = data[o + 1] - z, d = (a * s + b * c) / normal;
+      if (d < RADIUS || d > limit || abs((a - d * u) * c - (b - d * v) * s) > data[o + 2]) continue;
+      const span = d + 1.55, n = ceil(span / .16);
+      gather(x + u * d, z + v * d);
+      for (let i = 0; i <= n; i++) {
+        const X = x + u * span * i / n, Z = z + v * span * i / n, U = X + kit.TX, V = Z + kit.TZ;
+        if (T?.wetland?.(U, V) <= RADIUS || T?.pond?.(U, V) <= 1.03 || T?.brook?.(U, V) <= 5.4) return null;
+        const y = base(U, V);
+        if (abs(y - feet) > .16 || hits(X, Z, y, -.02, true, o)) return null;
+        if (i === n) {
+          if (hits(X, Z, y, -.02)) return null;   // 落腳處不可貼着另一段圍欄
+          for (const [dx, dz] of [[RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]]) {
+            if (abs(base(U + dx, V + dz) - y) > .08) return null;
+          }
+          return { x, z, u, v, span, start:feet, end:y, peak:max(.79, h - .08), t:0 };
+        }
+      }
+    }
+    return null;
+  }
+  function launch(p, dx, dz) {
+    const speed = hypot(dx, dz);
+    if (!vault && grounded && speed >= 3 && p.x === lastX && p.z === lastZ)
+      vault = crossing(p, dx / speed, dz / speed, 1.1, 1.65);
+  }
+
   // 由 p（眼睛位置，世界座標）移動 dx、dz，回傳新的地面高度
   function step(p, dx, dz, dt) {
     let x = p.x - kit.TX, z = p.z - kit.TZ;
     gather(x, z);
     const moved = !(abs(p.x - lastX) < 1e-4 && abs(p.z - lastZ) < 1e-4 && abs(p.y - lastY) < 1e-3);
+    if (moved) vault = null;
+    if (vault) {
+      const a = vault, t = a.t = min(1, a.t + dt / .55);
+      // 貼欄起跑時先向上收腿，再伸展跨出。
+      const len = a.span * t - max(0, 2.9 - a.span) * t * (1 - t);
+      x = a.x + a.u * len; z = a.z + a.v * len;
+      feet = a.start + (a.end - a.start) * t + a.peak * 4 * t * (1 - t);
+      lag = fall = 0; grounded = t === 1;
+      if (!grounded) {
+        p.x = lastX = x + kit.TX; p.z = lastZ = z + kit.TZ; lastY = feet + EYE;
+        return feet;
+      }
+      vault = null; dx = dz = 0;
+      gather(x, z);
+    }
     if (moved || !checked) {
       if (moved) { feet = p.y - EYE; fall = 0; lag = 0; fresh = true; }
       feet = max(feet, base(p.x, p.z));
@@ -231,7 +351,9 @@ export function createWalk(kit, base) {
   }
 
   return {
-    add, step, follow:list => { movers.push(...list); },
+    launch, get lift() { return vault ? vault.peak * 4 * vault.t * (1 - vault.t) : 0; }, get vault() { return vault?.t ?? 0; },
+    canVault:(p, u, v, len) => grounded && !!crossing(p, u, v, len, len + .65),
+    add, step, sight, setGate, follow:list => { movers.push(...list); },
     // 供測試和其他模組查詢，座標為鎮座標
     blocked:(x, z, y = 0) => hits(x, z, y, .002, false), ground, get count() { return count; }, get feet() { return feet; }, get grounded() { return grounded; },
   };

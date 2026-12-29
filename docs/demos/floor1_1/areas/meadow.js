@@ -1,9 +1,9 @@
 // 城外的草、花、蝴蝶。以 4 公尺的塊鋪在鏡頭四周，每幀只交出看得見的塊。
-import { createField, CELL } from './meadow-field.js?v=4';
-import { groundColour } from './terrain-colour.js?v=3';
-import { bed, BEDS } from './meadow-lands.js?v=2';
+import { createField, CELL } from './meadow-field.js?v=10';
+import { groundColour } from './terrain-colour.js?v=4';
+import { bed, BEDS } from './meadow-lands.js?v=4';
 import { along } from '../terrain.js?v=5';
-import { createPlants } from './meadow-plants.js?v=4';
+import { createPlants } from './meadow-plants.js?v=11';
 
 const { hypot, floor, ceil, sqrt, min, max } = Math;
 
@@ -58,7 +58,7 @@ export async function build(kit) {
     });
     if (solids.length || extra.length) field.avoid(solids, extra);
     // 樹林區已算好配置，這裡只取用結果
-    if (found.includes('forest')) import('./forest-plan.js?v=3').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
+    if (found.includes('forest')) import('./forest-plan.js?v=4').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
     // 兩村的小路和田
     const { medai, raizel } = kit.terrain.PADS;
     if (found.includes('hamlets') && !areas.hamlets.bare) for (const [file, [u, v]] of [['medai', medai], ['raizel', raizel]]) import(`./hamlets-${file}.js?v=1`).then(({ paint }) => field.avoid([], [(px, pz) => {
@@ -79,7 +79,7 @@ export async function build(kit) {
       }
       return k;
     }])).catch(() => {});
-    if (found.includes('ruins') && !areas.ruins.bare) import('./ruins-plan.js?v=1').then(({ KEEP }) => field.avoid([], [(px, pz) => KEEP.some(([u, v, r]) => hypot(px - u, pz - v) < r) ? .7 : 0])).catch(() => {});
+    if (found.includes('ruins') && !areas.ruins.bare) import('./ruins-plan.js?v=2').then(({ KEEP }) => field.avoid([], [(px, pz) => KEEP.some(([u, v, r]) => hypot(px - u, pz - v) < r) ? .7 : 0])).catch(() => {});
   }
   function update(dt, elapsed, camera) {
     learn(elapsed);

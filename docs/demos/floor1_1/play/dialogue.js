@@ -1,8 +1,8 @@
 // 對話視窗：招呼、閒聊和各模組以 play.topic 加上的選項。不含任務和商店的內容。
 // 操作：數字鍵 1 至 9 選擇，Enter 繼續，Esc 離開；滑鼠和觸控直接按選項，按台詞也可繼續。
 // 記錄：旗標 met_<人物> 為見過面；play.data('folk') 為每人聊到第幾句。
-import { CAST } from './cast.js?v=1';
-import { LINES } from './dialogue-lines.js?v=3';
+import { CAST } from './cast.js?v=4';
+import { LINES } from './dialogue-lines.js?v=5';
 
 const STYLE = `
 #panel.talk .say { display:grid; align-items:center; min-height:84px; margin:0 0 12px; padding:2px 0 12px; border:0; border-bottom:1px solid #d9d2bf; color:#26323b; font-size:18px; line-height:1.75; white-space:pre-line; overflow-wrap:anywhere }
@@ -28,11 +28,13 @@ export function createDialogue(play, ui, hour, { speak = () => {} } = {}) {
 
   // 一組台詞拆成句子和條件
   const split = entry => { const lines = [], rules = []; for (const v of entry) (typeof v === 'string' && !['morning', 'day', 'dusk', 'night'].includes(v) ? lines : rules).push(v); return { lines, ok:rules.every(fits), special:rules.length > 0 }; };
+  // 任務完成後，人物會提起的事（play/quests.js）
+  const echoes = id => (play.echoes?.(id) ?? []).filter(e => !e.time || partOf(hour.value) === e.time);
   function chat(id) {
-    const m = memory(), said = m.said[id] ?? {}, all = LINES[id].small.map((e, i) => ({ ...split(e), i })).filter(e => e.ok);
+    const m = memory(), said = m.said[id] ?? {}, all = [...LINES[id].small.map((e, i) => ({ ...split(e), i, at:i })), ...echoes(id).map((e, i) => ({ lines:e.lines, ok:true, special:true, i:e.key, at:100 + i }))].filter(e => e.ok);
     if (!all.length) return [];
     // 先說次數最少的；次數相同時，合乎時段或進度的先說
-    all.sort((a, b) => (said[a.i] ?? 0) - (said[b.i] ?? 0) || b.special - a.special || a.i - b.i);
+    all.sort((a, b) => (said[a.i] ?? 0) - (said[b.i] ?? 0) || b.special - a.special || a.at - b.at);
     said[all[0].i] = (said[all[0].i] ?? 0) + 1; m.said[id] = said;
     play.setData('folk', m);
     return all[0].lines;
@@ -41,7 +43,9 @@ export function createDialogue(play, ui, hour, { speak = () => {} } = {}) {
   function greet(id) {
     const text = LINES[id];
     if (!play.flag('met_' + id)) { play.setFlag('met_' + id); return text.first; }
-    const m = memory(), n = m.said[id]?.hi ?? 0, deed = DEEDS[id] && done(DEEDS[id]);
+    const m = memory(), news = echoes(id).find(e => !m.said[id]?.[e.key]);
+    if (news) { m.said[id] = { ...m.said[id], [news.key]:1 }; play.setData('folk', m); return news.lines; }
+    const n = m.said[id]?.hi ?? 0, deed = DEEDS[id] && done(DEEDS[id]);
     m.said[id] = { ...m.said[id], hi:n + 1 }; play.setData('folk', m);
     const list = text.hello[partOf(hour.value)];
     return deed && n % 2 === 0 ? text.again : [list[n % list.length]];
@@ -76,7 +80,8 @@ export function createDialogue(play, ui, hour, { speak = () => {} } = {}) {
     const id = who, list = [];
     let extra = [];
     try { extra = play.topics(id); } catch (error) { console.error(`[dialogue:${id}]`, error); }
-    for (const t of extra) if (t?.label) list.push({ label:t.label, done:t.done, run:() => {
+    // 任務先，買賣後。Enter 的預設選項便是要緊的事
+    for (const t of [...extra.filter(t => !t?.last), ...extra.filter(t => t?.last)]) if (t?.label) list.push({ label:t.label, done:t.done, run:() => {
       let lines;
       try { lines = t.run?.(); } catch (error) { console.error(`[dialogue:${id}]`, error); lines = ['……抱歉，我一時想不起來。']; }
       // 選項可能已開啟自己的視窗，或已關閉對話

@@ -1,7 +1,7 @@
 // D 軌：起始之鎮的雜貨店。淺石底層、厚角墩、挑出的露木二樓、兩個相交的大山牆。
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { V, n3, smooth, fromGeo, mat, PAL } from './fine-parts.js';
-import { start, outer, inner } from './fine-town.js';
+import { start, outer, inner } from './fine-town.js?v=2';
 const X = 4.1, Z = 3.6, TH = .5, FL = .16, CE = 2.98, UY = 3.36, EV = 5.62, SL = 1.08, GREEN = '#5d7038';
 const H = { door:{ u:-.35, v0:FL - .02, v1:2.62, w:1.36, rise:.68 }, left:{ u:-2.42, v0:1.0, v1:2.45, w:1.55, rise:.32 }, shop:{ u:2.02, v0:.92, v1:2.4, w:2.0, rise:.3 }, side:{ u:-1.95, v0:1.0, v1:2.5, w:1.7, rise:.4 }, back:{ u:-1.45, v0:1.35, v1:2.3, w:.8, rise:.16 } };
 const A = { c:-1.75, half:2.75, f:4.05, b:-4.0 }, C = { c:-1.75, half:2.1, r:4.5 };
@@ -86,7 +86,7 @@ export function model(level = 1, withRoom = true) {
 // ---- 室內 ----
 function inside(c) {
   const { Q:P, I:B, R, lists } = c, xi = X - TH, zi = Z - TH, N = inner(c, { xi, zi, FL, CE }), { F, K, E, W, box, drum } = N, { sd, wood, bar, block, lathe } = P, D = { tint:PAL.dark };
-  N.wall(F, 2 * xi, [H.door, H.left, H.shop], 51); N.wall(K, 2 * xi, [H.back], 52); N.wall(E, 2 * zi, [H.side], 53); N.wall(W, 2 * zi, [], 54);
+  N.wall(F, 2 * xi, [H.door, H.left, H.shop], 51, { core:1 }); N.wall(K, 2 * xi, [H.back], 52, { core:1 }); N.wall(E, 2 * zi, [H.side], 53, { core:1 }); N.wall(W, 2 * zi, [], 54, { core:1 });
   N.skirt(F, -xi, .35 - 1.05); N.skirt(F, .35 + 1.05, xi); N.skirt(K, -xi, xi); N.skirt(E, -zi, zi); N.skirt(W, -zi, zi); N.floor(); N.ceiling([-1.25, 1.2]);
   const pal = ['#7a3527', '#4a5f60', '#b0935c', '#626b42', '#cdbf9f', '#5a4658', '#94573a'], pick = a => a[R() * a.length | 0];
   const goods = kinds => (l, j, y, w, d) => { const k = kinds[j % kinds.length]; let x = -w / 2 + .06; while (x < w / 2 - .08) { if (k === 'jar') { const r = .06 + R() * .025; N.jar(l, x + r, y, (R() - .5) * .05, r, .17 + R() * .09, pick(['#c9b48c', '#b5613a', '#76857f', '#cdbf9f', '#7a5238'])); x += r * 2 + .035; } else if (k === 'bolt') { const r = .062 + R() * .012, t = pick(pal); N.bolt(l, x + r, y, 0, r, d * .84, t); if (R() < .75) N.bolt(l, x + r * 2, y + r * 1.72, 0, r * .95, d * .82, pick(pal)); x += r * 2 + .012; } else if (k === 'fold') { const n = 2 + (R() * 4 | 0), t = .3; for (let i = 0; i < n; i++) N.fold(l, x + t / 2, y + i * .056, 0, t - R() * .03, d * .72, pick(pal)); x += t + .05; } else if (k === 'bottle') { const r = .038 + R() * .014; N.bottle(l, x + r, y, (R() - .5) * .08, r, .22 + R() * .08, pick(['#4d6b4a', '#7a4a2a', '#3f5f66', '#8f9a5c'])); x += r * 2 + .03; } else if (k === 'box') { const q = .2 + R() * .12, h = .13 + R() * .1; B.wood.add(block(q, h, d * .7, { b:.01, s:.1, r:.004, chip:2, seed:sd() }), l.at(x + q / 2, y + h / 2, 0), pick(['#8a6238', '#6d4a2a', '#a57a45']), { vary:.15 }); B.iron.add(block(.03, h * .4, .012, { b:.003, seed:3 }), l.at(x + q / 2, y + h * .6, d * .36), '#8a6a35'); x += q + .04; } else { const p = l.p(x + .13, y, 0); P.basket(p.x, p.y, p.z, .125, .12); for (let i = 0; i < 7; i++) B.plain.add(P.blob(.036, 1, .95, 1, { n:7, m:5 }), l.at(x + .13 + Math.cos(i * 2.4) * .055, y + .13, Math.sin(i * 2.4) * .055), pick(['#d8b45a', '#b98a4a', '#e8dcc4']), { vary:.15 }); x += .32; } } };

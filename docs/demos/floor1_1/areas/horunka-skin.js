@@ -1,6 +1,6 @@
 // 霍倫卡村的材質：一個材質畫全部表面，另有地面、炊煙和爐火。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=9';
+import { noiseGLSL } from './houses-skin.js?v=10';
 import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL, SHADE } from './horunka-tools.js?v=2';
 
 const f = v => v.toFixed(2);
@@ -126,7 +126,22 @@ export function groundSkin(mask, span, under) {
         for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=c0+vec2(i,j); float h=fabHash(c+.37); vec2 o=g-c-.5-.32*vec2(h-.5,fabHash(c+9.1)-.5)*2.; float d=dot(o,o); if(d<near1){near2=near1;near1=d;id=c;} else near2=min(near2,d); }
         float gap=smoothstep(.02,.20,sqrt(near2)-sqrt(near1)), calm=1.-smoothstep(.018,.075,px), tint=fabHash(id+5.);
         vec3 stone=mix(vec3(.40,.345,.27),vec3(.36,.36,.335),tint)*mix(1.,.72+.5*fabHash(id+2.),calm)*mix(.86,mix(.56,1.,gap),calm)*(.84+.28*n);
-        tone=mix(tone,stone,cob); relief=.006*tiny*earth*(1.-cob)*close;
+        // 村心鋪面邊緣有散落卵石。每塊的陷入深度不同，泥沙沿縫覆蓋。
+        float shoulder=smoothstep(.02,.36,k.g)*(1.-smoothstep(.4,.78,k.g));
+        float buried=smoothstep(.38,.68,tint*.64+n*.36)*smoothstep(.08,.64,gap);
+        cob=mix(cob,buried,shoulder*.85*calm);
+        float grit=fabNoise(vPlan*6.7+tiny*.38);
+        ${under?.x === -684 ? `// 土沿著低窪處蓋過石面。遠看保留石群，近看才逐顆分開。
+        float worn=k.g+.42*(n-.5)+.24*(fabNoise(vPlan*.32)-.5);
+        float setStone=smoothstep(.31,.66,worn+(tint-.5)*.62*calm);
+        cob=mix(smoothstep(.21,.86,worn),setStone*mix(.42,1.,gap),calm)*smoothstep(.01,.18,k.g);
+        tone*=1.-.19*earth*smoothstep(.45,.76,grit)*(.48+.52*n);
+        float track=abs(vPlan.x-(.79-.19*vPlan.y+.14*sin(.35*vPlan.y)));
+        float wheel=(1.-smoothstep(.09,.45,abs(track-1.+.16*(n-.5))))*smoothstep(4.,12.,vPlan.y)*(1.-smoothstep(33.,45.,vPlan.y));
+        tone*=1.-wheel*(.16+.24*grit);
+        stone*=.8+.21*tint;` : ''}
+        tone*=1.+close*earth*((grit-.5)*.29+(n-.5)*.18);
+        tone=mix(tone,stone,cob); relief=(.009*tiny*earth*(1.-cob)+.013*cob*gap*calm)*close;
         tone=mix(tone,vec3(.185,.115,.062)*(.7+.6*n),soil);
         float cover=max(max(earth,cob),soil), shade=k.a*.62;
         diffuseColor.rgb=tone*(1.-shade*.75)*cover/max(cover+shade*(1.-cover),.001);

@@ -1,7 +1,7 @@
 // 托爾巴納的石身風車：白灰石塔、木造迴廊、紅瓦尖帽，配四片大帆。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY } from './tolbana-kit.js?v=11';
-import { door, lamp, pane } from './tolbana-house.js?v=11';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY } from './tolbana-kit.js?v=15';
+import { door, lamp, pane } from './tolbana-house.js?v=15';
 import { lane } from './tolbana-plan.js?v=10';
 
 const { sin, cos, PI, atan2, round, hypot } = Math;

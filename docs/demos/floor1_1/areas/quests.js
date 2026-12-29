@@ -1,9 +1,9 @@
 // 任務用的月見草和微光。任務邏輯在 play/quests.js，畫面在 play/quest-ui.js。
 import * as THREE from 'three';
-import { HERBS, NEPENTS } from '../play/cast.js?v=1';
-import { createQuests } from '../play/quests.js?v=3';
-import { createQuestUi } from '../play/quest-ui.js?v=3';
-import { buildProps } from './quests-props.js?v=1';
+import { HERBS, NEPENTS } from '../play/cast.js?v=4';
+import { createQuests } from '../play/quests.js?v=11';
+import { createQuestUi } from '../play/quest-ui.js?v=11';
+import { buildProps } from './quests-props.js?v=5';
 
 const { PI, sin, cos } = Math, EACH = 4;
 

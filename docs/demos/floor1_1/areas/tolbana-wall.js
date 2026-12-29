@@ -1,8 +1,8 @@
 // 高台外緣：砌石擋土牆、臨谷的岩面、矮牆、三個城門、下谷的石階和吊橋。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, CLOTH, BLOCK, ROCK, OAK, DARK, PALE, IRON, CREAM, GREY, CLIFF, ROPE } from './tolbana-kit.js?v=11';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, CLOTH, BLOCK, CARVE, ROCK, OAK, DARK, PALE, IRON, CREAM, GREY, CLIFF, ROPE } from './tolbana-kit.js?v=15';
 import { BRIDGE, DECKS, GATES, deckY, edge, mix, smooth } from './tolbana-plan.js?v=10';
-import { lamp, roof } from './tolbana-house.js?v=11';
+import { lamp, roof } from './tolbana-house.js?v=15';
 import { leaf } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, round, floor } = Math;
@@ -88,7 +88,16 @@ export function walls(decks, g, random, tufts) {
   // ---- 城門。局部 +Z 朝城外
   const pillar = (x, z, w, d, h, y0 = -1.5) => m.group(x, 0, z, 0, () => { for (const [ry, l, o] of [[0, w, d], [PI, w, d], [PI / 2, d, w], [-PI / 2, d, w]]) m.sheet(1, 1, (u, v) => { const a = (u - .5) * l, y = y0 + v * (h - y0), c = cos(ry), s = sin(ry); return [a * c + o / 2 * s, y, -a * s + o / 2 * c, u * l + ry, y]; }, CREAM, { surf:BLOCK }); m.box(0, h + .08, 0, w + .3, .22, d + .3, '#c7b999', { surf:PAINT }); m.box(0, h - .45, 0, w + .14, .14, d + .14, '#c7b999', { surf:PAINT }); });
   const arch = (half, y, depth, wide) => { // 拱石和拱背
-    const n = 13; for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI; m.box(-cos(a) * (half + .28), y + sin(a) * (half + .28), 0, .58, half * PI / n * 1.28, depth + (i % 2) * .12, i % 2 ? '#c9bb9c' : '#b9aa8c', { surf:PAINT, tone:.16, rz:PI - a, along:1 }); }
+    // 楔形拱石沿半徑收口。中央拱心石向兩面突出，拱腹沒有方塊交疊。
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const key = i === 6, lo = i * PI / n + .002, hi = (i + 1) * PI / n - .002;
+      const inner = half + .025, outer = half + (key ? .73 : .58), len = depth + (key ? .34 : (i % 2) * .075);
+      const corner = (a, r) => new THREE.Vector2(-cos(a) * r, y + sin(a) * r);
+      const stone = new THREE.Shape([corner(lo, inner), corner(hi, inner), corner(hi, outer), corner(lo, outer)]);
+      const geo = new THREE.ExtrudeGeometry(stone, { depth:len, bevelSegments:1, bevelSize:.018, bevelThickness:.025 });
+      m.add(geo, key ? '#dfd1ae' : i % 2 ? '#c9bb9c' : '#b9aa8c', { z:-len / 2, surf:CARVE, tone:.16 });
+    }
     for (const s of [1, -1]) m.sheet(12, 1, (u, v) => { const a = u * PI, x = -cos(a) * (half + .5), y0 = y + sin(a) * (half + .5); return [mix(x, x / (half + .5) * wide, v), mix(y0, y + half + 1.1, v), s * depth * .45, x, mix(y0, y + half + 1.1, v)]; }, CREAM, { surf:BLOCK });
   };
   for (const G of GATES) {

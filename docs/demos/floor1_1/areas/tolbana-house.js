@@ -1,6 +1,6 @@
 // 托爾巴納的房屋：石砌底層、外挑的木架樓層、簷口外翹的陡瓦頂。局部座標 +Z 為正面。
 import * as THREE from 'three';
-import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, CARVE } from './tolbana-kit.js?v=11';
+import { spun, PAINT, PLASTER, STONE, TILE, WOOD, METAL, GLAZE, CLOTH, BLOCK, OAK, DARK, PALE, IRON, CREAM, GREY, CARVE } from './tolbana-kit.js?v=15';
 import { flowers, leaf } from './horunka-house.js?v=2';
 
 const { sin, cos, PI, hypot, abs, max, min, round, floor } = Math;

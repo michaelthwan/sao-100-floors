@@ -1,7 +1,7 @@
 // 牛、綿羊、山羊的形體。軀幹和頭由骨架的距離場合成平滑曲面；小腿、蹄、角、耳、尾分開做，根部埋在身體內。
 // 單位公尺，前方為 +Z。rig：x 頭頸跟隨量，y 尾，z 腿的編號（1 左前、2 右前、3 左後、4 右後，小數 .25 表示毛色由著色器畫），w 腿的跟隨量。
 import * as THREE from 'three';
-import { bin, bone, both, clamp, field, fromThree, skin, smooth, tube } from './beasts-shapes.js?v=2';
+import { bin, bone, both, clamp, field, fromThree, skin, smooth, tube } from './beasts-shapes.js?v=3';
 
 const { sin, cos, PI, hypot, min, max, ceil } = Math, V = (x, y, z) => new THREE.Vector3(x, y, z), COAT = .25;
 // poll 頭頂，tip 頭的方向角（向下），long 頭長；pivot 頸根；home 四足的位置 [x, 前 z, 後 z]；top 腿開始擺動的高度

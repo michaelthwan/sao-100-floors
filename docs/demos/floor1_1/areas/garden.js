@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { windClock } from '../../floor-001/vegetation/wind.js';
 import { createPlanting } from './garden-trees.js?v=9';
 import { createPool, LEVEL } from './garden-water.js?v=4';
-import { buildSteps, draft, farShape, fineMansion } from './garden-mansion.js?v=6';
+import { buildSteps, draft, farShape, fineMansion } from './garden-mansion.js?v=8';
 
+import { lean } from './lean.js?v=2';
 import { glowInto, palette } from './garden-paint.js?v=1';
 import { gardenSolids } from './garden-solids.js?v=2';
 
@@ -338,11 +339,11 @@ export async function build(kit) {
     }
   });
   for (const [u, v, s] of [[-13.6, -2.6, 1.3], [-12.1, -3.5, 1.05], [-13.2, 2.5, 1.18], [11.8, 2.9, 1.0]]) plants.plant('cypress', mx + u, ISLE - .08, mz + v, s);
-  // 草叢只在近處出現
+  // 草叢半徑 .62，含放大、葉尖和半塊緣石，草心至少退 1.1 公尺。
   for (const s of [-1, 1]) {
-    for (let z = -347; z < -271; z += 1.05) plants.plant('tuft', edgeX(s, z) + s * spread(.3, 2.4), LAWN - .01, z, spread(.8, 1.25), 0);
-    for (let x = 10; x < 60; x += .8) for (const z of [north - spread(.3, 2.4), south + spread(.3, 3), south + spread(3, 12)]) plants.plant('tuft', s * x, LAWN - .01, z, spread(.8, 1.3), 0);
-    for (let z = -270; z < -248; z += .8) plants.plant('tuft', s * (z > -252 ? 11.5 : SOUTH + .5 + spread(0, .8)), LAWN - .01, z, spread(.8, 1.2), 0);
+    for (let z = -347; z < -271; z += 1.05) plants.plant('tuft', edgeX(s, z) + s * spread(1.1, 2.4), LAWN - .01, z, spread(.8, 1.25), 0);
+    for (let x = 10; x < 60; x += .8) for (const z of [north - spread(1.1, 2.4), south + spread(1.1, 3), south + spread(3, 12)]) plants.plant('tuft', s * x, LAWN - .01, z, spread(.8, 1.3), 0);
+    for (let z = -270; z < -248; z += .8) plants.plant('tuft', s * (z > -252 ? 11.5 : SOUTH + 1.1 + spread(0, .8)), LAWN - .01, z, spread(.8, 1.2), 0);
   }
   for (const isle of isles) for (let k = 0; k < 46; k++) {
     const t = k * 2.4, r = sqrt((k + .5) / 46) * .9, x = isle.x + isle.a * r * cos(t), z = isle.z + isle.b * r * sin(t);
@@ -355,8 +356,9 @@ export async function build(kit) {
   const villa = farShape(await drafted).translate(mx, ISLE + .1, mz), villaSize = villa.attributes.position.count;
   set.add(P.base.paint, villa.clone(), 0, 0, 0);
   const solid = set.finish('garden-solid');
-  const mansion = fineMansion(kit, solid.children.find(m => m.material === P.base.paint), villaSize, mx, ISLE + .1, mz);
-  for (const mesh of solid.children) if ([ground, mats.paving].includes(mesh.material)) mesh.castShadow = false;
+  const main = solid.children.find(m => m.material === P.base.paint), last = main.geometry.attributes.position.count - villaSize;
+  await Promise.all(solid.children.map(mesh => { if ([ground, mats.paving].includes(mesh.material)) mesh.castShadow = false; return lean(mesh, { tag:mesh === main ? i => i >= last ? 2 : 0 : null }); }));
+  const mansion = fineMansion(kit, main, mx, ISLE + .1, mz);
   group.add(solid, batch, mansion.group);
 
   // ---- 水面和倒影

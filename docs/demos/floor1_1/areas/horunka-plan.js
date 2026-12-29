@@ -62,9 +62,13 @@ export function paintGround(size) {
     const x = (i + .5) * step - SPAN / 2, z = (j + .5) * step - SPAN / 2, far = hypot(x, z), edge = 1 - fade(60, 66, far);
     if (far > 67) continue;
     const place = plaza(x, z), road = toLine(ROAD, x, z);
-    let earth = max(1 - fade(.88, 1.2, place), (1 - fade(2.6, 4.6, road)) * (1 - fade(50, 60, far))), stone = max(1 - fade(.62, .86, place), 0), soil = 0, dark = 0;
+    let earth = max(1 - fade(.88, 1.2, place), (1 - fade(2.6, 4.6, road)) * (1 - fade(50, 60, far))), stone = 1 - fade(.43, 1.11, place), soil = 0, dark = 0;
     for (const q of ways) if (x > q.a && x < q.b && z > q.c && z < q.d) { const [w, line] = q.o; earth = max(earth, 1 - fade(w * .55, w * 1.5, toLine(line, x, z))); }
     for (const q of homes) if (x > q.a && x < q.b && z > q.c && z < q.d) { const d = toRect(q.o, x, z); if (d < 2.4) { earth = max(earth, .62 * (1 - fade(.4, 2.2, d))); dark = max(dark, 1 - fade(-.2, 1.5, d)); } }
+    // 井邊的石鋪向村屋與村長家延伸，主路留下兩道斷續的鋪石。
+    const lane = 1 - fade(.35, 2.3, abs(z + .38 * sin(x * .8)));
+    const track = 1 - fade(.16, 1.16, abs(road - 1.05));
+    stone = max(stone, .78 * lane * (1 - fade(13, 23, abs(x + 4))), .67 * track * (1 - fade(12, 52, abs(z))));
     const m = hypot(x - MILL.x, z - MILL.z) - MILL.r; earth = max(earth, .7 * (1 - fade(.4, 2, m))); dark = max(dark, 1 - fade(0, 1.4, m));
     for (const q of shade) if (x > q.a && x < q.b && z > q.c && z < q.d) { const t = q.o; dark = max(dark, .55 * (1 - fade(.2, 1.9 * t[2], hypot(x - t[0], z - t[1])))); }
     const w = hypot(x - WELL[0], z - WELL[1]); dark = max(dark, 1 - fade(1, 2, w));

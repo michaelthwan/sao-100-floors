@@ -1,6 +1,11 @@
 // 遺跡群、兩處小發現點和各路擺設的位置。世界座標，單位公尺。
 // 遺跡以中軸排列：u 由東路向東，v 向南。中軸由殘門經列柱、下沉庭院通往圓頂神殿。
 import { faceX, faceZ, route, toRoad } from './wayside-spots.js?v=1';
+import { markKeep, markPlan } from './road-marks.js?v=1';
+
+// 長路地標的位置要在讀到道路後才算得出，所以先等 layout.json
+const LINES = (await (await fetch(new URL('../layout.json', import.meta.url))).json()).roads, LANES = Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k, route(v)]));
+export const LANDMARKS = markPlan(LANES, { faceX, faceZ });
 
 const { cos, sin, hypot, abs, PI, sqrt, floor } = Math;
 export const SITE = { x:866, z:-198, turn:faceX(.985, .1725) };
@@ -14,7 +19,7 @@ export const aquaX = k => AQUA.road + (k - .5) * AQUA.pitch;   // 第 k 拱左�
 // 其他區可讀 KEEP 避開樹木和高草：[世界 x, 世界 z, 半徑]
 export const KEEP = [
   [...site(TEMPLE, 0), 26], [...site(61, 0), 26], [...site(30, 0), 14], [...site(63, -31), 15], [...site(62, 33), 17],
-  ...Array.from({ length:11 }, (_, i) => [aquaX(i - 4), AQUA.z, 7]), [948, -278, 13], [CIRCLE.x, CIRCLE.z, 14], [WATCH.x, WATCH.z, 11],
+  ...Array.from({ length:11 }, (_, i) => [aquaX(i - 4), AQUA.z, 7]), [948, -278, 13], [CIRCLE.x, CIRCLE.z, 14], [WATCH.x, WATCH.z, 11], ...markKeep(LANDMARKS),
 ];
 
 const far = m => `${Math.max(10, Math.round(m / 10) * 10)} 公尺`;
@@ -37,6 +42,7 @@ export function furniture(kit) {
   sign('tower', last, 92, 1, [[`迷宮區 ${far(last.total - 92)}`, 1], [`托爾巴納 ${far(150)}`, -1]]);
   sign('tower2', last, 214, -1, [[`迷宮區 ${far(last.total - 214)}`, 1], [`托爾巴納 ${far(270)}`, -1]]);
   sign('eastgate', east, 60, 1, [[`梅達伊 ${far(medai - 60)}`, 1], [`遺跡群 ${far(ruin - 60)}`, 1], [`${T} ${far(100)}`, -1]]);
+  { const t = east.at(222, 1, 5); sign('shore', east, 222, 1, [['湖畔石橋', 0, toward(t, 470, 432)], [`梅達伊 ${far(medai - 222)}`, 1], [`${T} ${far(262)}`, -1]]); }
   sign('medai0', east, medai - 96, 1, [[`梅達伊 ${far(96)}`, 1], [`${T} ${far(medai - 56)}`, -1]]);
   sign('medai1', east, medai + 96, -1, [[`遺跡群 ${far(ruin - medai - 96)}`, 1], [`梅達伊 ${far(96)}`, -1]]);
   { const s = ruin - 26, t = east.at(s, 1, 5), g = site(18, 0); sign('ruins', east, s, 1, [[`遺跡群 ${far(40)}`, 0, toward(t, ...g)], [`托爾巴納 ${far(east.total + 60 - s)}`, 1], [`梅達伊 ${far(s - medai)}`, -1]]); }

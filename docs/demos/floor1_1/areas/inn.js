@@ -1,8 +1,8 @@
 // 旅館「床與酒杯」。佔北門大路西側近水池花園的一棟，正門向東，對著大路。
 // 局部座標：+X 向東為正面，+Z 向南，原點在佔地中心。樓下為酒館，樓上有過道和一間客房。
 import * as THREE from 'three';
-import { CLOTH, GLAZE, METAL, PAINT, PLANK, PLASTER, STONE, WOOD, flame, innSkin, maker } from './inn-kit.js?v=6';
-import { showInn } from './inn-show.js?v=1';
+import { CLOTH, GLAZE, METAL, PAINT, PLANK, PLASTER, STONE, WOOD, flame, innSkin, maker } from './inn-kit.js?v=7';
+import { showInn } from './inn-show.js?v=2';
 
 const FLOOR = .12, UP = 3.2, CEIL = 2.95, TOP = 5.75;
 const OAK = '#8a6440', DARK = '#54391f', PALE = '#b58c5a', IRON = '#3f464c', BRASS = '#c1934a', CREAM = '#eadbbb', ROCK = '#a89a82';

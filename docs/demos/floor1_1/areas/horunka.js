@@ -1,18 +1,59 @@
 // 霍倫卡村：木架灰泥農舍、井邊廣場、菜田、風車和一間可進入的村屋。
 import * as THREE from 'three';
-import { flame } from './inn-kit.js?v=6';
+import { flame } from './inn-kit.js?v=7';
 import { maker, WOOD } from './horunka-tools.js?v=2';
-import { groundSkin, smoke, villageSkin } from './horunka-skin.js?v=3';
-import { BARN, CENTRE, GROUND, HOME, HOUSES, MILL, SPAN } from './horunka-plan.js?v=2';
+import { groundSkin, smoke, villageSkin } from './horunka-skin.js?v=6';
+import { BARN, CENTRE, GROUND, HOME, HOUSES, MILL, SPAN } from './horunka-plan.js?v=3';
 import { house, roof } from './horunka-house.js?v=2';
-import { away } from './houses-away.js?v=1';
-import { sails, yard } from './horunka-yard.js?v=2';
+import { away } from './houses-away.js?v=2';
+import { sails, yard } from './horunka-yard.js?v=4';
+import { approach } from './horunka-verge.js?v=1';
 import { crowns } from './horunka-crown.js?v=1';
 import { IX, IZ, home } from './horunka-home.js?v=2';
-import { useGround } from './terrain-colour.js?v=3';
+import { villagers } from './villagers.js?v=9';
+import { useGround } from './terrain-colour.js?v=4';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const DOOR = [0, 1.35];   // 村屋正門：在東牆的位置、寬
+
+// 主體保留原本遠景。中近景共用同一批頂點，只在街區切換時重排索引。
+function blocks(shell) {
+  const g = shell.geometry, { steps } = g.userData, p = g.attributes.position, bins = new Map();
+  const q = new THREE.Vector3(), view = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  for (let i = steps[0]; i < steps[2]; i += 3) {
+    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    const id = Math.floor(x / 12) + Math.floor(z / 12) * 32;
+    if (!bins.has(id)) bins.set(id, { index:[], count:0, box:new THREE.Box3(), n:-1 });
+    const b = bins.get(id);
+    b.index.push(i, i + 1, i + 2); if (i < steps[1]) b.count += 3;
+    for (let j = i; j < i + 3; j++) b.box.expandByPoint(q.fromBufferAttribute(p, j));
+  }
+  for (const b of bins.values()) b.index = new Uint32Array(b.index);
+  const index = new THREE.BufferAttribute(new Uint32Array(steps[2]), 1).setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < steps[0]; i++) index.array[i] = i;
+  g.setIndex(index);
+  const local = new THREE.Matrix4().makeTranslation(CENTRE[0], GROUND, CENTRE[1]);
+  return (camera, x, y, z, k) => {
+    if (Math.hypot(x, z, y) > 100 + 110 * k && g.drawRange.count === steps[0]) return false;
+    q.set(x, y, z); let changed = false;
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(local));
+    for (const b of bins.values()) {
+      const d = b.box.distanceToPoint(q);
+      // 身邊的街區保留投影，遠處的菜葉和麥穗只在田邊細畫。
+      const field = b.box.min.x > 34 || b.box.max.x < -34;
+      const n = d < 20 * k ? b.index.length : d < (field ? 36 : 110) * k && (d < 28 || view.intersectsBox(b.box)) ? b.count : 0;
+      if (b.n !== n) { b.n = n; changed = true; }
+    }
+    if (!changed) return;
+    let end = steps[0];
+    for (const b of bins.values()) if (b.n) { index.array.set(b.index.subarray(0, b.n), end); end += b.n; }
+    if (end > steps[0]) {
+      index.clearUpdateRanges(); index.addUpdateRange(steps[0], end - steps[0]); index.needsUpdate = true;
+    }
+    g.setDrawRange(0, end); return true;
+  };
+}
 
 export async function build(kit) {
   const group = new THREE.Group(), clock = { value:0 }, [CX, CZ] = CENTRE;
@@ -85,7 +126,8 @@ export async function build(kit) {
 
   const plume = smoke(kit, clock, tops); plume.name = 'horunka-smoke'; plume.renderOrder = 3;
   const crown = crowns(made.clumps, clock, kit.randomizer(61));
-  group.add(ground, shell, crown, arm, inner, plume);
+  const folk = villagers(kit, 'horunka', CENTRE); folk.group.position.set(-CX, -GROUND, -CZ);
+  group.add(ground, shell, crown, arm, inner, plume, folk.group);
   for (const [x, z, radius, power] of lamps) kit.addWorldLamp(x + CX, z + CZ, { y:2.6, radius, power });
 
   const lit = (x, y, z, color, power, distance) => ({ x:CX + HOME.x + x, y:GROUND + y, z:CZ + HOME.z + z, color, power, distance });
@@ -93,19 +135,21 @@ export async function build(kit) {
     lights:[lit(-IX + 1.15, .95, 1.5, '#ff8a3c', 15, 9), lit(1.9, 1.75, -1.9, '#ffb060', 6, 7), lit(-2.4, 1.5, -2.4, '#ffb466', 3.5, 5)] };
   const full = room.lights.map(l => l.power), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  let level = -1;
+  const detail = blocks(shell), verge = approach(kit, skin, g);
+  group.add(...verge.meshes); solids.push(...verge.solids);
   function update(dt, elapsed, camera) {
     const p = camera.position, x = p.x - CX, z = p.z - CZ, away = max(0, hypot(x, z) - 45), k = kit.detail.value, high = max(0, p.y - GROUND);
-    const gap = hypot(away, high), next = gap < 75 * k ? 2 : gap < 260 * k ? 1 : 0;
-    if (next !== level) { level = next; shell.geometry.setDrawRange(0, steps[next]); kit.refreshShadow(); }
+    const gap = hypot(away, high);
+    verge.update(x, z, p.y - GROUND, false);
+    if (detail(camera, x, p.y - GROUND, z, k)) kit.refreshShadow();
     const mid = gap < 380 * k; ground.visible = gap < 420; arm.visible = mid; plume.visible = mid; crown.visible = gap < 260 * k;
     const near = kit.inside === room.name || hypot(max(0, abs(x - HOME.x) - 5.5), max(0, abs(z - HOME.z) - 4), max(0, high - 6)) < 34;
-    inner.visible = near;
+    inner.visible = near; folk.update(dt, elapsed, camera, gap < 130 * k);
     if (mid && !calm.matches) { clock.value = elapsed; wheel.rotation.z = -elapsed * .32; }
     if (!near) return;
     const t = calm.matches ? 3 : elapsed; fire.clock.value = t;
     room.lights[0].power = full[0] * (1 + .10 * sin(t * 9.1) * sin(t * 5.3) + .06 * sin(t * 17.7));
   }
   const world = solids.map(s => ({ ...s, x:s.x + CX, z:s.z + CZ, y0:s.y0 + GROUND, y1:s.y1 + GROUND }));
-  return { group, world:true, solids:world, rooms:[room], update, facts:{ steps:steps.map(v => v / 3), inside:inside.geometry.userData.steps[2] / 3 } };
+  return { group, world:true, solids:world, rooms:[room], movers:folk.movers, folk:folk.people, update, facts:{ steps:steps.map(v => v / 3), inside:inside.geometry.userData.steps[2] / 3 } };
 }

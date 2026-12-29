@@ -1,7 +1,7 @@
 // 把 inn-out.js 的外觀放進場景：三個級數由背景執行緒建造，按距離以細點交替換級，做法與 fine.js 相同。
 // 材質取自 fine-skin.js，每個 kit 只有一份，因此與精細店鋪共用浮雕圖集。
 import * as THREE from 'three';
-import { skins } from './fine-skin.js?v=2';
+import { skins } from './fine-skin.js?v=3';
 
 const SOLID = ['stone', 'plaster', 'wood', 'paint', 'tile', 'iron', 'plain', 'leaf'], KINDS = [...SOLID, 'glass', 'glow', 'flame'], CAST = ['stone', 'plaster', 'wood', 'tile'];
 const LEVEL = { near:1, middle:2, far:3 }, SIZES = { position:3, normal:3, uv:2, color:3, dat:4, ex:3, rel:4 }, NEAR = 24, MIDDLE = 80, FADE = .5;
@@ -11,13 +11,13 @@ export function showInn(kit, { x, z, w, d, c, s }) {
   group.name = 'inn-outside';
   let worker, tail = Promise.resolve(), level = 'far', last = -1;
   const run = async job => {
-    if (worker === undefined) try { worker = new Worker(new URL('./fine-work.js?v=1', import.meta.url), { type:'module' }); } catch { worker = null; }
-    if (!worker) return (await import('./fine-work.js?v=1')).make(job);
+    if (worker === undefined) try { worker = new Worker(new URL('./fine-work.js?v=2', import.meta.url), { type:'module' }); } catch { worker = null; }
+    if (!worker) return (await import('./fine-work.js?v=2')).make(job);
     return new Promise((ok, bad) => { worker.onmessage = ({ data }) => data.error ? bad(new Error(data.error)) : ok(data); worker.onerror = e => { worker = null; bad(new Error(e.message || '背景執行緒停止')); }; worker.postMessage(job); })
-      .catch(async error => { if (worker) throw error; return (await import('./fine-work.js?v=1')).make(job); });
+      .catch(async error => { if (worker) throw error; return (await import('./fine-work.js?v=2')).make(job); });
   };
   for (const name in LEVEL) { const set = sets[name] = { group:new THREE.Group(), fade:{ value:0 }, meshes:[], ready:false, amount:0 }; set.group.name = 'inn-' + name; set.group.visible = false; group.add(set.group); }
-  const request = name => asked[name] ??= (tail = tail.catch(() => {}).then(() => run({ url:new URL('./inn-out.js', import.meta.url).href, level:LEVEL[name], room:false }))).then(async out => {
+  const request = name => asked[name] ??= (tail = tail.catch(() => {}).then(() => run({ url:new URL('./inn-out.js?v=1', import.meta.url).href, level:LEVEL[name], room:false }))).then(async out => {
     const set = sets[name], fresh = new THREE.Group();
     for (const pack of out.outside) {
       if (!KINDS.includes(pack.name)) continue;

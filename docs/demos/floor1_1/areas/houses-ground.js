@@ -1,9 +1,9 @@
 // 房屋之間的地面。一塊平面，由距離圖決定街道、巷道、小院和綠地，不分層，遠看不會閃爍。
 import * as THREE from 'three';
-import { away } from './houses-away.js?v=1';
+import { away } from './houses-away.js?v=2';
 import { SIDE, SPAN } from './houses-survey.js?v=1';
-import { detail, noiseGLSL } from './houses-skin.js?v=9';
-import { shapesGLSL } from './terrain-detail.js?v=1';
+import { detail, noiseGLSL } from './houses-skin.js?v=10';
+import { shapesGLSL } from './terrain-detail.js?v=4';
 
 // 計算在背景執行緒進行，houses.js 一有配置便開始
 export const measure = (town, plan) => away('survey', {

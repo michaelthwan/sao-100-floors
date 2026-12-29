@@ -94,53 +94,16 @@ export function tube(points, radius, sides = 7, steps = 12, flat = 1) {
   return fromThree(g);
 }
 // 一束毛：三角底，中段微彎，收成一點
-function tuft(base, way, up, long, wide) {
+export function tuft(base, way, up, long, wide) {
   const side = new V().crossVectors(way, up).normalize(), pos = [], nor = [];
   const mid = base.clone().addScaledVector(way, long * .5).addScaledVector(up, long * .10), tip = base.clone().addScaledVector(way, long).addScaledVector(up, -long * .04);
   const ring = (c, w) => { for (const [s, h] of [[-1, 0], [1, 0], [0, .6]]) { const p = c.clone().addScaledVector(side, s * w).addScaledVector(up, h * w); pos.push(p.x, p.y, p.z); const n = up.clone().addScaledVector(side, s * .55).normalize(); nor.push(n.x, n.y, n.z); } };
   ring(base, wide); ring(mid, wide * .72); pos.push(tip.x, tip.y, tip.z); nor.push(up.x, up.y, up.z);
   return { pos, nor, index:[0, 2, 5, 0, 5, 3, 2, 1, 4, 2, 4, 5, 3, 5, 6, 5, 4, 6] };
 }
-const LEGS = ([fx, fz], [hx, hz]) => [[fx, fz], [-fx, fz], [hx, hz], [-hx, hz]];
+export const LEGS = ([fx, fz], [hx, hz]) => [[fx, fz], [-fx, fz], [hx, hz], [-hx, hz]];
 
 const KINDS = {
-  // 狂暴野豬：前身高而重，後身收窄
-  boar:{
-    cell:.041, lo:[-.42, -.03, -.72], hi:[.42, 1.02, 1.14], feet:LEGS([.145, .27], [.14, -.385]), hip:[.52, .56], pivot:[.67, .40], neck:[.36, .64],
-    bones:() => [
-      bone(0, .65, .28, .265, 0, .615, -.32, .215, .1), bone(0, .77, .30, .18, 0, .74, .06, .15, .12), bone(0, .60, -.36, .205, 0, .58, -.44, .17, .1),
-      bone(0, .67, .40, .225, 0, .58, .70, .145, .1), bone(0, .565, .70, .125, 0, .485, .97, .070, .06), bone(0, .48, .985, .073, 0, .478, 1.005, .070, .015, 1.12),
-      ...both(.075, .515, .64, .10, .055, .485, .78, .06, .05), ...both(.062, .655, .70, .042, .05, .60, .82, .028, .05),
-      ...both(.15, .56, .25, .125, .148, .30, .285, .06, .08), ...both(.148, .30, .285, .056, .145, .11, .262, .042, .03), ...both(.145, .06, .275, .046, .145, .035, .305, .044, .025),
-      ...both(.125, .56, -.36, .165, .15, .37, -.31, .088, .09), ...both(.15, .37, -.31, .08, .142, .235, -.435, .048, .04), ...both(.142, .235, -.435, .047, .14, .10, -.405, .038, .03), ...both(.14, .06, -.39, .044, .14, .035, -.36, .042, .025),
-    ],
-    paint(x, y, z, nx, ny) {
-      const c = new THREE.Color('#8595b4'), to = (hex, k) => c.lerp(new THREE.Color(hex), clamp(k));
-      to('#59667f', smooth(.62, .98, y) * .8 * (z < .75 ? 1 : .4)); to('#a9b3c0', smooth(.25, -.85, ny) * .75 * smooth(.2, .45, y));
-      to('#5d6678', smooth(.36, .12, y) * .8); to('#8d8a98', smooth(.72, .92, z) * .6); to('#c39aa0', smooth(.985, 1.01, z));
-      to('#2b3247', .7 * smooth(.055, .02, hypot(z - .775, (y - .618) * 1.3))); if (y < .075) to('#221f22', 1);
-      return c;
-    },
-    mane(add) {
-      for (let i = 0; i < 30; i++) { const t = i / 29, z = .70 - t * 1.12, y = z > .3 ? .93 - (z - .3) * .56 : .93 - (.3 - z) * .23, s = i % 2 ? .022 : -.022;
-        add([s, y - .03, z], [s * 3, .62 - .15 * t, -.78], [0, .78, .62], (.115 + .09 * sin(min(1, t * 1.6) * PI)) * (.85 + .3 * ((i * 37 % 11) / 11)), .032, i % 3 ? '#2f3c5e' : '#4c5b7a'); }
-    },
-    fur:{ n:120, long:[.07, .13], wide:.021, dye:'#667590', keep:(x, y, z) => z < .58 && y > .42 },
-    more(out, f) {
-      const head = [0, 0, 1, 0];
-      for (const s of [1, -1]) {
-        // 獠牙向外再向上彎
-        out.add(tube([new V(s * .055, .47, .90), new V(s * .105, .465, .925), new V(s * .135, .525, .945), new V(s * .128, .60, .925)], t => .020 * (1 - t * .93), 7, 9), (x, y) => new THREE.Color('#b9a47c').lerp(new THREE.Color('#fbf3dc'), smooth(.46, .54, y)), head);
-        out.add(tube([new V(s * .06, .505, .86), new V(s * .09, .52, .87), new V(s * .102, .56, .872)], t => .013 * (1 - t * .9), 5, 4), '#e8dcbc', head);
-        ear(out, s, [.090, .705, .58], [.205, .865, .555], .070, '#4d5f82', '#a58a94', head);
-        eye(out, s, onSkin(f, s, [.03, .622, .775], .002), .023, [.86, .22, .46], '#f0281c', head);
-        out.add(ball([s * .03, .482, 1.072], [.016, .021, .008]), '#2b2028', head);
-      }
-      const tail = tube([new V(0, .66, -.60), new V(0, .60, -.67), new V(.02, .50, -.69), new V(0, .42, -.67)], t => .016 * (1 - t * .5), 5, 6);
-      out.add(tail, '#46587c', (x, y) => [0, 0, 0, clamp((.66 - y) * 4)]);
-      for (let i = 0; i < 5; i++) out.add(tuft(new V(0, .43, -.67), new V(sin(i * 1.3) * .3, -1, cos(i * 1.3) * .3).normalize(), new V(cos(i), 0, sin(i)), .11, .014), '#253050', [0, 0, 0, 1]);
-    },
-  },
   // 灰狼：腿長腰細，頸毛厚，尾大
   wolf:{
     cell:.035, lo:[-.30, -.03, -.98], hi:[.30, 1.12, .98], feet:LEGS([.10, .285], [.11, -.40]), hip:[.54, .60], pivot:[.74, .36], neck:[.36, .58],
@@ -176,16 +139,16 @@ const KINDS = {
   },
 };
 // 由頭內向外找到皮膚表面，out 為凸出的距離
-function onSkin(f, s, [x, y, z], out) { let u = x; while (f(s * u, y, z) < 0 && u < .4) u += .002; return [u + out, y, z]; }
-function ball(at, r) { const g = new THREE.SphereGeometry(1, 8, 6).scale(...r).translate(...at); return fromThree(g); }
-function eye(out, s, at, r, look, hue, rig) {
+export function onSkin(f, s, [x, y, z], out) { let u = x; while (f(s * u, y, z) < 0 && u < .4) u += .002; return [u + out, y, z]; }
+export function ball(at, r) { const g = new THREE.SphereGeometry(1, 8, 6).scale(...r).translate(...at); return fromThree(g); }
+export function eye(out, s, at, r, look, hue, rig) {
   const g = new THREE.SphereGeometry(1, 9, 7).scale(r * .62, r * .74, r * 1.15);
   g.applyMatrix4(new THREE.Matrix4().lookAt(new V(), new V(-s * look[2] * .2, 0, -1), new V(0, 1, 0))).translate(s * at[0], at[1], at[2]);
   const part = fromThree(g), d = new V(s * look[0], look[1], look[2]).normalize();
   // 中央為瞳孔
   out.add(part, (x, y, z) => { const n = new V(x - s * at[0], y - at[1], z - at[2]).normalize().dot(d); return n > .93 ? '#2a0504' : hue; }, [rig[0], rig[1], rig[2], -1]);
 }
-function ear(out, s, root, tip, wide, back, inside, rig) {
+export function ear(out, s, root, tip, wide, back, inside, rig) {
   const R = new V(s * root[0], root[1], root[2]), T = new V(s * tip[0], tip[1], tip[2]), up = T.clone().sub(R), side = new V(.75 * s, 0, -.45).normalize(), front = new V().crossVectors(side, up).normalize();
   if (front.z < 0) front.negate();
   const pos = [], index = [], n = 5, m = 4;
@@ -205,8 +168,9 @@ function ear(out, s, root, tip, wide, back, inside, rig) {
 }
 
 // detail 為 1 時為近看的形狀，小於 1 為遠看的形狀
+// kind 為 KINDS 的名稱，或形狀的資料（例如 beasts-boar.js 的 BOAR）
 export function beast(kind, random, detail = 1) {
-  const K = KINDS[kind], bones = K.bones(), out = bin();
+  const K = KINDS[kind] ?? kind, bones = K.bones(), out = bin();
   if (detail < 1) for (const b of bones) { b.ra = max(b.ra, .046); b.rb = max(b.rb, .044); }
   const f = field(bones), body = skin(f, K.lo, K.hi, K.cell / detail);
   const rig = (x, y, z) => {

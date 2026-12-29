@@ -1,6 +1,6 @@
 // 迷宮塔的材質：一個材質畫全部石材、窗、藤和符紋；另有火焰和地上的光。
 import * as THREE from 'three';
-import { noiseGLSL } from './houses-skin.js?v=9';
+import { noiseGLSL } from './houses-skin.js?v=10';
 import { CARVED, BLOCK, SLAB, GLASS, METAL, IVY, RUNE, STEP } from './labyrinth-tools.js?v=2';
 
 const f = v => v.toFixed(2);
@@ -27,6 +27,14 @@ export function towerSkin(kit, clock, fires, ledges, hall) {
           float wide=fabNoise(q*.045+face.xz*7.), mid=fabNoise(q*.21+9.), small=fabNoise(q*1.1+3.);
           diffuseColor.rgb*=.60+.46*wide+.24*mid+.10*small*tidy(px);
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,1.05,.86),smoothstep(.52,.8,fabNoise(q*.08+31.))*.55);
+          // 參道的泥漬沿石紋滲入，僅處理塔外低處的殘石。
+          if(surf==${SLAB}&&!room&&vAt.z>185.&&vAt.y<12.){
+            float silt=smoothstep(.35,.76,small*.52+mid*.31+fabNoise(q*9.)*.17);
+            float fault=abs(fabNoise(q*.85+small*.38)+.18*(fabNoise(q*5.)-.5)-.5);
+            float crack=(1.-smoothstep(.003,.009+px*.33,fault))*smoothstep(.54,.78,mid)*close;
+            diffuseColor.rgb*=mix(vec3(.74,.73,.69),vec3(.45,.385,.28),silt)*(1.-.54*crack);
+            relief-=.012*crack;
+          }
           if(surf==${BLOCK}){
             float course=${room_(1.62)}, row=floor(q.y/course), shift=fabHash(vec2(row,7.)), len=2.6+1.9*fabHash(vec2(row,3.));
             float along=q.x/len+shift*5., col=floor(along); vec2 u=vec2(fract(along)*len,fract(q.y/course)*course); float id=fabHash(vec2(col,row)+vec2(3.,9.));

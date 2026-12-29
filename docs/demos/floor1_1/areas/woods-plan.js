@@ -1,5 +1,5 @@
 // 樹林的位置。只有計算，不含模型。其他區可引用 trail(x, z) 避開林中小徑。座標為世界座標。
-import { NEPENTS, HERBS, CAST, STANDS } from '../play/cast.js?v=1';
+import { NEPENTS, HERBS, CAST, STANDS } from '../play/cast.js?v=4';
 import { along } from '../terrain.js?v=5';
 
 const { hypot, sin, cos, floor, max, min, PI } = Math;

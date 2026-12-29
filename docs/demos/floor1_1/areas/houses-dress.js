@@ -4,7 +4,7 @@ const { sin, cos, PI, atan2, min, max, floor, abs, round, hypot, sign } = Math;
 const TILES = [0xbc5e39, 0xa84a30, 0xc97a4c, 0x8f4a34, 0xb8704e, 0x9c6044, 0xc2653a, 0xa5563f];
 // 相鄰的房屋用不同的牆色
 const COATS = [0xfaf2e0, 0xf2d598, 0xf7e7c4, 0xe0a088, 0xfbf4e6, 0xeed49c, 0xf5e2bc, 0xecbda4, 0xfaeed6, 0xecc688, 0xf8ecd2, 0xf2cfb6, 0xf6eacc, 0xdf9f80];
-const STONES = [0xf4e8cd, 0xecdfc4, 0xe6ddca, 0xf2e8d2, 0xecdab8, 0xe2dbcb], BEAMS = [0xa9794c, 0x93653f, 0xb98c5e, 0x84583a, 0x9f8464, 0xa06c45];
+const STONES = [0xe9d9b6, 0xdfd0ae, 0xdecfb2, 0xe8d6b0, 0xdfca9f, 0xd6c8ab], BEAMS = [0x86684c, 0x755841, 0x8f7253, 0x6a513d, 0x7f6c55, 0x7b5c43];
 export const EAVE = .62, GABLE = .46, THICK = .13;
 // style 的記號
 export const TIMBER = 16, UNDER = 32, UPPER = 64;
@@ -32,7 +32,7 @@ export function restyle(house, i, w) {
   const front = near(main), q = k => hash(i, k);
   house.stone = STONES[floor(q(1) * 6)]; house.beam = BEAMS[floor(q(2) * 6)];
   house.opening = q(3) < .56 ? 'arch' : q(3) < .9 ? 'lintel' : '';
-  house.gate = q(4) < .55; house.corners = q(5) < .74; house.street = front !== null; house.fresh = i * .618 % 1 * 90 + 1;
+  house.gate = q(4) < .55; house.corners = q(5) < .74 || has(main.style, 2); house.street = front !== null; house.fresh = i * .618 % 1 * 90 + 1;
   if (front === null) return false;
   const [nx, nz] = outward(main, front), body = house.volumes.filter(v => !v.shed && !v.y0);
   function pitch(v, turnRidge) {
@@ -53,6 +53,12 @@ export function restyle(house, i, w) {
     if (house.hut) { w.drop(house.hut); house.volumes.splice(house.volumes.indexOf(house.hut), 1); house.hut = null; }
     if (!main.y0) for (const v of body) if (v !== main && !v.rise && min(v.w, v.d) > 3 && hash(i, 10 + v.seed) < .55) pitch(v, false);
   }
+  // 石砌底層由 masonry 分配。角石由牆面先畫底色，近處再加立體石塊
+  for (const v of house.volumes) if (!v.shed) {
+    const set = (bit, on) => { if (has(v.style, bit) !== on) v.style += on ? bit : -bit; };
+    set(2, house.corners);
+  }
+  house.rocky = has(main.style, 4) ? q(20) * .5 : main.floors > 1 ? .5 + q(20) * .5 : 9;
   if (!main.rise) return true;
   if (main.y0 || main.floors < 2 || main.fh < 2.45) return true;
   const face = [0, 1, 2, 3].reduce((a, f) => { const n = outward(main, f), m = outward(main, a); return n[0] * nx + n[1] * nz > m[0] * nx + m[1] * nz ? f : a; }, 0);
@@ -84,6 +90,25 @@ export function restyle(house, i, w) {
   return true;
 }
 
+// 臨街屋約四分之一有石砌底層，原本就砌石的優先。相連的石屋最多兩棟，街上才有暖色的灰泥相間
+export function masonry(owners) {
+  const street = owners.filter(o => o.street), wish = street.filter(o => o.rocky < 2).sort((a, b) => a.rocky - b.rocky), picked = [], want = round(street.length * .25);
+  const low = o => o.volumes.filter(v => !v.y0 && !v.shed), touch = (a, b) => {
+    if (hypot(a.x - b.x, a.z - b.z) > 34) return false;
+    const near = (v, w) => { for (let f = 0; f < 4; f++) for (const k of [-.5, -.25, 0, .25, .5]) { const [x, z] = wallAt(v, f, k * long(v, f)), p = x - w.x, q = z - w.z; if (abs(p * w.c + q * w.s) < w.w / 2 + 3.5 && abs(q * w.c - p * w.s) < w.d / 2 + 3.5) return true; } return false; };
+    return low(a).some(v => low(b).some(w => near(v, w) || near(w, v)));
+  };
+  for (const o of wish) {
+    if (picked.length >= want) break;
+    const beside = picked.filter(p => touch(o, p));
+    if (beside.length > 1 || beside.some(p => p.pair)) continue;
+    if (beside.length) { o.pair = beside[0]; beside[0].pair = o; }
+    picked.push(o);
+  }
+  const chosen = new Set(picked);
+  for (const o of street) for (const v of low(o)) { const on = chosen.has(o); if (has(v.style, 4) !== on) v.style += on ? 4 : -4; if (on && has(v.style, 8)) v.style -= 8; }
+}
+
 // 牆上的點是否被同一棟的凸出部分包住
 export const buried = (house, v, x, z, y) => house.volumes.some(o => o !== v && (o.bay || o.jetty !== undefined || v.bay) && y > o.y0 && y < o.y0 + o.h && abs((x - o.x) * o.c + (z - o.z) * o.s) < o.w / 2 && abs((z - o.z) * o.c - (x - o.x) * o.s) < o.d / 2);
 
@@ -101,11 +126,6 @@ export function trim(house, w, taken) {
       if (!free) return;
       const at = (u, out = 0) => wallAt(v, face, u, out), hits = (u, hw, y0, y1) => rects.some(q => abs(q[0] - u) < q[1] + hw && q[2] < y1 && q[3] > y0);
       const seen = (u, y) => { const [x, z] = at(u, .12); return !buried(house, v, x, z, y) && w.cover(x, z) < y; };
-      // 牆腳石
-      if (lowest && !stoneLow && (street || r() < .5)) {
-        const n = max(1, round((len + .1) / 1.3)), s = (len + .1) / n;
-        for (let k = 0; k < n; k++) { const u = (k + .5) * s - (len + .1) / 2; if (!hits(u, s * .42, 0, .4) && seen(u, .3)) add('footing', at(u), 0, turn, s / 1.3 * (r() < .5 ? -1 : 1) * 1, .72 + r() * .55, 1); }
-      }
       // 木架
       if (timber) for (let f = upper ? 0 : 1; f < v.floors; f++) {
         const y = v.y0 + f * v.fh, run = len - .24, n = max(2, floor(run / 1.25)), cell = run / n;
@@ -113,26 +133,18 @@ export function trim(house, w, taken) {
         const last = f === v.floors - 1; if (last && face < 2 && v.rise && clear(y + v.fh * .5)) add('sill', at(0), v.y0 + v.h - .07, turn, len + .12, .72, .8, beam);
         const posts = []; for (let k = 0; k <= n; k++) { const u = k * cell - run / 2; posts[k] = !hits(u, .1, f * v.fh + .1, (f + 1) * v.fh) && seen(u, y + 1); if (posts[k]) add('post', at(u), y + .1, turn, 1, v.fh - .08, 1, beam); }
         // 斜撐只放在兩根柱之間，由下樑接到上樑
-        for (let k = 0; k < n; k++) { const u = (k + .5) * cell - run / 2, end = k === 0 || k === n - 1; if (posts[k] && posts[k + 1] && (end || r() < .55) && !hits(u, cell * .42, f * v.fh + .2, (f + 1) * v.fh - .1)) add('brace', at(u), y + .17, turn, cell * (u < 0 ? 1 : -1), v.fh - .16, 1, beam); }
+        for (let k = 0; k < n; k++) { const u = (k + .5) * cell - run / 2, end = k === 0 || k === n - 1; if (posts[k] && posts[k + 1] && end && !hits(u, cell * .42, f * v.fh + .2, (f + 1) * v.fh - .1)) add('brace', at(u), y + .17, turn, cell * (u < 0 ? 1 : -1), v.fh - .16, 1, beam); }
       }
-      // 破口灰泥。放在門窗之間，每面約每 2.6 公尺一處
+      // 大片光牆要有來由：封起的舊窗，或地面層的爬藤。其餘留白
       if (street) for (let f = 0; f < v.floors; f++) {
-        if (f === 0 && stoneLow || timber && (f || upper)) continue;
-        const plain = f === 0 && lowest;
-        // 先放牆角和牆腳的大片剝落，再放牆中的小片
-        if (house.corners && !timber) for (const side of [1, -1]) if (r() < .5) {
-          const s = .75 + r() * .45, y = f * v.fh + (plain ? .55 + r() * .5 : .5 + r() * (v.fh - .9)), u = side * (len / 2 - .42 * s - .01), lo = side > 0 ? u - .78 * s : u - .42 * s, hi = side > 0 ? u + .42 * s : u + .78 * s;
-          if (y + .85 * s > v.h - .5 || hits((lo + hi) / 2, (hi - lo) / 2 + .1, y - .8 * s, y + .8 * s) || !seen(u, v.y0 + y)) continue;
+        if (timber && (f || upper) || v.bay) continue;
+        const y0 = f * v.fh, row = rects.filter(q => q[2] < y0 + 2 && q[3] > y0 + .7).sort((a, b) => a[0] - b[0]), corner = house.corners ? .62 : .2; let edge = -len / 2 + corner, blind = 0;
+        for (const q of [...row, [len / 2 - corner, 0]]) {
+          const gap = q[0] - q[1] - edge, u = edge + gap / 2, y = v.y0 + y0; edge = max(edge, q[0] + q[1]);
+          if (gap < 1.75 || blind || !seen(u, y + 1) || !seen(u - .6, y + 1) || !seen(u + .6, y + 1)) continue;
+          if (!f && lowest && gap > 2.2 && r() < .34) { add('ivy', at(u), 0, turn, .8 + r() * .5, min(1.1, v.h / 5)); rects.push([u, .9, 0, 2.4]); }
+          else if (r() < (gap > 3 ? 1 : f ? .6 : .8)) { const s = min(1.12, v.fh / 2.75), two = gap > 4.4; for (const w of two ? [u - gap * .22, u + gap * .22] : [u]) { add('niche', at(w), y + .74 * s, turn, s, s, 1, house.stone, v.wall); rects.push([w, .8, y0 + .4, y0 + 2.4]); } blind++; }
         }
-        if (plain) for (let k = 0; k < max(1, round(len / 4)); k++) if (r() < .7) for (let go = 0; go < 4; go++) {
-          const s = .7 + r() * .5, u = (r() - .5) * (len - 2.6 * s), top = .62 * (s * .9) + .32;
-          if (len < 2.9 * s || hits(u, 1.36 * s, 0, top) || !seen(u, .5)) continue;
-          break;
-        }
-        // 牆中的剝落由牆面著色器按雜點畫出。地面層仍有闊落光牆時，間中加一株爬藤
-        if (!plain) continue;
-        const row = rects.filter(q => q[2] < 2.2).sort((a, b) => a[0] - b[0]); let edge = -len / 2;
-        for (const q of [...row, [len / 2, 0]]) { const gap = q[0] - q[1] - edge, u = edge + gap / 2; if (gap > 2.4 && r() < .4 && seen(u, 1)) { add('ivy', at(u), 0, turn, .8 + r() * .5, min(1.1, v.h / 5)); rects.push([u, .9, 0, 2.4]); } edge = max(edge, q[0] + q[1]); }
       }
       // 托架和外挑的邊木
       if (v.over && v.overFace === face) {

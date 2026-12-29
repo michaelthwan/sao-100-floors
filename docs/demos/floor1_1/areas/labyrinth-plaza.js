@@ -17,12 +17,41 @@ export function way(kit, from, to, step) {
 
 export function plaza(m, kit) {
   const g = (x, z) => kit.height(x + CX, z + CZ), r = m.random, solids = [], fires = [];
+  // 參道殘石：四邊收口，缺角與磨圓程度由位置決定。底座埋進土裡。
+  function flag(x, y, z, w, h, d, hex, more) {
+    const a = w / 2, b = d / 2, wear = .035 + .035 * sin(x * 7 + z) ** 2;
+    // 營地周圍的舊石板。打掉一角，保留斷面和受光的斜邊。
+    if (w > 2 && hypot(x - CAMP.x, z - CAMP.z) < 21) {
+      const cut = .14 + .56 * sin(x * 19 + z * 3) ** 4, sx = cos(x * 4 + z) > 0 ? 1 : -1, sz = sin(z * 9) > 0 ? 1 : -1;
+      const layer = (k, y) => {
+        const u = a - k, v = b - k;
+        const row = [[-u, -v + cut], [-u, v], [u, v], [u, -v], [-u + cut * .68, -v]];
+        if (sx !== sz) row.reverse();
+        return row.map(([xx, zz]) => [xx * sx, y, zz * sz]);
+      };
+      const top = layer(wear, h / 2), rim = layer(0, h / 2 - wear), foot = layer(0, -h / 2);
+      const faces = [[top[0], top[1], top[2], top[3]], [top[0], top[3], top[4]]];
+      for (let i = 0; i < 5; i++) {
+        const j = (i + 1) % 5;
+        faces.push([top[i], rim[i], rim[j], top[j]], [rim[i], foot[i], foot[j], rim[j]]);
+      }
+      m.faces(faces, hex, { ...more, x, y, z }); return;
+    }
+    const ring = (k, t) => [[-a + k, t, -b + k], [-a + k, t, b - k], [a - k, t, b - k], [a - k, t, -b + k]];
+    const top = ring(wear, h / 2), rim = ring(0, h / 2 - wear * .7), foot = ring(0, -h / 2), faces = [top];
+    top[0][0] += wear * 1.6; top[2][2] -= wear * .8;
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      faces.push([top[i], rim[i], rim[j], top[j]], [rim[i], foot[i], foot[j], rim[j]]);
+    }
+    m.faces(faces, hex, { ...more, x, y, z });
+  }
   // 石板：越遠越零落，草由縫中長出
   for (let z = 187.2, row = 0; z < 240; z += 2.3, row++) for (let x = -34 + (row % 2) * 1.3; x < 34; x += 2.7) {
     const d = hypot(x, z - RING.z) / 35, path = max(0, 1 - abs(x - (z - 186) * .42) / 5), lost = d > 1 ? 1 : .05 + .75 * d * d - path * .5;
     if (r() < lost || hypot(x - CAMP.x, z - CAMP.z) < 6) continue;
-    const y = max(g(x - 1.2, z - 1), g(x + 1.2, z + 1), g(x, z)) + m.spread(.05, .09), tilt = d > .55 ? .028 : .008;
-    m.box(x + m.spread(-.05, .05), y - .25, z, 2.62 - r() * .12, .5, 2.2 - r() * .1, r() < .25 ? TONE.warm : r() < .3 ? TONE.dark : TONE.pale, { surf:SLAB, tone:.28, rx:m.spread(-tilt, tilt), rz:m.spread(-tilt, tilt), ry:m.spread(-.03, .03) });
+    const y = g(x, z) + m.spread(.035, .062), tilt = d > .55 ? .013 : .006;
+    flag(x + m.spread(-.025, .025), y - .25, z, 2.57 - r() * .12, .5, 2.16 - r() * .1, r() < .25 ? TONE.warm : r() < .3 ? TONE.dark : TONE.pale, { surf:SLAB, tone:.28, rx:m.spread(-tilt, tilt), rz:m.spread(-tilt, tilt), ry:m.spread(-.03, .03) });
   }
   // 弧形柱列，由角塔兩側伸出，留出南面的入口
   for (const s of [1, -1]) for (let i = 0; i < 8; i++) {
@@ -36,8 +65,8 @@ export function plaza(m, kit) {
   }
   // 參道：路面殘石、路緣、成對的石柱火盆
   for (const p of way(kit, 92, 236, 2.4)) for (const s of [1, -1]) {
-    const e = 3.9 + r() * .3, x = p.x + p.dz * s * e, z = p.z - p.dx * s * e; if (r() < .72) m.box(x, g(x, z) + .05, z, .55, .55, 2.1 * m.spread(.7, 1), TONE.dark, { surf:SLAB, ry:atan2(p.dx, p.dz), rz:m.spread(-.08, .08), tone:.3 });
-    for (let i = 0; i < 2; i++) if (r() < .5 - (p.s - 92) / 420) { const o = s * (i * 1.8 + .9 + r() * .3), u = p.x + p.dz * o, v = p.z - p.dx * o; m.box(u, g(u, v) - .16, v, 1.6, .5, 1.9, r() < .3 ? TONE.warm : TONE.pale, { surf:SLAB, ry:atan2(p.dx, p.dz) + m.spread(-.06, .06), tone:.25 }); }
+    const e = 3.9 + r() * .3, x = p.x + p.dz * s * e, z = p.z - p.dx * s * e; if (r() < .72) flag(x, g(x, z) - .115, z, .55, .55, 2.1 * m.spread(.7, 1), TONE.dark, { surf:SLAB, ry:atan2(p.dx, p.dz), rz:m.spread(-.08, .08), tone:.3 });
+    for (let i = 0; i < 2; i++) if (r() < .5 - (p.s - 92) / 420) { const o = s * (i * 1.8 + .9 + r() * .3), u = p.x + p.dz * o, v = p.z - p.dx * o; flag(u, g(u, v) - .195, v, 1.6, .5, 1.9, r() < .3 ? TONE.warm : TONE.pale, { surf:SLAB, ry:atan2(p.dx, p.dz) + m.spread(-.06, .06), tone:.25 }); }
   }
   for (const [i, p] of way(kit, 98, 230, 26).entries()) for (const s of [1, -1]) {
     const x = p.x + p.dz * s * 6.4, z = p.z - p.dx * s * 6.4, y = g(x, z), broken = (i * 2 + (s > 0 ? 1 : 0)) % 5 === 3;
@@ -69,6 +98,18 @@ export function camp(kit) {
     for (const x of [-.7, -.2, .35]) { p.log('#a98a60', [x, 0, .45], [x + .06, 2.5, -.22], .024); p.turned('#aab4bc', [[.02, 0], [.07, .12], [0, .42]], 5, x + .06, 2.48, -.21); }
     for (const [x, hex] of [[-.55, '#3f6fa8'], [.75, '#a8483a']]) p.turned(hex, [[.5, 0], [.44, .06], [.14, .1], [.12, .17], [0, .19]], 14, x, .52, .42, { rx:PI / 2 - .3 });
   }, 1.1, [2.4, .5, 1.3]);
+  // 帳外石縫較深。草根順著接縫生長，營火和營地中央保留踩出的空地。
+  for (let row = 8; row <= 20; row++) for (let i = 3; i < 11; i++) {
+    const x = -34 + (row % 2) * 1.3 + i * 2.7, z = 187.2 + row * 2.3 + 1.15;
+    const r = hypot(x - CAMP.x, z - CAMP.z);
+    if (r < 6.3 || r > 20 || p.random() < .46) continue;
+    const length = p.spread(.34, 1.1);
+    for (let k = 0; k < 5; k++) {
+      const u = x + p.spread(-length, length), v = z + p.spread(-.07, .07), y = g(u, v), h = p.spread(.08, .235);
+      p.leaves(k % 2 ? '#42542a' : '#736a37', u, y + .028, v, .07, .02, .04, 6, h, [0, 1, 0], { up:.1 });
+      if (!k && length > .7) p.rock('#8d8874', u, y, v, .32, .19, .21);
+    }
+  }
   return { geometry:p.finish(), solids };
 }
 export { cos, min, METAL };

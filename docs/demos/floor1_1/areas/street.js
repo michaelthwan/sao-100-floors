@@ -56,8 +56,11 @@ function buildGround(kit, paths, panel) {
   // ---- 北段
   const n0 = -R + 12, bands = [];
   for (let i = 0; i < 7; i++) { const z = -R + 16 + i * panel; bands.push(z, z + panel - 4); mirrored(4.3, 8.45, z, z + panel - 4); }
-  field(3.45, n0, poolN, bands, .5);
-  both(trim, 3.45, 3.9, n0, poolN); gutter(3.9, 4.3, n0, poolN);
+  // 守衛前整幅通鋪到第一個樹壇，排水溝從壇邊開始。橫帶不切斷門檻石。
+  const apron = bands.shift();
+  flat(paving, -4.3, 4.3, n0, apron);
+  field(3.45, apron, poolN, bands, .5);
+  both(trim, 3.45, 3.9, apron, poolN); gutter(3.9, 4.3, apron, poolN);
   for (let i = 0; i <= 7; i++) both(paving, 4.3, 8.45, i ? -R + 16 + i * panel - 4 : n0, i < 7 ? -R + 16 + i * panel : poolN);
   both(paving, 8.45, 10, n0, poolN);
   // ---- 南段

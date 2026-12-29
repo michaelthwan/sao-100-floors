@@ -1,8 +1,8 @@
 // 房屋的材質。每塊的位置、尺寸、門窗和顏色都放在資料貼圖，頂點著色器按編號讀取。
 import * as THREE from 'three';
-import { COLS, MARGIN } from './houses-plan.js?v=7';
+import { COLS, MARGIN } from './houses-plan.js?v=8';
 
-import { CHUNK } from './houses-shapes.js?v=7';
+import { CHUNK } from './houses-shapes.js?v=8';
 
 const WIDE = 1024;
 export function table(count, texels, write) {
@@ -12,10 +12,10 @@ export function table(count, texels, write) {
   map.needsUpdate = true;
   return map;
 }
-export const volumeTable = volumes => table(volumes.length, 7, i => {
+export const volumeTable = volumes => table(volumes.length, 8, i => {
   const v = volumes[i];
-  if (v.inn) return new Array(28).fill(0);
-  return [v.x, v.z, v.c, v.s, v.w, v.h, v.d, v.y0, v.rise, v.floors, v.cols[0], v.cols[1], ...v.mask, v.ww, v.wh, v.sill, v.fh, v.wall, v.roof, v.house.shutter, v.style + v.seed * .98, ...v.lit];
+  if (v.inn) return new Array(32).fill(0);
+  return [v.x, v.z, v.c, v.s, v.w, v.h, v.d, v.y0, v.rise, v.floors, v.cols[0], v.cols[1], ...v.mask, v.ww, v.wh, v.sill, v.fh, v.wall, v.roof, v.house.shutter, v.style + v.seed * .98, ...v.lit, v.house.stone, 0, 0, 0];
 });
 // 第三格的後兩項：可見距離、燈火亮度
 export const partTable = (parts, reach) => table(parts.length, 3, i => {
@@ -58,6 +58,26 @@ const noise = `
   }
 `;
 export const noiseGLSL = noise;
+// 牆石、牆腳石、角石和窗門石共用同一套石色，近看才像同一批石料
+const STONY = `
+  uniform sampler2D uStone;
+  vec3 stony(vec3 tint,vec2 q,float fine,out float h){
+    vec3 k=min(texture2D(uStone,q*.36).rgb/vec3(.105,.081,.056),vec3(1.5)); float a=fabNoise(q*2.3)*.6+fabNoise(q*4.9)*.4, b=fabNoise(q*9.)*.6+fabNoise(q*19.)*.4;
+    vec3 c=tint*(.60+.42*a+.26*b)*mix(vec3(1.),k,.55)*mix(vec3(.95,.97,1.01),vec3(1.05,1.,.93),smoothstep(.3,.7,fabNoise(q*1.1+3.)));
+    c=mix(c,c*vec3(1.05,.93,.80),smoothstep(.48,.7,fabNoise(q*2.6+8.))*.40);
+    c=mix(c,vec3(dot(c,vec3(.34)))*vec3(1.05,.98,.84)*.84,smoothstep(.50,.76,fabNoise(q*3.1+17.))*.22);
+    h=(.018*a+.006*b)*fine; return mix(tint*.80,c,.35+.65*fine);
+  }
+  // 砌石。每行高低、每塊長短都不同。回傳石縫（0 為縫），slope 為圓邊的斜率，id 為每塊的編號
+  float ashlar(vec2 p,float px,out vec2 slope,out float id){
+    float y=p.y*2.78+.22*sin(p.y*2.1+1.), row=floor(y), f=fract(y), x=p.x*1.55+fabHash(vec2(row,3.))*9., i=floor(x), a=i+(fabHash(vec2(i,row))-.5)*.56, b;
+    if(x<a){ b=a; i-=1.; a=i+(fabHash(vec2(i,row))-.5)*.56; } else { b=i+1.+(fabHash(vec2(i+1.,row))-.5)*.56; if(x>b){ a=b; i+=1.; b=i+1.+(fabHash(vec2(i+1.,row))-.5)*.56; } }
+    vec2 lo=vec2((x-a)*.645,f*.36), hi=vec2((b-x)*.645,(1.-f)*.36), d=min(lo,hi)+(fabNoise(p*8.)-.5)*vec2(.026)+(fabNoise(p*23.)-.5)*.010;
+    id=fabHash(vec2(i+.5,row+.5)); vec2 e=clamp(1.-d/.052,0.,1.);
+    slope=e*e*mix(vec2(-1.),vec2(1.),step(lo,hi))*1.15*(1.-smoothstep(.012,.05,px));
+    return mix(smoothstep(.001,.013+px,min(d.x,d.y)),.86,smoothstep(.02,.09,px));
+  }
+`;
 
 // 展開一個體塊。turned 把局部向量轉到城鎮座標。
 const grow = `
@@ -84,7 +104,7 @@ const bodyPlace = `${grow}
 
 export function bodyDepth(map) {
   const m = new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking });
-  m.onBeforeCompile = s => patch(s, map, 7, bodyHead, '', bodyPlace);
+  m.onBeforeCompile = s => patch(s, map, 8, bodyHead, '', bodyPlace);
   m.customProgramCacheKey = () => 'house-body-depth';
   return m;
 }
@@ -92,25 +112,26 @@ export function bodyDepth(map) {
 // holes 為真時門窗處挖空，由窗和門的零件補上；否則直接畫出門窗。
 export function bodySkin(map, holes, limestone, high, lamp) {
   const m = new THREE.MeshStandardMaterial({ color:'#ffffff', roughness:.92 });
-  m.customProgramCacheKey = () => 'house-body2-' + (holes ? 'near' : 'far');
+  m.customProgramCacheKey = () => 'house-body3-' + (holes ? 'near' : 'far');
   m.onBeforeCompile = s => {
-    s.uniforms.hewnMap = { value:limestone }; s.uniforms.uHigh = high; s.uniforms.uLamp = lamp;
-    patch(s, map, 7, bodyHead + `
+    s.uniforms.uStone = { value:limestone }; s.uniforms.uHigh = high; s.uniforms.uLamp = lamp;
+    patch(s, map, 8, bodyHead + `
       varying vec4 vAt; varying vec3 vSpot; flat varying float vSideU;
-      flat varying vec4 vFace, vHole, vSize; flat varying vec3 vWall, vRoof, vShut; flat varying vec2 vLook; flat varying float vLit;`,
+      flat varying vec4 vFace, vHole, vSize; flat varying vec3 vWall, vRoof, vShut, vStone; flat varying vec2 vLook; flat varying float vLit;`,
     growNormal, bodyPlace + `
       vec4 t3=cellAt(3), t4=cellAt(4), t5=cellAt(5);
       vAt=vec4(own,aTag.y); vSpot=transformed; vSize=vec4(size,t2.x); vHole=t4;
-      vSideU=step(.5,abs(normal.x)); bool deep=abs(normal.x)>.5;
+      vSideU=step(.5,abs(normal.x))*(normal.x<0.?2.:1.)-step(.5,-normal.z)*.25; bool deep=abs(normal.x)>.5;
       // 面的門窗記號、欄數、樓層、面長
       vFace=vec4(deep?(normal.x>0.?t3.z:t3.w):(normal.z>0.?t3.x:t3.y), deep?t2.w:t2.z, t2.y, deep?size.z:size.x);
       vec4 t6=cellAt(6); vLit=deep?(normal.x>0.?t6.z:t6.w):(normal.z>0.?t6.x:t6.y);
-      vWall=unpackTint(t5.x); vRoof=unpackTint(t5.y); vShut=unpackTint(t5.z); vLook=vec2(floor(t5.w),fract(t5.w));`);
+      vWall=unpackTint(t5.x); vRoof=unpackTint(t5.y); vShut=unpackTint(t5.z); vStone=unpackTint(cellAt(7).x); vLook=vec2(floor(t5.w),fract(t5.w));`);
     s.fragmentShader = `
       varying vec4 vAt; varying vec3 vSpot; flat varying float vSideU;
-      flat varying vec4 vFace, vHole, vSize; flat varying vec3 vWall, vRoof, vShut; flat varying vec2 vLook; flat varying float vLit;
-      uniform sampler2D hewnMap; uniform float uHigh, uDetail, uLamp;
+      flat varying vec4 vFace, vHole, vSize; flat varying vec3 vWall, vRoof, vShut, vStone; flat varying vec2 vLook; flat varying float vLit;
+       uniform float uHigh, uDetail, uLamp;
       ${noise}
+${STONY}
       float has(float bits,float k){ return mod(floor(bits/exp2(k)+.0001),2.); }
       float span(float a,float b,float x,float px){ return clamp((x-a)/px+.5,0.,1.)*clamp((b-x)/px+.5,0.,1.); }
       ` + s.fragmentShader.replace('#include <map_fragment>', `
@@ -126,15 +147,19 @@ export function bodySkin(map, holes, limestone, high, lamp) {
           tone*=.93+.09*broad+.07*(grain-.4)*close;
           tone*=.93+.07*smoothstep(.15,.6,fabNoise(vec2(wallAt.x*2.3,wallAt.y*.22)));
           relief=.010*grain*close;
-          float fh=vHole.w, story=floor(v/fh), stoneLow=mod(floor(vLook.x/4.),2.)*step(v,fh-.06)*step(part==3?1.:0.,.5);
+          float fh=vHole.w, story=floor(v/fh), stoneLow=mod(floor(vLook.x/4.),2.)*step(v,fh-.06+.2*mod(floor(vLook.x/32.),2.)+.07*mod(floor(vLook.x/16.),2.))*step(part==3?1.:0.,.5);
           // 剝落的灰泥、石砌底層和轉角石
           // 有木架的樓層不露石。破口邊緣參差，灰泥有厚度
           float framed=mod(floor(vLook.x/16.),2.)*step(.5,step(fh,v)+step(63.9,vLook.x));
           // 三層雜點各轉一個角度，看不出方格。寬度按螢幕像素計，遠近都是平滑的圓邊
           vec2 slant=mat2(.80,.60,-.60,.80)*wallAt, askew=mat2(.47,-.88,.88,.47)*wallAt;
           float ragged=.80*fabNoise(slant*vec2(.62,.74)+vLook.y*50.)+.22*fabNoise(askew*2.3+7.)+.055*fabNoise(slant*6.1+3.), rim=max(fwidth(ragged),.0008);
-          float bare=clamp((ragged-.755)/rim+.5,0.,1.)*step(.22,vLook.y)*(1.-far)*(1.-framed);
-          float plinth=part==7?1.:part==0&&far>0.?far*step(v+vSpot.y-vAt.y,.42):0.;
+          float up=v+vSpot.y-vAt.y;
+          // 五棟中約一棟失修：由牆腳和轉角剝起，越近邊越多，牆中間保持完整
+          float worn=step(.80,fract(vLook.y*7.13)), side0=vFace.w*.5-abs(u);
+          float foot=(1.-smoothstep(.45,1.9,up+.9*(fabNoise(vec2(wallAt.x*.7,vLook.y*40.))-.5))), nook=(1.-smoothstep(.35,1.5,side0))*(1.-smoothstep(1.6,4.6,up));
+          ragged+=worn*(.31*max(foot,nook)-.10)-(1.-worn)*(.22*smoothstep(.7,2.2,up)+.05)-.16*worn*smoothstep(1.6,4.6,up); float bare=clamp((ragged-.755)/rim+.5,0.,1.)*step(.22,vLook.y)*(1.-far)*(1.-framed);
+          float plinth=part==7?1.:part==0&&far>0.?far*step(v+vSpot.y-vAt.y,.52):0.;
           // 下層刷上較深的同色，或上層露出木構
           float lower=mod(floor(vLook.x/8.),2.)*step(v,fh);
           tone*=mix(vec3(1.),vec3(.74,.64,.52),lower);
@@ -146,17 +171,20 @@ export function bodySkin(map, holes, limestone, high, lamp) {
           }
           float stone=max(max(stoneLow,bare),plinth);
           if(stone>.01){
-            vec2 q=wallAt/vec2(3.1,3.3);
-            vec3 rock=texture2D(hewnMap,q).rgb/vec3(.63,.58,.52);
-            float level=dot(rock,vec3(.3,.6,.1));
-            tone=mix(tone,mix(vec3(.80,.68,.49),vec3(.36,.31,.25)*(.8+.5*fract(vLook.y*13.)),plinth)*mix(1.,pow(max(level,.1),1.25),1.-far*.7),stone);
-            tone*=mix(1.,mix(.42,1.,smoothstep(.75,.80,ragged)),bare*close*(1.-stoneLow)); relief=mix(relief,-.020*close,max(max(stoneLow,plinth),bare*smoothstep(.75,.79,ragged))); if(far<1.) carve=hewnSlope(hewnMap,q)*.012*(1.-far)*stone;
+            vec2 lean; float id, grit, joint=ashlar(vec2(wallAt.x,up),max(pu,pv),lean,id);
+            vec3 rock=stony(vStone*(.76+.40*id)*mix(vec3(1.09,1.,.86),vec3(1.,1.,.97),fract(id*7.3)),wallAt+id*5.,close,grit);
+            rock*=mix(.34,1.,joint)*mix(1.,.86,plinth);
+            tone=mix(tone,rock,stone);
+            // 灰泥有厚度，斷口下緣有影
+            tone*=mix(1.,mix(.42,1.,smoothstep(.75,.80,ragged)),bare*close*(1.-stoneLow)); relief=mix(relief,grit-.020*close,max(max(stoneLow,plinth),bare*smoothstep(.75,.79,ragged)));
+            if(far<1.) carve=vec2(dot(lean,dFdx(wallAt)),dot(lean,dFdy(wallAt)))*(1.-far)*stone;
           }
-          if(mod(floor(vLook.x/2.),2.)>.5&&part==0){
-            float row=floor(v/.36), side=vFace.w*.5-abs(u), reach=.34+.17*mod(row+step(.5,vSideU),2.);
-            float q=clamp((reach-side)/pu+.5,0.,1.)*(1.-stoneLow), seam=smoothstep(.0,.03+pv,min(fract(v/.36),1.-fract(v/.36))*.36);
-            tone=mix(tone,vec3(.66,.58,.46)*(.9+.2*fabHash(vec2(row,vLook.y*9.)))*mix(1.,.62+.38*seam,1.-far),q);
-            relief+=q*.022*seam*close;
+          // 角石的底色，和近景的立體角石同樣長短，走近時不會變樣
+          if(mod(floor(vLook.x/2.),2.)>.5&&part==0&&!(mod(floor(vLook.x/16.),2.)>.5&&(v>fh||vLook.x>63.9))){
+            float row=floor(mod(v,fh)/fh*6.), side=vFace.w*.5-abs(u), first=step(0.,vSideU>.5?(vSideU>1.5?u:-u):(vSideU<-.1?-u:u)), reach=mix(.46,.60,abs(mod(row,2.)-first));
+            float q=clamp((reach-side)/pu+.5,0.,1.), edge=fract(mod(v,fh)/fh*6.), seam=smoothstep(0.,.03+pv,min(edge,1.-edge)*fh/6.);
+            float grit; vec3 rock=stony(vStone*(.86+.22*fabHash(vec2(row,first+vLook.y*9.))),wallAt,close,grit);
+            tone=mix(tone,rock*mix(.45+.55*seam,.92,smoothstep(.02,.09,pv)),q); stone=max(stone,q);
           }
           // 灰泥：大片的赭色舊漬、由上而下的雨痕
           float old=smoothstep(.42,.80,fabNoise(wallAt*.34+vLook.y*70.))*(1.-stone);
@@ -176,7 +204,7 @@ export function bodySkin(map, holes, limestone, high, lamp) {
           float top=vSize.y-v+(part==3||vSideU>.5?vSize.w*(1.-abs(vAt.z)/(vSize.z*.5)):0.), under=mod(floor(vLook.x/32.),2.);
           tone*=mix(1.,vSize.w>0.||under>.5?mix(.50,1.,smoothstep(-.05,1.15,top)):mix(.74,1.,smoothstep(.45,1.0,top)),1.-far*.6);
           tone*=.80+.20*smoothstep(-.1,.7,v+vSpot.y-vAt.y);
-          if(part==0){
+          if(part==0||part==7){
             float run=vFace.w-${MARGIN.toFixed(2)}, wide=run/vFace.y, slot=clamp(floor((u+run*.5)/wide),0.,vFace.y-1.);
             float du=u-((slot+.5)*wide-run*.5), dv=v-story*fh, bits=mod(vFace.x,262144.), door=floor(vFace.x/262144.)-1.;
             float hit=story>=0.&&story<vFace.z?has(bits,story*${COLS}.+slot):0.;
@@ -185,7 +213,7 @@ export function bodySkin(map, holes, limestone, high, lamp) {
             bool entry=door==slot&&story==0.;
             if(entry){ hit=1.; hw=.55; y0=-.3; y1=min(2.15,fh-.22); }
             ${holes ? `if(hit>.5){
-              if(abs(du)<hw&&dv>y0&&dv<y1) discard;
+              if(part==7&&!entry) hw=-9.; if(abs(du)<hw&&dv>y0&&dv<y1) discard;
               // 窗邊的暗部，夜裡則染上窗光
               float q=length(vec2(max(abs(du)-hw,0.),max(max(dv-y1,y0-dv),0.)));
               tone*=1.-.34*exp(-q*7.)*(1.-far);
@@ -249,7 +277,7 @@ export function bodySkin(map, holes, limestone, high, lamp) {
 const partHead = `
   uniform vec3 uEye; uniform float uCloth, uDetail;
   #ifdef POOLED
-    uniform highp sampler2D uShapes; varying vec2 vGlow; varying vec3 vRay;
+    uniform highp sampler2D uShapes; varying vec2 vGlow; varying vec3 vRay; flat varying float vSwap;
     // 左右反轉的零件要倒過頂點次序，正面才會仍然向外
     vec4 shapeAt(int k){ int c=gl_VertexID%3, id=cellAt(1).x<0.?gl_VertexID-c+(3-c)%3:gl_VertexID, i=(int(aId&4095u)*${CHUNK}+id)*2+k; return texelFetch(uShapes,ivec2(i%${WIDE},i/${WIDE}),0); }
   #else
@@ -299,15 +327,10 @@ const MATTER = `
           diffuseColor.rgb=room; mirror=sky*day*(.10+.62*pow(1.-abs(d.z),3.))*(.55+.9*(tilt+.5));
         }
         if(vGloss<-.5){
-          int matter=int(.5-vGloss); vec3 side=vFlat; float fine=1.-smoothstep(9.,34.,length(vViewPosition)/uDetail);
-          vec2 q=side.z>max(side.x,side.y)?vOwn.xy:side.x>side.y?vOwn.zy:vOwn.xz; q+=vGlow.y*vec2(7.3,3.1);
-          if(matter==1){
-            // 與店鋪的石面相同：大塊的色斑和鑿痕為主，貼圖只帶少許色差，不用來求凹凸
-            vec3 k=min(texture2D(uStone,q*.36).rgb/vec3(.105,.081,.056),vec3(1.5)); float a=fabNoise(q*2.3)*.6+fabNoise(q*4.9)*.4, b=fabNoise(q*9.)*.6+fabNoise(q*19.)*.4;
-            vec3 c=diffuseColor.rgb*(.62+.44*a+.22*b)*mix(vec3(1.),k,.5)*mix(vec3(.93,.96,1.02),vec3(1.08,1.,.89),smoothstep(.3,.7,fabNoise(q*1.1+3.)));
-            c=mix(c,c*vec3(1.10,.92,.72),smoothstep(.48,.7,fabNoise(q*2.6+8.))*.45);
-            diffuseColor.rgb=mix(diffuseColor.rgb*.86,c,.35+.65*fine);
-            bump=(.020*a+.005*b)*fine;
+          int matter=int(.5-vGloss); float fine=1.-smoothstep(9.,34.,length(vViewPosition)/uDetail);
+          // 各面用同一條連續的算式取紋，倒角轉面時才不會斷成虛線
+          vec2 q=vOwn.xy+vOwn.z*vec2(.71,.53)+vGlow.y*vec2(7.3,3.1);
+          if(matter==1){ float grit; diffuseColor.rgb=stony(diffuseColor.rgb,q,fine,grit); bump=grit;
           } else if(matter<4){
             vec2 w=matter==2?q:q.yx; float g=fabNoise(w*vec2(26.,1.3))*.6+fabNoise(w*vec2(80.,4.))*.4, crack=smoothstep(.68,.76,fabNoise(w*vec2(22.,.9)+9.)), worn=smoothstep(.50,.78,fabNoise(w*vec2(7.,1.6)+4.));
             diffuseColor.rgb*=mix(1.,(.62+.76*g)*(1.-.58*crack),fine);
@@ -332,17 +355,19 @@ export function partSkin(map, shared, leafy) {
     link(s);
     patch(s, map, 3, partHead + 'varying vec3 vTint, vSpot; varying float vGloss;\n#ifdef POOLED\nvarying vec3 vOwn, vFlat;\n#endif\n', partNormal, partPlace + `
       #ifdef POOLED
-        vec3 facingOwn; vec4 look=shapeAt(1); vec3 tint=unpackTint(look.x), mark=look.yzw; { float w=shapeAt(0).w; facingOwn=abs(vec3(floor(w/65536.),floor(mod(w,65536.)/256.),mod(w,256.))/127.5-1.); }
+        vec3 facingOwn; vec4 look=shapeAt(1); vec3 tint=unpackTint(look.x), mark=look.yzw;
+        // 換級的零件：mark.x 另記換級距離，正為近形，負為遠形。兩形在三公尺內逐點交替
+        { float code=floor(mark.x/4.); mark.x-=4.*code; float at=floor(code/2.), t=smoothstep(at-3.,at,distance(p0.xyz,uEye)/uDetail); vSwap=code<.5?0.:mod(code,2.)>.5?-1.-t:1.+t; } { float w=shapeAt(0).w; facingOwn=abs(vec3(floor(w/65536.),floor(mod(w,65536.)/256.),mod(w,256.))/127.5-1.); }
         vGlow=vec2(mark.z*max(p2.w,0.),p1.w); vOwn=own; vFlat=facingOwn; { vec3 d=transformed-uEye; vRay=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs); }
       #else
         vec3 tint=aTint, mark=aMark;
       #endif
       vTint=tint*(mark.x>1.5?unpackTint(p2.y):mark.x>.5?unpackTint(p2.x):vec3(1.))*(mark.x>1.5&&mark.y>=0.&&mark.y<.07?1.06:mark.y<-1.5&&mark.y>-3.5?.72+.42*fract(p1.w*7.3):.94+.12*p1.w); vGloss=mark.y; vSpot=transformed;`);
-    s.fragmentShader = 'uniform float uDetail, uLamp; varying vec3 vTint, vSpot; varying float vGloss;\n#ifdef LEAFY\nvarying vec2 vLeaf; uniform sampler2D uLeaf; uniform vec3 uEye;\n#else\nvarying vec2 vGlow; varying vec3 vOwn, vFlat, vRay; uniform sampler2D uStone;\n#endif\n' + noise + s.fragmentShader
+    s.fragmentShader = 'uniform float uDetail, uLamp; varying vec3 vTint, vSpot; varying float vGloss;\n#ifdef LEAFY\nvarying vec2 vLeaf; uniform sampler2D uLeaf; uniform vec3 uEye;\n#else\nvarying vec2 vGlow; varying vec3 vOwn, vFlat, vRay; flat varying float vSwap;\n#endif\n' + noise + (leafy ? '' : STONY) + s.fragmentShader
       .replace('#include <map_fragment>', `
         float close=1.-smoothstep(14.,46.,length(vViewPosition)/uDetail);
         diffuseColor.rgb=vTint*(1.+(fabNoise(vec2(vSpot.x+vSpot.z,vSpot.y*.35)*17.)-.5)*.22*close*(1.-max(vGloss,0.)));
-        ${leafy ? '' : MATTER}
+        ${leafy ? '' : `if(vSwap!=0.){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))), t=abs(vSwap)-1.; if(vSwap>0.?grain<t:grain>=t) discard; }` + MATTER}
         #ifdef LEAFY
         { vec4 leaf=texture2D(uLeaf,vLeaf);
           // 側對鏡頭的葉片會縮成長刺，所以越側越稀疏

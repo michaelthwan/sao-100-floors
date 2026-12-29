@@ -1,6 +1,6 @@
 // 湖和河的水面，一次繪製。近岸透明，湖心較深；岸邊有柔和的泡沫，河心有順流的亮紋。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=3';
+import { useGround } from './terrain-colour.js?v=4';
 import { LEVEL } from './water-plan.js?v=2';
 
 const { hypot, min, max, cos, sin, PI, round } = Math;

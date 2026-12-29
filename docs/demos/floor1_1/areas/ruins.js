@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { builder, makeMaterial } from './wayside-kit.js?v=2';
 import * as way from './wayside-shapes.js?v=2';
-import { AQUA, CIRCLE, COURT, KEEP, SITE, TEMPLE, WATCH, aquaX, faceX, furniture, site } from './ruins-plan.js?v=1';
+import { AQUA, CIRCLE, COURT, KEEP, LANDMARKS, SITE, TEMPLE, WATCH, aquaX, faceX, furniture, site } from './ruins-plan.js?v=2';
 import * as shape from './ruins-shapes.js?v=3';
+import * as mark from './road-shapes.js?v=1';
 import { pools, runes, shaft, signs as buildSigns } from './ruins-glow.js?v=1';
 
 export { KEEP };
@@ -171,6 +172,28 @@ export async function build(kit) {
   for (const t of plan.items) bodies[t.kind](put(t.kind, t.x, t.z, t.turn));
   for (const w of plan.walls) { const l = hypot(w.b.x - w.a.x, w.b.z - w.a.z), ya = height(w.a.x, w.a.z), yb = height(w.b.x, w.b.z), turn = faceX((w.b.x - w.a.x) / l, (w.b.z - w.a.z) / l); put(w.kind + w.i % 3, w.x, w.z, turn, { y:(ya + yb) / 2, slope:(yb - ya) / l }); solids.push({ kind:'box', x:w.x, z:w.z, w:l + .1, d:w.kind === 'fence' ? .16 : .5, turn, y0:min(ya, yb) - .3, y1:max(ya, yb) + 1.05 }); }
 
+  // ================= 五段長路的地標，位置見 road-marks.js
+  const spinning = [];
+  {
+    const rocks = [[9, 7, 7, 1], [7.4, 10.4, 6.6, -1], [8.5, 4.8, 8, .5]];
+    kind('windpump', [26, 460], mark.windpump, mark.farPump, 3); kind('windrotor', [26, 460], mark.windrotor, null, 3); rocks.forEach((v, i) => kind('redrock' + i, [30, 420], mark.redrock(...v), mark.farRock(...v), 3));
+    kind('roadgate', [30, 460], mark.roadgate, mark.farGate, 8); kind('dovecote', [28, 460], mark.dovecote, mark.farCote, 3); kind('hives', [18, 120], mark.hives, null, 1); kind('scarecrow', [18, 170], mark.scarecrow);
+    kind('trunk', [26, 420], mark.trunk, mark.farTrunk, 12); kind('shelter', [22, 260], mark.shelter, mark.farShelter, 2); kind('woodpile', [18, 130], mark.woodpile, null, 1); kind('pennon', [24, 260], way.pennon);
+    const bodies = {
+      windpump(o) { for (const s of [1, -1]) for (const t of [1, -1]) drum(o, .34, 3, s * 1.7, t * 1.7); block(o, 3.1, 3.1, 3); block(o, 3, 1.7, .64, 3.3, .25); put('windrotor', ...local(o, 0, mark.PUMP.front), o.turn, { y:o.y + mark.PUMP.hub }); spinning.push({ t:items.at(-1), m:items.at(-1).m.clone(), k:.5 + .2 * random() }); read('pump' + spinning.length, ...local(o, 3.3, 1.6), '看水槽', spinning.length > 1 ? '槽邊刻着深淺不一的橫線，記着每個旱季的水位。' : '井水很涼。木牌寫着：先給馱獸喝，再給自己。'); },
+      roadgate(o) { const G = mark.GATE; for (const s of [1, -1]) { block(o, G.half - G.r + .5, 2.6, 8, s * (G.r + G.half + .3) / 2, 0); block(o, 6.4, 1.2, 2.9, s * 10.2, 0); } read('roadgate', ...local(o, 4.2, 1.9), '看石門', '拱石內側刻着一行小字：「回頭看得見鐘塔，便不算走遠。」', 3); },
+      dovecote(o) { drum(o, 2.75, 7.6); read('cote', ...local(o, 0, 3.5), '看鴿塔', '門上釘着紙條：「鴿子認得路。借問方向，請先撒一把麥。」'); },
+      hives(o) { block(o, 5, 1.3, 1.9); read('hives', ...local(o, 0, 1.3), '看蜂箱', '蜂群進進出出。箱底刻着「花田歸蜂，蜜歸冬天」。'); }, scarecrow(o) { drum(o, .18, 2.2); }, pennon(o) { drum(o, .1, 5.4); }, woodpile(o) { block(o, 3.9, 1.3, 1.9); drum(o, .42, .5, 2.9, .4); },
+      trunk(o) { for (let i = 0; i < 15; i++) { const x = -18 + i * 2.15, u = min(1, max(0, (x + 19) / 31.5)), y = 4 + 1.75 * sin(min(1, u * 1.4) * PI / 2) - .7 * max(0, u - .75) * 4, r = 1.4 - .45 * u; block(o, 2.2, r * 1.7, y + r * .8, x, 0, 0, y - r * .8); } drum(o, 1.9, 4, 10.6, .3); drum(o, 1.4, 1.8, 12.7, -1.6); drum(o, .9, 1, 8.8, 1.9); block(o, 1.6, 4, 6, -19.4, .8); read('trunk', ...local(o, 7.6, 3), '看倒樹', '樹身的年輪數到一半便數不下去。有人在樹皮刻了箭頭，指着避雨的地方。', 3); },
+      shelter(o) { for (const x of [-2.1, 2.1]) for (const z of [-1.4, 1.4]) drum(o, .18, 2.8, x, z); block(o, 3.9, .55, .52, 0, -1.15); block(o, 3.9, .12, 1.15, 0, -1.42); for (const s of [1, -1]) block(o, .48, 1.7, .52, s * 1.9, -.1); light(o, 0, 2.2, .2, 7); read('shelter', ...local(o, .8, -.2), '看留言', '柱上刻滿名字和日期。最新一行寫着：「雨停了，我們先走。柴夠你燒一晚。」'); },
+    };
+    LANDMARKS.forEach(({ kind:name, x, z, turn, base }) => {
+      const y = base ? height(...base) : name === 'roadgate' || name === 'trunk' ? height(x, z) : undefined, o = put(name, x, z, turn, y === undefined ? {} : { y });
+      if (name.startsWith('arch-')) { const s = name.slice(5), h = { whole:12.5, half:9.4, pier:9.4, stub:3.6 }[s]; block(o, 2.5, 3.1, h); if (s === 'whole') block(o, 8.4, 2.6, 13, 5.4, 0, 0, 10.9); }
+      else if (name.startsWith('redrock')) { const [w, h, d] = rocks[+name.at(-1)]; block(o, w * .5, d * .52, h); block(o, w * .36, d * .5, h * .62, w * .34, -d * .12); block(o, w * .34, d * .5, h * .4, -w * .33, d * .1); } else bodies[name](o);
+    });
+  }
+
   // ================= 組成網格
   const group = new THREE.Group(), slots = Array.from({ length:SLOTS }, () => [0, -1e4, 0, 1]), { material, uniforms } = makeMaterial(kit, slots);
   const used = Object.values(kinds), tris = g => g ? g.attributes.position.count / 3 : 0; for (const k of used) k.shapes = [0, 1, 2].map(l => { const g = k.make(l); return g?.attributes.position.count ? g : null; });
@@ -182,11 +205,12 @@ export async function build(kit) {
   const beam = shaft(kit, S(8, 16, PI - .85), S(1, 1.1, .4), 3.4, 3.1);
   group.add(mesh, rune, pool, beam, ...words.map(w => w.mesh));
 
-  const seen = new THREE.Vector3(1e9, 0, 0), order = fires.map((f, i) => ({ f, d:i })), heart = [935, -240]; let scale = 0;
+  const turning = new THREE.Matrix4(), seen = new THREE.Vector3(1e9, 0, 0), order = fires.map((f, i) => ({ f, d:i })), heart = [935, -240]; let scale = 0;
   function update(dt, elapsed, camera) {
     const p = camera.position, k = kit.detail.value * (kit.phone ? .7 : 1), town = hypot(p.x - kit.TX, p.z - kit.TZ) < 520;
     clock.value = elapsed; uniforms.wayClock.value = elapsed; uniforms.wayFlicker.value = .94 + .05 * sin(elapsed * 9.1) + .03 * sin(elapsed * 14.7 + 1.3);
     pool.visible = !town && kit.lamp.value > .01 && p.y < 160;
+    for (const w of spinning) if (w.t.shown && w.t.level < 2) mesh.setMatrixAt(w.t.id, turning.makeRotationZ(-elapsed * w.k).premultiply(w.m));
     if (k === scale && p.distanceToSquared(seen) < 1) return;
     scale = k; seen.copy(p);
     for (const t of items) {

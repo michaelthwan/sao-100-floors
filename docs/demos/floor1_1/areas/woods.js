@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { blow } from '../../floor-001/vegetation/wind.js';
-import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=3';
-import { createAir } from './woods-air.js?v=3';
+import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=6';
+import { createAir } from './woods-air.js?v=10';
+import { veilUniforms, veilHead, veilBody, follow } from './leaf-veil.js?v=1';
 import { KINDS, FADE, shapeSet } from './woods-shapes.js?v=1';
 
 const THIN = 560;   // 此距離外只留一半的樹
@@ -13,7 +14,7 @@ const HALF = 1400;
 function skin(kit, eye, scale) {
   const m = new THREE.MeshLambertMaterial({ map:leafMaterial(false).map, vertexColors:true, side:THREE.DoubleSide, alphaTest:.42 });
   m.map.anisotropy = 4;
-  const uniforms = { woodEye:eye, woodDetail:scale };
+  const uniforms = { woodEye:eye, woodDetail:scale, ...veilUniforms };
   const place = `
     vec3 woodHome=batchingMatrix[3].xyz; float woodFar=distance(woodHome,woodEye)/woodDetail;
     float woodIn=span.x>0.?smoothstep(span.x*${(1 - FADE).toFixed(2)},span.x,woodFar):1., woodOut=smoothstep(span.y*${(1 - FADE).toFixed(2)},span.y,woodFar);`;
@@ -36,10 +37,10 @@ function skin(kit, eye, scale) {
           }
           transformed+=windIn(batchingMatrix,push);
         }`);
-    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + shader.fragmentShader
+    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + veilHead + shader.fragmentShader
       .replace('#include <map_fragment>', `
         float woodDot=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
-        if(woodDot<woodFade.y||woodDot>=woodFade.x&&woodFade.x<1.) discard;
+        if(woodDot<woodFade.y||woodDot>=woodFade.x&&woodFade.x<1.) discard;${veilBody}
         #include <map_fragment>
         // 遠處的葉隙會被縮圖抹去，補回葉量
         if(vMapUv.x>.06) diffuseColor.a*=1.+.9*smoothstep(12.,110.,woodFade.z);`)
@@ -111,7 +112,7 @@ export async function build(kit) {
     const p = camera.position, town = Math.min(1, Math.max(0, (Math.hypot(p.x - kit.TX, p.z - kit.TZ) - 522) / 120));
     // 在鎮內時城外的樹較遠，提早換成簡單的一級
     const m = scale.value = kit.detail.value * (.42 + .58 * town);
-    eye.value.copy(p); air.update(elapsed, camera);
+    eye.value.copy(p); follow(kit, camera); air.update(elapsed, camera);
     if (m === detail && p.distanceToSquared(last) < .5) return;
     detail = m; last.copy(p); before = used; used = 0;
     for (const o of items) {

@@ -3,7 +3,7 @@
 // 局部座標與 inn.js 相同：+X 為正門，+Z 向南。開口、提燈和屋面高度都要對準 inn.js 的室內和碰撞，不可單獨改。
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { V, n3, smooth, fromGeo, mat, PAL } from './fine-parts.js';
-import { start, outer } from './fine-town.js';
+import { start, outer } from './fine-town.js?v=2';
 const X = 5.85, Z = 4.45, EV = 5.95, RISE = 2.7, SL = RISE / Z, TOP = EV + RISE, UY = 3.3, GX = X + 1.02, J = .22, GREEN = '#3f6a5c';
 const D = { tint:PAL.dark }, h1 = (u, w, v0 = 1, v1 = 2.32, rise = .26) => ({ u, w, v0, v1, rise }), h2 = (u, w = 1) => ({ u, w, v0:4.05, v1:5.35, rise:.04 });
 const DOOR = { u:-.2, w:1.7, v0:.1, v1:2.82, rise:.62 }, STABLE = { u:3.75, w:2.2, v0:.02, v1:2.5, rise:.62 };

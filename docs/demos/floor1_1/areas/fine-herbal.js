@@ -1,11 +1,11 @@
 // E 軌：起始之鎮的草藥店。窄而高的山牆屋，轉角有圓梯塔，二樓有小凸窗，側面是藥草床與晾架。
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { V, n3, smooth, fromGeo, mat, PAL } from './fine-parts.js';
-import { start, outer, inner, herb } from './fine-town.js';
+import { start, outer, inner, herb } from './fine-town.js?v=2';
 const X = 2.6, Z = 3.5, TH = .5, FL = .16, CE = 2.98, EV = 5.9, SL = 1.5, TW = { x:2.35, z:3.1, r:1.45, ri:1.08, top:6.95 }, VIOLET = '#646480';
 const H = { door:{ u:-.32, v0:FL - .02, v1:2.55, w:1.3, rise:.65 }, small:{ u:-1.78, v0:1.15, v1:2.2, w:.8, rise:.3 }, side:{ u:.75, v0:1.15, v1:2.25, w:1.05, rise:.3 } };
 // 供 fine.js 使用的固定資料，座標都是店內座標，+Z 為正門
-export const info = { name:'fine-herbal', reach:6, room:{ x:0, z:0, w:2 * X, d:2 * Z, y0:0, y1:3.3 }, liner:{ x:0, y:1.62, z:0, w:4.3, h:3.1, d:6.1 }, lights:[{ x:-.1, y:2.1, z:.4, color:'#ffc48a', power:8, distance:5 }, { x:-1.3, y:1.0, z:.6, color:'#ff9a55', power:4, distance:4 }], view:{ at:[.95, 1.75, 1.95], look:[-.5, 1.3, -1.6] } };
+export const info = { name:'fine-herbal', reach:6, room:{ x:0, z:0, w:2 * X, d:2 * Z, y0:0, y1:3.3 }, liner:{ x:0, y:1.62, z:0, w:4.3, h:3.1, d:6.1 }, tower:{ x:TW.x, y:2.78, z:TW.z, r:1.2, h:5.3 }, lights:[{ x:-.1, y:2.1, z:.4, color:'#ffc48a', power:8, distance:5 }, { x:-1.3, y:1.0, z:.6, color:'#ff9a55', power:4, distance:4 }], view:{ at:[.95, 1.75, 1.95], look:[-.5, 1.3, -1.6] } };
 // level 1 近、2 中、3 遠。withRoom 為 false 時不做室內
 export function model(level = 1, withRoom = true) {
   const c = start(level, 5), { P, B, R, lists, solids } = c, O = outer(c), { sd, frame, wood, tube, block, lathe } = P, F = frame(0, Z, 0, 1), E = frame(X, 0, 1, 0), K = frame(0, -Z, 0, -1), W = frame(-X, 0, -1, 0), D = { tint:PAL.dark };
@@ -80,6 +80,8 @@ function inside(c, wl, O) {
   N.skirt(F, H.door.w / 2 + .32 + .38, xi); N.skirt(K, -xi, xi); N.skirt(E, -zi, 1.95); N.skirt(W, -zi, zi); N.floor({ tint:'#76553a' }); N.ceiling([-.1], .52, [.85, 1.9]);
   // ---- 塔內：牆、旋梯、中柱 ----
   { const ri = TW.ri, a0 = 49 * Math.PI / 180, L = 288 * Math.PI / 180 * ri, h = { u:(a0 - 38 * Math.PI / 180) * ri, v0:1.35, v1:2.3, w:.42, rise:.2 }; O.bend(TW.x, TW.z, ri, a0, G => { P.wall(G, { L, y0:FL - .1, flat:5.4, top:() => 5.4, step:.14, holes:[h], seed:58, bias:.12, lime:'#e6dcc0', plainCorner:1 }); }, true);
+    // 灰泥背後的深色底，避開小窗。灰泥邊緣和石墩之間的縫便看不穿
+    for (const [a, b] of [[-101, 17], [59, 199]]) { const g = fromGeo(new THREE.CylinderGeometry(1.21, 1.21, 5.4, 14, 1, true, a * Math.PI / 180, (b - a) * Math.PI / 180)); for (let i = 0; i < g.idx.length; i += 3) [g.idx[i + 1], g.idx[i + 2]] = [g.idx[i + 2], g.idx[i + 1]]; g.nor = g.nor.map(v => -v); B.stone.add(g, mat(TW.x, FL + 2.6, TW.z), '#2b2017', { keep:true }); }
     for (const a of [-95, 193]) { let y = FL, q = a * Math.PI / 180; for (let i = 0; y < CE; i++) { const hh = Math.min(.3 + R() * .08, CE + .02 - y); B.stone.add(block(i % 2 ? .36 : .28, hh - .012, .42, { b:.035, s:.09, r:.014, chip:5, cut:.04, seed:sd() }), mat(TW.x + Math.sin(q) * 1.27, y + hh / 2, TW.z + Math.cos(q) * 1.27, q), PAL.stone, { vary:.14 }); y += hh; } }
     wood(V(2.05, CE - .12, 1.7), V(.95, CE - .12, 3.05), .3, .26, D); B.stone.add(fromGeo(new THREE.CylinderGeometry(1.1, 1.1, .06, 24)), mat(TW.x, FL - .03, TW.z), '#a08a68'); B.wood.add(fromGeo(new THREE.CylinderGeometry(1.12, 1.12, .05, 20)), mat(TW.x, 5.4, TW.z), '#2a1a10'); B.stone.add(fromGeo(new THREE.CylinderGeometry(.13, .14, 5.3, 14, 14), .2), mat(TW.x, FL + 2.6, TW.z), PAL.stone2);
     for (let i = 0; i < 16; i++) { const y = FL + .19 * (i + 1), a = (-88 + i * 18) * Math.PI / 180; B.stone.add(block(1.0, .19, .4, { b:.022, s:[.14, .09, .1], r:.008, chip:2, cut:.03, seed:sd(), warp:p => { const t = (p[0] + .5), w = .28 + t * .72; p[2] *= w * 1.02; if (p[1] > 0) p[1] -= .012 * Math.exp(-(((t - .55) / .2) ** 2)); } }), mat(TW.x + Math.sin(a) * .58, y - .095, TW.z + Math.cos(a) * .58, a - Math.PI / 2), PAL.stone, { vary:.12 }); if (i < 5) box(TW.x + Math.sin(a) * .6, TW.z + Math.cos(a) * .6, 1.0, .34, 0, y, a - Math.PI / 2); }

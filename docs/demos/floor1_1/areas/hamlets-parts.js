@@ -1,9 +1,9 @@
 // 梅達伊和雷傑爾共用的材質、牆體、院子雜物、燈暈和地面遮罩。
 import * as THREE from 'three';
-import { groundSkin, villageSkin } from './horunka-skin.js?v=3';
+import { groundSkin, villageSkin } from './horunka-skin.js?v=6';
 import { PAINT, PLASTER, STONE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
 import { flowers, lantern, leaf } from './horunka-house.js?v=2';
-import { useGround } from './terrain-colour.js?v=3';
+import { useGround } from './terrain-colour.js?v=4';
 
 const { sin, cos, PI, hypot, atan2, asin, max, min, sqrt, floor, round, ceil, abs } = Math;
 export const OAK = '#6b4a2e', DARK = '#54391f', PALE = '#94704a', ROCK = '#a79b86', IRON = '#3c4247', GREY = '#8b7a63';
@@ -88,7 +88,7 @@ export function yardKit(m, g, random) {
       const [ax, az] = points[i - 1], [bx, bz] = points[i], l = hypot(bx - ax, bz - az), n = max(1, round(l / 2.1)), turn = atan2(-(bz - az), bx - ax), seats = [];
       for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = g(x, z), hi = tall + random() * .16; seats.push([x, y, z]); m.rod([x, y - .15, z], [x + (random() - .5) * .07, y + hi, z + (random() - .5) * .07], .14, .14, pick([GREY, '#7d6a50', '#957f61']), { round:5, end:.85 }); }
       for (let k = 1; k <= n; k++) { for (const h of [.42, .86]) { const a = seats[k - 1], b = seats[k]; m.rod([a[0], a[1] + h + random() * .07, a[2]], [b[0], b[1] + h + random() * .07, b[2]], .075, .1, pick([GREY, '#86745a', '#998468'])); } }
-      const parts = max(1, ceil(l / 8)); for (let k = 0; k < parts; k++) { const t = (k + .5) / parts; box(ax + (bx - ax) * t, az + (bz - az) * t, l / parts + .1, .16, tall, turn); }
+      const rail = {}, parts = max(1, ceil(l / 8)); for (let k = 0; k < parts; k++) { const t = (k + .5) / parts; box(ax + (bx - ax) * t, az + (bz - az) * t, l / parts + .1, .16, tall, turn); Object.assign(solids.at(-1), { vault:true, rail }); }
     }
   }
   function haystack(x, z, s) { const y = g(x, z), ph = random() * 6;

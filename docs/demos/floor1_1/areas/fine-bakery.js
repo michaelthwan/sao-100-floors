@@ -231,5 +231,7 @@ function interior({ B, lists, id, level, R, frame, bh, lh }) {
   box(0, 0, 2 * xi, 2 * zi, -.1, FL); box(D.u, Z - .2, D.w, .9, -.1, FL); box(D.u, Z + .36, 1.95, .62, -.1, .15);
   solids.push({ kind:'box', x:a + .07, z:Z - 1.1, w:.12, d:1.25, turn:-.18, y0:FL, y1:2.4 });
   box((ox + xi) / 2, 0, xi - ox, 2 * zi, CE - .02, UP); box((-xi + ox) / 2, (oz + zi) / 2, ox + xi, zi - oz, CE - .02, UP);
+  // 天花板條上再墊暗板，封住接縫。放在最後，免得改變其他木料的木紋
+  B.wood.add(block(xi - ox + .3, .03, 2 * zi + .3, { b:.004, s:1 }), mat((xi + ox) / 2 + .1, CE + .095, 0), '#1c110a'); B.wood.add(block(ox + xi + .2, .03, zi - oz + .1, { b:.004, s:1 }), mat((ox - xi) / 2 - .05, CE + .095, (zi + oz) / 2 + .1), '#1c110a');
   return solids;
 }

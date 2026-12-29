@@ -17,37 +17,38 @@ export function createJourney({ kit, play, ui, walk, view, plaza, off = false })
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const title = document.createElement('div'); title.id = 'arrive'; title.hidden = true; ui.root.append(title);
   const fade = document.createElement('div'); fade.id = 'fade'; fade.setAttribute('role', 'status'); document.body.append(fade);
-  const { camera } = kit, calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer:coarse)').matches;
+  const { camera, hero } = kit, calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer:coarse)').matches;
   // back：等候載入後回到舊位置；wide：全景等候載入；shot：到達鏡頭；free：交還玩家
-  let mode = 'free', clock = 0, loaded = false, late = EVERY, last = '';
+  let mode = 'free', clock = 0, loaded = false, late = EVERY, last = '', falling = false;
   const sound = p => p && [p.x, p.y, p.z, p.yaw, p.pitch, p.hour].every(Number.isFinite) && Math.hypot(p.x, p.z) < kit.plan.radius && p.y > -50 && p.y < 200 && p.hour >= 0 && p.hour < 24 && Math.abs(p.pitch) <= 1.55;
 
   function free() { mode = 'free'; title.hidden = true; document.body.classList.remove('arriving'); }
   function atPlaza() {
     const [x, z, heading, tilt] = plaza;
-    camera.position.set(x, kit.height(x, z) + 1.7, z);
+    view.place(x, kit.height(x, z), z);
     view.look(-heading * Math.PI / 180, tilt * Math.PI / 180); view.walk();
   }
   function land() {
     free(); atPlaza(); view.spot();
-    play.notice(touch ? '轉移門廣場到了。用右下的按鈕走動，拖曳畫面環視' : '轉移門廣場到了。按 WASD 走動，按住滑鼠拖曳環視');
+    play.notice(touch ? '轉移門廣場到了。用左下的按鈕走動，拖曳畫面環視' : '轉移門廣場到了。按 WASD 走動，按住滑鼠拖曳環視');
     wait(6500).then(() => { if (mode === 'free' && !play.panel && !play.away) play.notice(touch ? '跟著左上的箭頭，去找第一位委託人' : '跟著左上的箭頭，去找第一位委託人。走近後按 E'); });
   }
   // 走不到、會墜落或會被推開的位置都不算安全
   function safe(p) {
-    const at = camera.position; at.set(p.x, p.y + 1.7, p.z);
+    const at = { x:p.x, y:p.y + 1.7, z:p.z };
     for (let i = 0; i < 60; i++) at.y = walk.step(at, 0, 0, .02) + 1.7;
+    view.place(at.x, at.y - 1.7, at.z);
     return Math.hypot(at.x - p.x, at.z - p.z) < 1.5 && Math.abs(at.y - 1.7 - p.y) < 1.2;
   }
 
   // ---- 記住位置
   function keep(more) {
-    const at = camera.position, r = n => Math.round(n * 100) / 100, v = view.now(), turn = Math.atan2(Math.sin(v.yaw), Math.cos(v.yaw));
+    const at = hero, r = n => Math.round(n * 100) / 100, v = view.now(), turn = Math.atan2(Math.sin(v.yaw), Math.cos(v.yaw));
     const place = { x:r(at.x), y:r(walk.feet), z:r(at.z), yaw:r(turn), pitch:r(v.pitch), hour:Math.round(kit.hour.value * 100) / 100 % 24, flow:v.flow, ...more }, text = JSON.stringify(place);
     if (text === last) return;
     last = text; play.setData('place', place);
   }
-  const mayKeep = () => loaded && mode === 'free' && !view.now().flying && walk.grounded && play.panel !== 'sleep';
+  const mayKeep = () => loaded && mode === 'free' && !falling && !view.now().flying && walk.grounded && play.panel !== 'sleep';
   const leave = () => { if (mayKeep()) keep(); };
   addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
@@ -59,7 +60,7 @@ export function createJourney({ kit, play, ui, walk, view, plaza, off = false })
     if (sound(kept)) {
       mode = 'back'; title.innerHTML = '<small>載入中，正在回到上次的位置</small>'; title.hidden = false;
       view.hour(kept.hour, !!kept.flow);
-      camera.position.set(kept.x, kept.y + 1.7, kept.z); view.look(kept.yaw, kept.pitch); view.walk();
+      view.place(kept.x, kept.y, kept.z); view.look(kept.yaw, kept.pitch); view.walk();
     } else {
       mode = 'wide'; document.body.classList.add('arriving');
       title.innerHTML = '第 1 層　起點之鎮<small></small>'; title.hidden = false;
@@ -76,6 +77,30 @@ export function createJourney({ kit, play, ui, walk, view, plaza, off = false })
     const k = t * t * (3 - 2 * t);
     camera.position.set(px - 6 * (1 - k * k), slide(120, 14, floor, k), slide(pz - 370, pz - 120, pz, k));
     view.look(-heading * Math.PI / 180, (-15 + (tilt + 15) * k) * Math.PI / 180);
+  }
+
+  // 醒來的地方：迷宮內為休息室，其他為最近一座到過的傳送石碑，預設為廣場
+  function refuge() {
+    const { x, z } = kit.hero, far = ([u, v]) => Math.hypot(u - x, v - z), [px, pz, heading, tilt] = plaza;
+    if (kit.inside === '迷宮塔第一層') return { name:'迷宮的休息室', x:468, y:10.2, z:-1135, yaw:0, pitch:-.06 };
+    const s = (kit.travel?.STONES ?? []).filter(s => s.id !== 'plaza' && kit.travel.has(s.id)).sort((a, b) => far(a.arrive) - far(b.arrive))[0];
+    if (s && far(s.arrive) < far([px, pz])) return { name:s.name + '的傳送石碑旁', x:s.arrive[0], y:kit.height(...s.arrive), z:s.arrive[1], yaw:Math.atan2(s.arrive[0] - s.stone[0], s.arrive[1] - s.stone[1]), pitch:-.1 };
+    return { name:'轉移門廣場', x:px, y:kit.height(px, pz), z:pz, yaw:-heading * Math.PI / 180, pitch:tilt * Math.PI / 180 };
+  }
+  // ---- 倒下：回到最近的安全地方，不失去任何東西。先記下該處，途中重新載入也會回到那裡。revive 在畫面全黑時執行
+  async function fall(revive) {
+    if (falling) return;
+    falling = true; play.open('fall');
+    const to = refuge(), r = n => Math.round(n * 100) / 100;
+    keep({ x:r(to.x), y:r(to.y), z:r(to.z), yaw:r(to.yaw), pitch:r(to.pitch) });
+    await wait(1300);
+    fade.textContent = '你倒下了'; fade.classList.add('on');
+    await wait(1500);
+    document.getElementById('plan').close(); free(); view.place(to.x, to.y, to.z); view.look(to.yaw, to.pitch); view.walk(); if (to.x === plaza[0]) view.spot(); revive();
+    await wait(700);
+    fade.classList.remove('on'); falling = false;
+    if (play.panel === 'fall') play.close();
+    play.notice(`你在${to.name}醒來。HP 已回滿，物品和珂爾都沒有少`);
   }
 
   // ---- 旅館過夜
@@ -101,7 +126,7 @@ export function createJourney({ kit, play, ui, walk, view, plaza, off = false })
   return {
     get mode() { return mode; },
     // 其他操作接手鏡頭時呼叫，例如地點選單和飛行
-    stop:free,
+    stop:free, fall,
     // 城內各區載入完成。上次停在城內的玩家可立即開始，其餘的人等 ready
     near() {
       if (mode === 'back' && Math.hypot(kept.x - kit.TX, kept.z - kit.TZ) < kit.R - 60) { free(); loaded = true; if (!safe(kept)) { atPlaza(); play.notice('上次的位置已走不到，先回到轉移門廣場'); } }
