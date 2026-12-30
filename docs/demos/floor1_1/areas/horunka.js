@@ -10,7 +10,7 @@ import { sails, yard } from './horunka-yard.js?v=4';
 import { approach } from './horunka-verge.js?v=1';
 import { crowns } from './horunka-crown.js?v=1';
 import { IX, IZ, home } from './horunka-home.js?v=2';
-import { villagers } from './villagers.js?v=11';
+import { villagers } from './villagers.js?v=12';
 import { useGround } from './terrain-colour.js?v=6';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
@@ -87,6 +87,7 @@ export async function build(kit) {
     for (const s of [1, -1]) { wall(0, s * (h.d / 2 - .1), h.w + .1, .32); wall(h.w / 2 - .1, s * (DOOR[1] / 2 + h.d / 2) / 2, .32, h.d / 2 - DOOR[1] / 2); }
     wall(-h.w / 2 + .1, 0, .32, h.d); wall(h.w / 2 - .1, 0, .32, DOOR[1], 2.12); wall(0, 0, h.w, h.d, 2.72, 2.85);
   }
+  await kit.pause();
   // 穀倉：木板牆，大門半開
   o.group(BARN.x, 0, BARN.z, BARN.turn, () => {
     const { w, d, h } = BARN, X = w / 2, Z = d / 2, random = kit.randomizer(77), OAK = '#6b4a2e', R = roof(o, { ...BARN, kind:'thatch' }, random), top = Math.min(BARN.rise, R.cut - h), half = Z * (1 - top / BARN.rise);
@@ -99,6 +100,7 @@ export async function build(kit) {
   });
   { const R = { L:BARN.w / 2 + .75, W:BARN.d / 2 + .7, up:.42 * hypot(1, BARN.rise / BARN.d * 2), low:BARN.h - .7 * BARN.rise / BARN.d * 2, top:BARN.h + BARN.rise }; solids.push({ kind:'box', x:BARN.x, z:BARN.z, w:BARN.w + .1, d:BARN.d + .3, turn:BARN.turn, y0:-.5, y1:BARN.h }); ramps(BARN, R); }
 
+  await kit.pause();
   const made = yard(o, g, kit.randomizer(2024));
   solids.push(...made.solids); lamps.push(...made.lamps);
   const shell = new THREE.Mesh(o.finish(), skin), steps = shell.geometry.userData.steps;

@@ -35,3 +35,9 @@ AI 協作，`human_reviewed: false`。遊戲入口是 `index.html`，以本機�
 ## 測試
 
 `node --test tests/*.test.mjs`。戰鬥場是 `play/arena.html`，可換怪物、看攻擊範圍。怪物的數值和來源見 [CREATURES.md](CREATURES.md)。
+
+## 載入與預算資料
+
+- 各區在建模階段可用 `await kit.pause()` 交還主執行緒。房屋和商店街等著色器就緒才一起顯示。起點的 `near` 和全層的 `ready` 分開計時。
+- `market/props.bin` 採小端序。開頭為頂點數（Uint32），接著是位置、法線、UV 共八個 Float32 的相異頂點，最後為 Uint16 索引。依原始順序保留首次出現的頂點。`props.json` 的範圍按索引計。
+- `areas/hamlets-{medai,raizel}.bin` 是 512 × 512 的 RGBA8 地面遮罩，使用 gzip 無損壓縮。改村落的 `paint`、座標或範圍後，依 `hamlets-parts.js` 的 `plate` 即時計算分支重新產生，將 data 以 gzip 保存，並更新 `hamlets.js` 的載入版本。未提供遮罩時仍可即時計算。

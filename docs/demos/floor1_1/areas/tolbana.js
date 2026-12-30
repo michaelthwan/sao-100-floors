@@ -15,7 +15,7 @@ import { crowns } from './horunka-crown.js?v=1';
 import { stepped } from './tolbana-lod.js?v=1';
 import { flame } from './inn-kit.js?v=7';
 import { flock } from './hamlets-beasts.js?v=3';
-import { villagers } from './villagers.js?v=11';
+import { villagers } from './villagers.js?v=12';
 
 const { sin, cos, PI, hypot, max, min, abs } = Math;
 // 雜項分區塊收集，再由 tolbana-lod.js 切成小格。[中心 x, z, 半寬, 半深]
@@ -33,6 +33,7 @@ export async function build(kit) {
   let bar;
   const homes = [];
   for (const h of HOUSES) {
+    if (homes.length % 4 === 3) await rest();
     const m = maker(kit.randomizer(3300 + h.seed * 17)), random = kit.randomizer(900 + h.seed * 37); let made; m.group(h.x, 0, h.z, h.turn, () => { made = house(m, h, random); });
     homes.push([m, false]);
     for (const [x, y, z] of made.smoke) { const c = h.ridge === 'x' ? [x, z] : [z, -x], [a, b] = spot(h, ...c); if (h.seed % 2 || h.sign) tops.push([a, y, b]); }

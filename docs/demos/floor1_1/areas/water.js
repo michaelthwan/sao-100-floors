@@ -35,6 +35,7 @@ function trails(kit) {
 export async function build(kit) {
   const { height, terrain:T, play } = kit, plan = planWater(kit), set = createSet(kit, 'water-props', 4100), { solids } = set, random = kit.randomizer(907), spread = (a, b) => a + (b - a) * random();
   useGround(kit);
+  await kit.pause();
   const read = (id, x, z, prompt, text, range = 2.6, y) => play?.target({ id:'water.' + id, x, z, y, range, prompt, use:() => play.notice(text) });
 
   // ---- 木拱橋

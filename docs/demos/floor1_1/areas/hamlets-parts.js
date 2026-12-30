@@ -25,9 +25,9 @@ export function shadowSkin() {
   return m;
 }
 // 地面片。tone 為泥地顏色，stop 為大路在村內的盡頭，車轍在附近漸漸消失
-export function plate(kit, at, span, fn, tone, key, stones = null, stop = null) {
-  const size = 512, data = new Uint8Array(size * size * 4), step = span / size;
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const k = fn((i + .5) * step - span / 2, (j + .5) * step - span / 2); if (k) data.set(k.map(v => min(1, max(0, v)) * 255), (j * size + i) * 4); }
+export function plate(kit, at, span, fn, tone, key, stones = null, stop = null, baked = null) {
+  const size = 512, data = baked ?? new Uint8Array(size * size * 4), step = span / size;
+  if (!baked) for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const k = fn((i + .5) * step - span / 2, (j + .5) * step - span / 2); if (k) data.set(k.map(v => min(1, max(0, v)) * 255), (j * size + i) * 4); }
   const mask = new THREE.DataTexture(data, size, size); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true;
   const g = new THREE.PlaneGeometry(span, span, 56, 56).rotateX(-PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, kit.height(at[0] + p.getX(i), at[1] + p.getZ(i)) - at[2] + .02);

@@ -541,6 +541,7 @@ export async function build(kit) {
     lampSpots.push([d, 494.17]);
   }
 
+  await kit.pause();
   // ---- 三座城門
   for (const g of town.gates) {
     const rich = g === 0;
@@ -651,6 +652,7 @@ export async function build(kit) {
   put(mixed, plants, '#ffffff');
   plants.setAttribute('color', new THREE.Float32BufferAttribute(hues, 3));
 
+  await kit.pause();
   const cuts = [];
   for (const [mat, list] of parts) {
     const m = new THREE.Mesh(mergeGeometries(list), mat);

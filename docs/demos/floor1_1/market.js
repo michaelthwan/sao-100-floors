@@ -2,11 +2,12 @@
 // Photographed CC0 materials and props from Poly Haven (market/CREDITS.md). Shapes of arms, boards, stalls and four emblems are cut in code. No text, no generated pictures. human_reviewed: false
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { visibleRange } from './visible-range.js?v=1';
 import { MARKET, LANE } from './market-plan.js?v=4';
 const { sin, cos, PI, min, max, abs, hypot, floor, round } = Math, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export async function buildMarket(kit, light) {
-  const get = u => fetch(u), [front, list, raw] = await Promise.all([get('./street-fronts.json').then(r => r.json()), get('./market/props.json').then(r => r.json()), get('./market/props.bin').then(r => r.arrayBuffer()).then(b => new Float32Array(b))]);
+  const get = u => fetch(u), [front, list, raw] = await Promise.all([get('./street-fronts.json').then(r => r.json()), get('./market/props.json').then(r => r.json()), get('./market/props.bin?v=2').then(r => r.arrayBuffer())]);
   const rnd = kit.randomizer(7719), R = (a, b) => a + (b - a) * rnd(), X = LANE.x, ground = (x, z) => kit.height(x, z), tint = new THREE.Color();
   const wall = (s, z, y, span = .4) => { const g = s < 0 ? front.left : front.right, i = floor((z - front.z0) / front.step), j = floor(y / .25), k = floor(span / front.step); let a = 99; for (let u = i - k; u <= i + k; u++) { const v = g[u]?.[j]; if (v === undefined || v === null) return null; a = min(a, v); } return a < 9.4 ? a : null; };
 
@@ -48,20 +49,39 @@ export async function buildMarket(kit, light) {
   const base = new THREE.Matrix4(), own = new THREE.Matrix4(), stack = [new THREE.Matrix4()];
   const within = (m, run) => { stack.push(stack.at(-1).clone().multiply(m)); run(); stack.pop(); };
   const at = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? V(s, s, s) : V(...s));
-  let leafed = false;   // on wood signs all gilding is leaf
+  let blockId = 0, leafed = false;   // on wood signs all gilding is leaf
   function put(kind, g, m, color = '#fff', scale = 1, { shade, uv } = {}) { if (leafed && kind === 'gilt') kind = 'leaf'; const gain = { oak:3.4, plank:1.25, iron:1.5, gilt:1.25 }[kind] ?? 1;
-    if (!uv && kind !== 'prop') g = skin(g, scale); else if (g.index) g = g.toNonIndexed();
+    if (!uv && kind !== 'prop') g = skin(g, scale); else if (kind === 'prop' && !g.index) g.setIndex(Array.from({ length:g.attributes.position.count }, (_, i) => i));
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count, c = new Float32Array(n * 3), k = gain * (1 + R(-.07, .07)); tint.set(color); for (let i = 0; i < n; i++) { const d = k * (shade ? shade(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)) : 1); c.set([tint.r * d, tint.g * d, tint.b * d], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.applyMatrix4(own.multiplyMatrices(stack.at(-1), m ?? base.identity())); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
-    if (own.determinant() < 0) for (const a of Object.values(g.attributes)) for (let i = 0; i < n; i += 3) for (let e = 0; e < a.itemSize; e++) { const t = a.array[(i + 1) * a.itemSize + e]; a.array[(i + 1) * a.itemSize + e] = a.array[(i + 2) * a.itemSize + e]; a.array[(i + 2) * a.itemSize + e] = t; }
-    g.morphAttributes = {}; bins[kind].push(g);
+    if (own.determinant() < 0) for (const a of g.index ? [g.index] : Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let e = 0; e < a.itemSize; e++) { const t = a.array[(i + 1) * a.itemSize + e]; a.array[(i + 1) * a.itemSize + e] = a.array[(i + 2) * a.itemSize + e]; a.array[(i + 2) * a.itemSize + e] = t; }
+    g.morphAttributes = {}; g.userData.block = blockId; bins[kind].push(g);
   }
   // timber with softened edges
   function timber(kind, m, w, h, d, color, b = .012) { const s = new THREE.Shape(), a = w / 2 - b, e = h / 2 - b; s.moveTo(-a, -e); s.lineTo(a, -e); s.lineTo(a, e); s.lineTo(-a, e); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth:max(.004, d - 2 * b), bevelEnabled:true, bevelSize:b, bevelThickness:b, bevelSegments:1, curveSegments:1 }); g.translate(0, 0, -max(.004, d - 2 * b) / 2); put(kind, g, m, color, .9); }
-  const cache = {};
-  function prop(id, m, { color = '#fff', only, kind = 'prop' } = {}) { for (const p of list) if (p.id === id && (!only || p.name.includes(only))) { const n = p.count, k = p.start * 8, g = new THREE.BufferGeometry(), a = cache[p.start] ??= [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 2)].map((t, e) => { const w = [3, 3, 2][e], o = [0, 3, 6][e]; for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) t[i * w + j] = raw[k + i * 8 + o + j]; return t; });
-    g.setAttribute('position', new THREE.BufferAttribute(a[0].slice(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(a[1].slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(a[2].slice(), 2)); put(p.glass ? 'glow' : kind, g, m, p.glass ? '#ffcf94' : color, .5, { uv:kind === 'prop' && !p.glass }); } }
+  // props.bin: vertex count (u32), unique position/normal/UV tuples (8 floats), then triangle indices (u16).
+  // Each part owns a contiguous span of vertices. props.json still addresses triangle corners.
+  const count = new DataView(raw).getUint32(0, true), vertices = new Float32Array(raw, 4, count * 8), indices = new Uint16Array(raw, 4 + count * 32);
+  function geometry(p) {
+    const index = indices.slice(p.start, p.start + p.count), g = new THREE.BufferGeometry();
+    let lo = count, hi = 0;
+    for (const i of index) { lo = min(lo, i); hi = max(hi, i); }
+    for (let i = 0; i < index.length; i++) index[i] -= lo;
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    for (const [name, width, offset] of [['position', 3, 0], ['normal', 3, 3], ['uv', 2, 6]]) {
+      const a = new Float32Array((hi - lo + 1) * width);
+      for (let i = lo; i <= hi; i++) for (let j = 0; j < width; j++) a[(i - lo) * width + j] = vertices[i * 8 + offset + j];
+      g.setAttribute(name, new THREE.BufferAttribute(a, width));
+    }
+    return g;
+  }
+  function prop(id, m, { color = '#fff', only, kind = 'prop' } = {}) {
+    for (const p of list) if (p.id === id && (!only || p.name.includes(only))) {
+      p.mesh ??= geometry(p);
+      put(p.glass ? 'glow' : kind, p.mesh.clone(), m, p.glass ? '#ffcf94' : color, .5);
+    }
+  }
   // bar of forged iron along a line, square section with a taper
   function bar(kind, pts, r, color = '#2b2826', { taper = 0, sides = 6, flat = 1, closed = false } = {}) {
     const curve = new THREE.CatmullRomCurve3(pts, closed, 'centripetal'), n = max(2, round(curve.getLength() / .035)), g = new THREE.TubeGeometry(curve, min(n, 64), r, sides, closed), p = g.attributes.position, q = V();
@@ -172,6 +192,7 @@ export async function buildMarket(kit, light) {
   }
 
   for (const shop of MARKET) {
+    blockId++;
     const { s, z, w, id, front:fx } = shop, turn = s < 0 ? 0 : PI, near = fx !== undefined ? s * (fx - X) : wall(s, z, 1.5, w / 2 - .3) ?? wall(s, z, 1.5, .3) ?? 5.6, cx = fx ?? X + s * max(3.6, min(near, 6.1) - 1.06), g = max(ground(cx - s * .8, z), ground(cx - s * .8, z + w / 2)) + .01; let sides, tw, x0 = 0, top = .92;
     within(at(cx, g, z, turn), () => { if (fx === undefined) { sides = stall(id, w, shop.dye); tw = w; } else ({ sides, tw, x0, top } = frontage(id, w, shop.dye, shop.sill)); });
     const [sz, sy] = shop.sign, y = ground(X, z) + sy, size = 1.28, face = wall(s, sz, sy, .1) ?? wall(s, sz, sy - .5, .1) ?? near;
@@ -184,10 +205,10 @@ export async function buildMarket(kit, light) {
     const [lx, lz] = world(x0 + .7, 0); lamps.push([lx, lz, 5.4, .62, 1.9]); const [mx, mz] = world(1.2, sz - z); lamps.push([mx, mz, 3.4, .55, sy]); stats.shops++;
   }
   // ropes with a few lanterns, only where houses stand on both sides
-  for (const z of [809.0, 843.2, 857.4]) { const y = 5.9, a = wall(-1, z, y, .2) ?? wall(-1, z, 4.6, .3), b = wall(1, z, y, .2) ?? wall(1, z, 4.6, .3); if (!a || !b) continue; const g = ground(X, z), A = X - a, B = X + b, f = t => g + y - 1.0 * 4 * t * (1 - t) * .55; const pts = Array.from({ length:15 }, (_, i) => V(A + (B - A) * i / 14, f(i / 14), z)); bar('iron', pts, .011, '#5a4c3c', { sides:4 }); for (const t of [.2, .4, .6, .8]) { const x = A + (B - A) * t; prop('wooden_lantern_01', at(x, f(t) - .33, z, R(0, 6), 0, 0, .62)); } lamps.push([X, z, 6.5, .34, 4.6]); }
+  for (const z of [809.0, 843.2, 857.4]) { blockId++; const y = 5.9, a = wall(-1, z, y, .2) ?? wall(-1, z, 4.6, .3), b = wall(1, z, y, .2) ?? wall(1, z, 4.6, .3); if (!a || !b) continue; const g = ground(X, z), A = X - a, B = X + b, f = t => g + y - 1.0 * 4 * t * (1 - t) * .55; const pts = Array.from({ length:15 }, (_, i) => V(A + (B - A) * i / 14, f(i / 14), z)); bar('iron', pts, .011, '#5a4c3c', { sides:4 }); for (const t of [.2, .4, .6, .8]) { const x = A + (B - A) * t; prop('wooden_lantern_01', at(x, f(t) - .33, z, R(0, 6), 0, 0, .62)); } lamps.push([X, z, 6.5, .34, 4.6]); }
 
   const group = new THREE.Group(); group.name = 'market';
-  for (const [k, l] of Object.entries(bins)) { if (!l.length) continue; const mesh = new THREE.Mesh(mergeGeometries(l), make[k]); mesh.name = 'market-' + k; mesh.castShadow = k !== 'glow'; mesh.receiveShadow = true; mesh.geometry.computeBoundingSphere(); group.add(mesh); stats[k] = mesh.geometry.attributes.position.count / 3; stats.triangles += stats[k]; }
+  for (const [k, l] of Object.entries(bins)) { if (!l.length) continue; const mesh = new THREE.Mesh(mergeGeometries(l), make[k]); mesh.name = 'market-' + k; mesh.castShadow = k !== 'glow'; mesh.receiveShadow = true; mesh.geometry.computeBoundingSphere(); visibleRange(mesh, l); group.add(mesh); stats[k] = (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3; stats.triangles += stats[k]; }
   const before = kit.lamps.length; for (const [x, z, radius, power, y] of lamps) kit.addLamp(x - kit.TX, z - kit.TZ, { y, radius, power, color:'#ffb066' }); const own2 = kit.lamps.splice(before);
   await Promise.all([kit.warm(group), ...files]);
   stats.solids = solids.length; let haze = 0;

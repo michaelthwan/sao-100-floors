@@ -61,7 +61,7 @@ export async function build(kit) {
     if (found.includes('forest')) import('./forest-plan.js?v=7').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
     // 兩村的小路和田
     const { medai, raizel } = kit.terrain.PADS;
-    if (found.includes('hamlets') && !areas.hamlets.bare) for (const [file, [u, v]] of [['medai', medai], ['raizel', raizel]]) import(`./hamlets-${file}.js?v=1`).then(({ paint }) => field.avoid([], [(px, pz) => {
+    if (found.includes('hamlets') && !areas.hamlets.bare) for (const [source, [u, v]] of [[import('./hamlets-medai.js?v=13'), medai], [import('./hamlets-raizel.js?v=14'), raizel]]) source.then(({ paint }) => field.avoid([], [(px, pz) => {
       if (hypot(px - u, pz - v) > 88) return 0;
       const p = paint(px - u, pz - v);
       return p ? min(1, 1.25 * max(p[0], p[1], p[2])) : 0;

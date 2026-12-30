@@ -6,7 +6,7 @@ import * as way from './wayside-shapes.js?v=2';
 import { AQUA, CIRCLE, COURT, KEEP, LANDMARKS, SITE, TEMPLE, WATCH, aquaX, faceX, furniture, site } from './ruins-plan.js?v=3';
 import * as shape from './ruins-shapes.js?v=3';
 import * as mark from './road-shapes.js?v=1';
-import { buildTowers } from './towers.js?v=1';
+import { buildTowers } from './towers.js?v=3';
 import { pools, runes, shaft, signs as buildSigns } from './ruins-glow.js?v=1';
 
 export { KEEP };
@@ -197,13 +197,18 @@ export async function build(kit) {
 
   // ================= 組成網格
   const group = new THREE.Group(), slots = Array.from({ length:SLOTS }, () => [0, -1e4, 0, 1]), { material, uniforms } = makeMaterial(kit, slots);
-  const used = Object.values(kinds), tris = g => g ? g.attributes.position.count / 3 : 0; for (const k of used) k.shapes = [0, 1, 2].map(l => { const g = k.make(l); return g?.attributes.position.count ? g : null; });
+  const used = Object.values(kinds), tris = g => g ? g.attributes.position.count / 3 : 0; let slice = performance.now();
+  for (const k of used) {
+    if (performance.now() - slice > 60) { await kit.pause(); slice = performance.now(); }
+    k.shapes = [0, 1, 2].map(l => { const g = k.make(l); return g?.attributes.position.count ? g : null; });
+  }
   const mesh = new THREE.BatchedMesh(items.length, used.reduce((n, k) => n + k.shapes.reduce((m, g) => m + (g?.attributes.position.count ?? 0), 0), 0), 0, material);
   mesh.name = 'ruins-stone'; mesh.castShadow = mesh.receiveShadow = true; mesh.sortObjects = false; mesh.frustumCulled = false;
   for (const k of used) { k.ids = k.shapes.map(g => g ? mesh.addGeometry(g) : -1); k.triangles = k.shapes.map(tris); k.shapes = null; }
   for (const t of items) { const { ids } = kinds[t.kind]; t.id = mesh.addInstance(ids.find(i => i >= 0)); t.level = -1; mesh.setMatrixAt(t.id, t.m); mesh.setVisibleAt(t.id, false); t.shown = false; }
   const words = buildSigns(kit, letters, way.SIGN_FACE), rune = marks.finish(clock), pool = pools(kit, fires, clock), S = (r, y, a) => { const [x, z] = big(r * cos(a), r * sin(a)); return new THREE.Vector3(x, hall.y + y * Z, z); };
   const beam = shaft(kit, S(8, 16, PI - .85), S(1, 1.1, .4), 3.4, 3.1);
+  await kit.pause();
   const watch = buildTowers(kit); solids.push(...watch.solids);
   group.add(watch.group, mesh, rune, pool, beam, ...words.map(w => w.mesh));
 

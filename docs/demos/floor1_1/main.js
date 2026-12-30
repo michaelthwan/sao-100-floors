@@ -250,11 +250,14 @@ kit.compile = compile;
 // 起點附近遲來的模型在這裡登記，near 等它們一起完成
 const late = [];
 kit.wait = promise => { late.push(Promise.race([promise, new Promise(go => setTimeout(go, 12000))])); return promise; };   // 最多等 12 秒，背景執行緒出錯也不會卡住
-// 先取齊各區程式碼，再同時開始編譯和建造。編譯會佔滿處理器，與下載同時進行時，本機的簡單伺服器會拒絕連線，整區便會缺失
-const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=${name === 'houses' ? 62 : 61}`)])), fetched = Promise.allSettled(code.values());
+// 各區平行下載。建模分開排程，讓畫面、輸入和背景執行緒的回覆穿插執行。
+const versions = { houses:62, gate:64, water:62, cliffs:62, horunka:63, hamlets:63, ruins:63, woods:62, tolbana:63, labyrinth:62, meadow:62 };
+const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=${versions[name] ?? 61}`)]));
+const fetched = Promise.allSettled(code.values());
+kit.pause = () => new Promise(done => setTimeout(done));
 // 商店街和房屋同時顯示。先取貨品和材質，再於背景編譯。
 kit.film = film;
-const market = chosen.includes('houses') && import('./market.js?v=2')
+const market = chosen.includes('houses') && import('./market.js?v=4')
   .then(m => m.buildMarket(kit, light))
   .catch(error => { console.error('[market]', error); });
 fetched.then(() => {
@@ -267,7 +270,10 @@ async function load(name) {
   let counted = !first.includes(name);
   const count = () => { if (!counted) { counted = true; if (!--left) open(); } };
   try {
-    const module = await fetched.then(() => code.get(name)), made = await module.build(kit);
+    await fetched;
+    const module = await code.get(name);
+    await kit.pause();
+    const made = await module.build(kit);
     count();
     if (!made?.group) return;
     made.group.name = name;
@@ -296,12 +302,11 @@ async function load(name) {
 const settle = () => { light.paintLamps(); swap(true); light.survey(areas); swap(); };
 // near：起點附近齊備，可以開始走動。ready：全層齊備
 const near = Promise.all(first.map(load)).then(() => Promise.all(late)).then(() => { settle(); journey.near(); });
-// 主執行緒有空時也先建一區，不必等城內全部建好
-const outer = (async () => {
-  const jobs = [], spare = () => new Promise(go => globalThis.requestIdleCallback ? requestIdleCallback(go) : 0);
-  for (const name of rest) { await Promise.race([built, spare()]); jobs.push(load(name)); }
-  return Promise.all(jobs);
-})();
+// 先建道路和水域。其餘城外建模等到起點可操作，避免搶佔城內編譯的時間。
+const outer = Promise.all(rest.map(async name => {
+  await (['wayside', 'water'].includes(name) ? built : near);
+  return load(name);
+}));
 const ready = Promise.all([near, outer]).then(() => {
   // 動物避開路旁的圍欄、營地和遺跡
   if (areas.beasts?.ground) for (const s of areas.wayside?.solids ?? []) if (s.kind !== 'ramp') areas.beasts.ground.block(s.x, s.z, s.r ?? Math.min(6, Math.hypot(s.w, s.d) / 2));
@@ -454,12 +459,14 @@ function frame(now) {
   renderer.info.reset();
   hero.shadow(renderer);
   let q;
-  if (timer && queries.length < 5) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
+  const measuring = !$('stats').hidden;
+  if (measuring && timer && queries.length < 5) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
   globalThis.streetSample?.tick(camera.position);
   [calls, tris] = film.render(scene, camera, ms / 1000);
   if (names.visible && !kit.inside && !led) { if (third) hush(); else for (const s of names.children) s.visible = true; renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
   while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) { const d = queries.shift(); if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(d, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(d); }
+  if (!measuring) { since = now; return; }
   if (ms > 0 && ms < 1000) frames.push(ms);
   if (frames.length) report(now);
 }

@@ -9,7 +9,11 @@ const { hypot, max } = Math;
 
 export async function build(kit) {
   const P = planCliffs(kit), group = new THREE.Group(), solids = buildSolids(kit, P), parts = [];
-  const towers = buildTowers(P), arch = buildArch(P), chunks = [...buildFaces(kit, P), ...buildTops(kit, P), arch, ...towers], shapes = boulderShapes(), stones = scatterBoulders(kit, P, shapes);
+  await kit.pause();
+  const towers = buildTowers(P), arch = buildArch(P), chunks = [...buildFaces(kit, P)];
+  await kit.pause();
+  chunks.push(...buildTops(kit, P), arch, ...towers);
+  const shapes = boulderShapes(), stones = scatterBoulders(kit, P, shapes);
   solids.push(...arch.solids);
   for (const t of towers) solids.push({ kind:'drum', x:t.x, z:t.z, ...t.solid });
   for (const s of stones) if (s.solid) solids.push(s.solid);

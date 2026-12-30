@@ -4,16 +4,28 @@ import { maker } from './horunka-tools.js?v=2';
 import { smoke } from './horunka-skin.js?v=6';
 import { crowns } from './horunka-crown.js?v=1';
 import { flame } from './inn-kit.js?v=7';
-import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=12';
+import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=13';
 import { flock } from './hamlets-beasts.js?v=3';
-import { villagers } from './villagers.js?v=11';
-import * as medai from './hamlets-medai.js?v=12';
-import * as raizel from './hamlets-raizel.js?v=13';
+import { villagers } from './villagers.js?v=12';
+import * as medai from './hamlets-medai.js?v=13';
+import * as raizel from './hamlets-raizel.js?v=14';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-function village(kit, name, V, { seed, tone, openings, herds, pens, span, stones }) {
+// 兩張地面遮罩由原本的 paint 逐點計算並以 gzip 保存。讀不到就沿用即時計算。
+async function groundMask(name) {
+  if (!globalThis.DecompressionStream) return null;
+  try {
+    const file = await fetch(new URL(`./hamlets-${name}.bin?v=1`, import.meta.url));
+    if (!file.ok) return null;
+    const data = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return data.byteLength === 512 * 512 * 4 ? new Uint8Array(data) : null;
+  } catch { return null; }
+}
+const masks = { medai:groundMask('medai'), raizel:groundMask('raizel') };
+
+async function village(kit, name, V, { seed, tone, openings, herds, pens, span, stones }) {
   const [CX, CZ, Y] = V.AT, group = new THREE.Group(), near = new THREE.Group(), clock = { value:0 }, g = (x, z) => kit.height(x + CX, z + CZ) - Y;
   group.name = name; group.position.set(CX, Y, CZ);
   const mat = skin(kit, clock, openings, name);
@@ -21,7 +33,9 @@ function village(kit, name, V, { seed, tone, openings, herds, pens, span, stones
   const far = new THREE.Mesh(f.finish(), mat); far.name = name + '-far';
   const m = maker(kit.randomizer(seed + 1)), made = V.build(m, g, kit.randomizer(seed + 2)), shell = new THREE.Mesh(m.finish(), mat), steps = shell.geometry.userData.steps;
   shell.name = name + '-village'; shell.castShadow = shell.receiveShadow = true; shell.customDepthMaterial = shadowSkin();
-  const ground = plate(kit, V.AT, span, V.paint, tone, name, stones, V.STOP); ground.name = name + '-ground';
+  await kit.pause();
+  const ground = plate(kit, V.AT, span, V.paint, tone, name, stones, V.STOP, await masks[name]); ground.name = name + '-ground';
+  await kit.pause();
   const crown = made.clumps.length ? crowns(made.clumps, clock, kit.randomizer(seed + 3)) : null, light = glow(kit, made.lamps, g), plume = made.tops.length ? smoke(kit, clock, made.tops) : null;
   if (plume) plume.renderOrder = 3; light.name = name + '-glow';
   const cattle = flock(kit, [CX, CZ, Y], herds, pens, clock, name), folk = villagers(kit, name, [CX, CZ]);
@@ -55,8 +69,8 @@ function village(kit, name, V, { seed, tone, openings, herds, pens, span, stones
 export async function build(kit) {
   const group = new THREE.Group(), H = medai.HOME, W = raizel.HOME, seat = (h, list) => list.map(([x, y, z]) => [h.x + x * cos(h.turn) + z * sin(h.turn), y, h.z - x * sin(h.turn) + z * cos(h.turn)]);
   const list = [
-    village(kit, 'medai', medai, { seed:5200, span:medai.SPAN, tone:[.42, .295, .165], openings:seat(H, [[0, 1.2, 4.6], [3.6, 1.5, 2.6], [-3.6, 1.5, 2.6], [3.6, 1.5, -2.2], [-3.6, 1.5, -2.2]]), herds:[['cow', medai.COWS], ['sheep', medai.SHEEP]], pens:[medai.PASTURE, medai.FOLD] }),
-    village(kit, 'raizel', raizel, { seed:6400, span:raizel.SPAN, tone:[.63, .46, .27], stones:'vec3(.56,.44,.29),vec3(.50,.41,.31)', openings:seat(W, raizel.OPEN), herds:[['goat', raizel.GOATS]], pens:raizel.YARDS }),
+    await village(kit, 'medai', medai, { seed:5200, span:medai.SPAN, tone:[.42, .295, .165], openings:seat(H, [[0, 1.2, 4.6], [3.6, 1.5, 2.6], [-3.6, 1.5, 2.6], [3.6, 1.5, -2.2], [-3.6, 1.5, -2.2]]), herds:[['cow', medai.COWS], ['sheep', medai.SHEEP]], pens:[medai.PASTURE, medai.FOLD] }),
+    await village(kit, 'raizel', raizel, { seed:6400, span:raizel.SPAN, tone:[.63, .46, .27], stones:'vec3(.56,.44,.29),vec3(.50,.41,.31)', openings:seat(W, raizel.OPEN), herds:[['goat', raizel.GOATS]], pens:raizel.YARDS }),
   ];
   group.add(...list.map(v => v.group));
   const update = (dt, elapsed, camera) => { const p = camera.position, town = hypot(p.x - kit.TX, p.z - kit.TZ) < kit.R + 10; for (const v of list) v.update(dt, elapsed, camera, town); };

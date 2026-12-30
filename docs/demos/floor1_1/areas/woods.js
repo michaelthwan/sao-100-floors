@@ -87,7 +87,9 @@ function skin(kit, eye, scale) {
 
 export async function build(kit) {
   const way = await import('./wayside-spots.js?v=1').catch(() => null);   // 路旁景點，讀不到時照常種樹
-  const scale = { value:1 }, plan = planWoods(kit, way?.keep?.(kit.plan) ?? []), { items } = plan, eye = { value:new THREE.Vector3(1e6, 0, 0) }, { material, depth } = skin(kit, eye, scale), shapes = shapeSet();
+  const scale = { value:1 }, plan = planWoods(kit, way?.keep?.(kit.plan) ?? []), { items } = plan, eye = { value:new THREE.Vector3(1e6, 0, 0) };
+  await kit.pause();
+  const { material, depth } = skin(kit, eye, scale), shapes = shapeSet();
   // 遠處抽疏的樹，最後一級到 THIN 為止
   for (const [key, g] of [...shapes]) if (key.endsWith('/5')) { const t = g.clone(), s = t.attributes.span; for (let i = 0; i < s.count; i++) s.setY(i, THIN); shapes.set(key + '-', t); }
   let vertices = 0, indices = 0;

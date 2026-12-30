@@ -103,6 +103,7 @@ export async function build(kit) {
 
   const hidden = kit.scene.children.filter(o => o.name.startsWith('block-')).map(o => o.name.slice(6)).filter(n => !['land', 'labyrinth', 'beasts', 'quests'].includes(n));
   const rooms = layout(solids, CX, CZ, hidden), land = kit.scene.getObjectByName('block-land');
+  await kit.pause();
   const inside = maze(kit, solids); group.add(inside.group);
   const watch = garrison(kit, group, solids, CENTRE);
   let lift = 0, deep = false;

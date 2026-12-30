@@ -2,6 +2,7 @@
 // quoins, corbels, merlons and broken courses are single cut stones. AI collaboration, human_reviewed: false
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { visibleRange } from '../visible-range.js?v=1';
 import { TOWERS } from './towers-plan.js?v=1';
 import { planCliffs } from './cliffs-plan.js?v=5';
 
@@ -25,7 +26,7 @@ export function buildTowers(kit) {
     if (g.index) g = g.toNonIndexed(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.applyMatrix4(M.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(rx, turn, rz, 'YXZ')), one));
     const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const t = tone?.(p.getX(i), p.getY(i), p.getZ(i)) ?? [1, 1, 1]; for (let k = 0; k < 3; k++) c[i * 3 + k] = t[k] * tint; }
-    const out = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) out.setAttribute(k, g.attributes[k]); out.setAttribute('color', new THREE.BufferAttribute(c, 3)); { const o = new Float32Array(p.count * 3); for (let i = 0; i < o.length; i++) o[i] = home[i % 3]; out.setAttribute('home', new THREE.BufferAttribute(o, 3)); } (bins[bin] ??= []).push(out);
+    const out = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) out.setAttribute(k, g.attributes[k]); out.setAttribute('color', new THREE.BufferAttribute(c, 3)); { const o = new Float32Array(p.count * 3); for (let i = 0; i < o.length; i++) o[i] = home[i % 3]; out.setAttribute('home', new THREE.BufferAttribute(o, 3)); } out.userData.block = home; (bins[bin] ??= []).push(out);
   }
 
   TOWERS.forEach((t, n) => {
@@ -88,7 +89,7 @@ export function buildTowers(kit) {
     solids.push({ kind:'drum', x:X, z:Z, r:r * 1.44, y0:y0 - 6, y1:top + 6 });
   });
 
-  for (const [name, list] of Object.entries(bins)) { const g = mergeGeometries(list); list.forEach(a => a.dispose()); const m = new THREE.Mesh(g, mats[name]); m.name = 'towers-' + name; m.castShadow = name !== 'dark' && name !== 'fire'; m.receiveShadow = true; g.computeBoundingSphere(); group.add(m); }
+  for (const [name, list] of Object.entries(bins)) { const g = mergeGeometries(list); const m = new THREE.Mesh(g, mats[name]); m.name = 'towers-' + name; m.castShadow = name !== 'dark' && name !== 'fire'; m.receiveShadow = true; g.computeBoundingSphere(); visibleRange(m, list); group.add(m); }
   group.name = 'towers';
   return { group, solids, update(elapsed) { const n = kit.lamp.value; mats.dark.emissiveIntensity = n * .9; mats.fire.emissiveIntensity = .45 + n * (4 + .6 * sin(elapsed * 9) + .4 * sin(elapsed * 14.3)); } };
 }
