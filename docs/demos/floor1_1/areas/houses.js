@@ -24,10 +24,10 @@ const SWAP = new Set(['shop', 'niche', 'crates', 'oriel', 'stair', 'deck', 'sign
 const FLUSH = new Set(['window', 'niche', 'door', 'gate', 'shutters', 'blinds', 'arch', 'lintel', 'hood', 'footing', 'patch', 'scar', 'gash', 'damp', 'nook', 'post', 'brace', 'truss', 'band', 'sill', 'hatch', 'shop', 'ivy', 'pipe', 'lantern']);
 
 export async function build(kit) {
-  const plan = planTown(kit.town, kit.randomizer), group = kit.townGroup(), market = new URLSearchParams(location.search).has('street'), eye = new THREE.Vector3(1e6, 0, 0), high = { value:0 };
-  // street sample: list the shopfronts on the lane, and hide their bright awnings and ring signs there (market.js hangs its own)
+  const plan = planTown(kit.town, kit.randomizer), group = kit.townGroup(), eye = new THREE.Vector3(1e6, 0, 0), high = { value:0 };
+  // market: list the shopfronts on the lane, and hide their bright awnings and ring signs there (market.js hangs its own)
   kit.laneFronts = [];
-  for (const q of plan.parts) if (['shop', 'awning', 'sign', 'door', 'crates', 'pots', 'balcony', 'lantern'].includes(q.kind)) { const x = q.x + kit.TX, z = q.z + kit.TZ; if (x > -63 && x < -39 && z > 796 && z < 868) { kit.laneFronts.push({ kind:q.kind, x, y:q.y, z, turn:q.turn, sx:q.sx, sy:q.sy, sz:q.sz }); if (market && ['awning', 'sign', 'crates'].includes(q.kind)) q.sx = q.sy = q.sz = 1e-4; } }
+  for (const q of plan.parts) if (['shop', 'awning', 'sign', 'door', 'crates', 'pots', 'balcony', 'lantern'].includes(q.kind)) { const x = q.x + kit.TX, z = q.z + kit.TZ; if (x > -63 && x < -39 && z > 796 && z < 868) { kit.laneFronts.push({ kind:q.kind, x, y:q.y, z, turn:q.turn, sx:q.sx, sy:q.sy, sz:q.sz }); if (['awning', 'sign', 'crates'].includes(q.kind)) q.sx = q.sy = q.sz = 1e-4; } }
   // 從空中看時布簷略為放大，巷道才看得見色點
   const cloth = { value:1 };
   const chart = measure(kit.town, plan);
@@ -73,7 +73,7 @@ export async function build(kit) {
     });
   }
   // the same shopfront with an empty sill, for market shops that do not sell food (market.js lays out their goods)
-  const bare = market ? new Set(plan.parts.filter(p => p.kind === 'shop' && MARKET.some(m => m.sill && Math.hypot(m.front - p.x - kit.TX, m.z - p.z - kit.TZ) < .3))) : new Set();
+  const bare = new Set(plan.parts.filter(p => p.kind === 'shop' && MARKET.some(m => m.sill && Math.hypot(m.front - p.x - kit.TX, m.z - p.z - kit.TZ) < .3)));
   if (bare.size) { shapes.bare0 = FINE.shop(true); shapes.bare1 = PLAIN.shop[0][1](); const far = PLAIN.shop[0][0]; swap.bare0 = far * 2; swap.bare1 = far * 2 + 1; levels.bare = [{ from:0, name:'bare0' }, { from:far, name:'bare1' }]; }
   const pooled = pool(shapes, swap), shared = { eye, cloth, lamp:kit.lamp, shapes:shapeTable(pooled.texels), leaves:leafMaterial().map, stone }, data = partTable(plan.parts, KINDS);
   const blank = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(CHUNK * 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(CHUNK * 3), 3)); g.instanceCount = 0; return g; };

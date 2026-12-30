@@ -29,7 +29,7 @@ AI 協作，`human_reviewed: false`。遊戲入口是 `index.html`，以本機�
 ## 畫面
 
 - 雲在 `clouds.js`，遠樹卡片在 `areas/tree-cards.js`，西路四座石塔的位置在 `areas/towers-plan.js`。
-- 商店街只在網址加上 `?street=1` 時出現。八間店的招牌、貨品、碰撞和買賣都讀 `market-plan.js`。收購價為暫定。
+- 商店街隨城鎮載入。八間店的招牌、貨品、碰撞和買賣都讀 `market-plan.js`。收購價為暫定。
 - 刀光和命中在 `play/slash-fx.js`，塵土和閃避在 `play/combat-fx.js`。兩者只讀戰鬥規則，不改傷害和時間。
 
 ## 測試

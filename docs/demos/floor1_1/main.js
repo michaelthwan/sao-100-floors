@@ -41,7 +41,7 @@ const spots = {
   '西北門外（步行）':[TX - 372, 1.7, TZ - 408, 318, 1], '霍倫卡村（步行）':[P.horunka[0] - 14, 1.7, P.horunka[1] + 72, 0, 1],
   '山谷（步行）':[88, 1.7, -160, 0, 5], '梅達伊（步行）':[436, 1.7, 112, 12, 2], '湖畔（步行）':[596, 1.7, 118, 128, 0], '拱橋（步行）':[480, 3.7, 438, 95, 0], '雲瀑台（步行）':[864, 5.8, 1212, 100, -6], '遺跡群（步行）':[866, 1.7, -140, 66, 4],
   '托爾巴納（步行）':[392, 1.7, -556, 100, 4], '迷宮塔前（步行）':[458, 1.7, -874, 350, 12], '北之洞窟（步行）':[-690, 1.7, -196, 0, 3], '雷傑爾（步行）':[-920, 1.7, 740, 225, 2],
-  '樣本街道（步行）':[-51, 1.7, 800, 180, 4],
+  '商店街（步行）':[-51, 1.7, 800, 180, 4],
   '城鎮俯瞰':[TX - 560, 330, TZ - 620, 138, -26], '整層俯瞰':[0, 1500, 2350, 0, -38],
   '霍倫卡':[P.horunka[0] + 60, 32, P.horunka[1] + 170, 340, -10], '山谷':[plan.horst.gap - 10, 8, plan.horst.z + 260, 0, 3],
   '梅達伊與遺跡':[P.medai[0] - 60, 60, P.medai[1] + 190, 45, -10], '托爾巴納':[P.tolbana[0] - 70, 75, P.tolbana[1] + 215, 14, -17],
@@ -251,7 +251,12 @@ kit.compile = compile;
 const late = [];
 kit.wait = promise => { late.push(Promise.race([promise, new Promise(go => setTimeout(go, 12000))])); return promise; };   // 最多等 12 秒，背景執行緒出錯也不會卡住
 // 先取齊各區程式碼，再同時開始編譯和建造。編譯會佔滿處理器，與下載同時進行時，本機的簡單伺服器會拒絕連線，整區便會缺失
-const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=61`)])), fetched = Promise.allSettled(code.values());
+const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=${name === 'houses' ? 62 : 61}`)])), fetched = Promise.allSettled(code.values());
+// 商店街和房屋同時顯示。先取貨品和材質，再於背景編譯。
+kit.film = film;
+const market = chosen.includes('houses') && import('./market.js?v=2')
+  .then(m => m.buildMarket(kit, light))
+  .catch(error => { console.error('[market]', error); });
 fetched.then(() => {
   if (['houses', 'fine', 'garden'].some(a => chosen.includes(a))) { const { lit, plain } = rehearse(kit); kit.warm(lit).catch(() => {}); kit.compile(plain).catch(() => {}); }
 });
@@ -268,7 +273,15 @@ async function load(name) {
     made.group.name = name;
     light.dress(made.group);
     // 先在背景編譯著色器，加入場景時才不會停頓
-    await compile(made.group);
+    const [, shops] = await Promise.all([compile(made.group), name === 'houses' && market]);
+    if (shops) {
+      made.group.add(shops.group);
+      shops.group.position.set(-kit.TX, 0, -kit.TZ);
+      walk.add('market', shops.solids.map(s => ({ ...s, x:s.x - TX, z:s.z - TZ })));
+      for (const target of shops.targets) play.target(target);
+      globalThis.streetSample = shops;
+      shops.show(true);
+    }
     scene.add(made.group);
     areas[name] = made;
     // 城外的區以世界座標交出 solids，標明 world:true
@@ -468,9 +481,5 @@ travel = kit.travel = createTravel(kit, { place,
   look(y, p) { yaw = y; pitch = p; hero.turnTo(y); }, walk() { lens(60); mode(false); $('spot').selectedIndex = -1; },
   free:() => solidView ? '方塊檢視中不能傳送' : journey.mode !== 'free' || combat.falling ? '現在不能傳送' : run.fighting() ? '戰鬥結束後才能傳送' : '' });
 renderer.setAnimationLoop(frame);
-// 商店街。只在網址加上 ?street=1 時出現
-if (query.has('street')) ready.then(async () => {
-  kit.film = film; globalThis.streetSample = await (await import('./market.js?v=1')).buildMarket(kit, light, walk, query.get('signs') === 'iron' ? 'iron' : 'wood');
-  streetSample.show(true); dirty = true; });
 // 測試用
 globalThis.floor1_1 = { travel, run, play, terrain, THREE, scene, areas, near, ready, kit, walk, rooms, hero, follow, combat, eye, place, setQuality, setHour, light, film, camera, setFlying, journey, lens(fov) { journey.stop(); lens(fov); }, aim(heading, tilt) { journey.stop(); yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); hero.turnTo(yaw); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };
