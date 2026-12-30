@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 1 層任務樹</title>
+<link rel="stylesheet" href="quests.css?v=1">
+<script defer src="../play/quest-world.js?v=3"></script>
+<script defer src="../play/dialogue-book.js?v=1"></script>
+<script defer src="../play/quest-story.js?v=4"></script>
+<script defer src="../play/quest-side.js?v=2"></script>
+<script defer src="../play/quest-index.js?v=1"></script>
+<script defer src="quests.js?v=2"></script>
+</head>
+<body>
+<header>
+  <h1><small>第 1 層</small>任務樹</h1>
+  <span id="count"></span>
+  <nav><button id="design" aria-pressed="true">故事結構</button><button id="state" aria-pressed="false">遊玩進度</button></nav>
+  <button id="export">匯出 JSON</button>
+</header>
+<form id="filters">
+  <label>地區<select name="area"></select></label>
+  <label>人物<select name="who"></select></label>
+  <label>路線<select name="line"></select></label>
+  <label>建議等級<select name="level"></select></label>
+  <label class="search">搜尋<input name="term" type="search" placeholder="任務、代號或台詞"></label>
+  <button type="reset">清除篩選</button>
+</form>
+<section id="save" hidden><span id="source"></span><button id="refresh">重新讀取</button><label class="import">讀取檔案<input type="file" id="file" accept=".json"></label></section>
+<main>
+  <section class="tree">
+    <div class="legend"><strong>主線</strong><span>支線</span><span>分歧</span><output id="matches"></output></div>
+    <div id="graph"></div>
+  </section>
+  <article>
+    <div id="summary"></div>
+    <nav id="tabs"><button aria-pressed="true">步驟</button><button aria-pressed="false">台詞</button><button aria-pressed="false">試讀</button><button aria-pressed="false">地圖</button></nav>
+    <div id="detail"></div>
+  </article>
+</main>
+</body></html>
