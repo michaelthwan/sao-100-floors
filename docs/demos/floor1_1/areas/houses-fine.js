@@ -118,7 +118,7 @@ export const FINE = {
 };
 // 店面和花箱的近景
 Object.assign(FINE, {
-  shop() {
+  shop(bare) {
     const m = maker(), r = chance(.47), P = { tint:1, hex:'#ffffff' }, W = { tint:0, hex:TIMBER };
     // 石腳、漆木裙板、三格菱格窗、簷板
     for (let i = 0; i < 4; i++) rock(m, (i - 1.5) * .59, .13, .58, .27, .02, .235 + r(0, .02), r, { hide:'dt', more:{ tint:0, gloss:-1 }, hexes:['#c8bca6', '#b9ae9b', '#d0c5b1'] });
@@ -129,6 +129,7 @@ Object.assign(FINE, {
     for (const x of [-.36, .36]) timber(m, x, 1.46, .1, .085, 1.2, .13, r, P);
     timber(m, 0, 1.76, .1, 2.1, .06, .1, r, P); timber(m, 0, 2.2, .14, 2.42, .27, .22, r, P); timber(m, 0, 2.36, .18, 2.54, .08, .34, r, P);
     timber(m, 0, .885, .27, 2.42, .075, .46, r, W); for (const x of [-.85, 0, .85]) { timber(m, x, .77, .28, .08, .17, .22, r, W); }
+    if (bare) return m.finish();
     // 櫃上的貨：麵包、碗、果籃
     const ball = (x, y, z, a, b, hex) => m.add(new THREE.SphereGeometry(1, 7, 4).scale(a, b, a * .8), hex, { x, y, z, ry:r(0, 3), smooth:true });
     for (const [x, hex] of [[-.78, '#9a6a3c'], [.08, '#8c7350'], [.80, '#7a5a3a']]) { m.drum(x, .92, .34, .15, .085, hex, 8, .19, { gloss:-2 }); }

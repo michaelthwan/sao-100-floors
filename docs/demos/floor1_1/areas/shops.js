@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STANDS } from '../play/cast.js?v=4';
 import { createParts } from './shops-parts.js?v=1';
 import { buildStand, buildFar, BLOCKS, STYLE, SIGN } from './shops-stands.js?v=1';
-import { createShops } from '../play/shop.js?v=4';
+import { createShops } from '../play/shop.js?v=5';
 import { createBag } from '../play/bag.js?v=5';
 
 const { sin, cos, PI, hypot } = Math;
@@ -30,7 +30,7 @@ function signs(renderer) {
 
 export async function build(kit) {
   // 背包會把提燈的光源加進場景，盡早加入可減少重新編譯
-  const bag = createBag(kit); createShops(kit);
+  const bag = createBag(kit); kit.trade = createShops(kit);
   const group = new THREE.Group(), clock = { value:0 }, random = kit.randomizer(4127), solids = [], stands = [];
   const material = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86, map:signs(kit.renderer), side:THREE.DoubleSide });
   material.customProgramCacheKey = () => 'shops';

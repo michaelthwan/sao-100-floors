@@ -47,8 +47,8 @@ export function createFilm(renderer, light) {
       c+=(textureLod(from,at+along*1.385,0.)+textureLod(from,at-along*1.385,0.))*.316; c+=(textureLod(from,at+along*3.231,0.)+textureLod(from,at-along*3.231,0.))*.0703; gl_FragColor=c; }`);
   const U = light.uniforms;
   const grade = pass({ shade:{ value:shade.texture }, glow:{ value:soft.texture }, wide:{ value:blur.texture }, eyeToWorld:{ value:new THREE.Matrix4() }, air:light.film.air, exposure:light.film.exposure,
-    uSun:U.uSun, uSunTint:U.uSunTint, uZenith:U.uZenith, uHorizon:U.uHorizon, uNight:U.uNight, sunAt:{ value:new THREE.Vector3() }, indoor:{ value:0 }, contactOn:{ value:1 }, half_:{ value:new THREE.Vector2() } }, `${eye} ${airGLSL}
-    uniform sampler2D picture,shade,glow,wide; uniform mat4 eyeToWorld; uniform float air,exposure,uNight,indoor,contactOn; uniform vec3 sunAt; uniform vec2 half_;
+    uSun:U.uSun, uSunTint:U.uSunTint, uZenith:U.uZenith, uHorizon:U.uHorizon, uNight:U.uNight, sunAt:{ value:new THREE.Vector3() }, indoor:{ value:0 }, contactOn:{ value:1 }, nearHaze:{ value:0 }, half_:{ value:new THREE.Vector2() } }, `${eye} ${airGLSL}
+    uniform sampler2D picture,shade,glow,wide; uniform mat4 eyeToWorld; uniform float air,exposure,uNight,indoor,contactOn,nearHaze; uniform vec3 sunAt; uniform vec2 half_;
     vec3 aces(vec3 x){ // Hill 的擬合，保留暖色層次
       const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777), b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
       x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(b*x,0.,1.);
@@ -67,6 +67,7 @@ export function createFilm(renderer, light) {
         vec3 path=mat3(eyeToWorld)*p; float l=length(path), h=eyeToWorld[3].y, k=path.y/90.;
         float density=exp(-max(h,0.)/90.)*(abs(k)<.001?1.:(1.-exp(-k))/k);
         float thick=air*.00048*max(0.,l-60.)*clamp(density,0.,1.3)+air*.00006*l+air*.0011*max(0.,l-1500.);
+        thick+=nearHaze*(1.-.45*uNight)*(.0044*max(0.,l-9.)*exp(-max(l-120.,0.)/160.)*clamp(density,0.,1.2)); // street sample: buildings fade in layers from 9 m on
         vec3 way=path/l; way.y=abs(way.y)*.35;
         vec3 veil=mix(airColour(normalize(way)),uZenith*1.5+uHorizon*.25,.38*(1.-uNight)*exp(-thick*1.2));
         c=mix(c,veil,(1.-exp(-thick))*(1.-indoor));

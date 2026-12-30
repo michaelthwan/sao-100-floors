@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { createKit } from '../kit.js?v=5';
 import { createLight } from '../light.js?v=5';
-import { createFilm } from '../film.js?v=7';
+import { createFilm } from '../film.js?v=8';
 import { createTerrain } from '../terrain.js?v=5';
 import { createHero } from './hero.js?v=25';
 import { createFollow } from './follow.js?v=24';

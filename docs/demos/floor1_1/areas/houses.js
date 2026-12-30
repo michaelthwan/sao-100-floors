@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { KINDS, NEAR, planTown } from './houses-plan.js?v=8';
 import { CHUNK, PARTS, PLAIN, flatHouse, gableHouse, pool } from './houses-shapes.js?v=8';
 import { detail, bodyDepth, bodySkin, partDepth, partSkin, partTable, shapeTable, volumeTable } from './houses-skin.js?v=10';
-import { EXTRA, FINE, NEARER } from './houses-fine.js?v=9';
+import { EXTRA, FINE, NEARER } from './houses-fine.js?v=10';
 import { ground, measure } from './houses-ground.js?v=10';
 import { buildInn } from './inn.js?v=8';
 import { lands, onShadow } from './shadow-pass.js?v=1';
 import { leafMaterial } from '../../floor-001/vegetation/leaves.js';
+import { MARKET } from '../market-plan.js?v=4';
 
 const MIDDLE = 300, BLEND = 14, CAST = new Set(['awning', 'tree', 'dormer', 'chimney', 'pergola', 'laundry', 'balcony', 'shop', 'well', 'crates', 'pots', 'hood', 'bracket', 'deck', 'sign', 'sill', 'stair', 'oriel']);
 // 細小零件的投影距離，再遠時影子小於一格
@@ -23,7 +24,10 @@ const SWAP = new Set(['shop', 'niche', 'crates', 'oriel', 'stair', 'deck', 'sign
 const FLUSH = new Set(['window', 'niche', 'door', 'gate', 'shutters', 'blinds', 'arch', 'lintel', 'hood', 'footing', 'patch', 'scar', 'gash', 'damp', 'nook', 'post', 'brace', 'truss', 'band', 'sill', 'hatch', 'shop', 'ivy', 'pipe', 'lantern']);
 
 export async function build(kit) {
-  const plan = planTown(kit.town, kit.randomizer), group = kit.townGroup(), eye = new THREE.Vector3(1e6, 0, 0), high = { value:0 };
+  const plan = planTown(kit.town, kit.randomizer), group = kit.townGroup(), market = new URLSearchParams(location.search).has('street'), eye = new THREE.Vector3(1e6, 0, 0), high = { value:0 };
+  // street sample: list the shopfronts on the lane, and hide their bright awnings and ring signs there (market.js hangs its own)
+  kit.laneFronts = [];
+  for (const q of plan.parts) if (['shop', 'awning', 'sign', 'door', 'crates', 'pots', 'balcony', 'lantern'].includes(q.kind)) { const x = q.x + kit.TX, z = q.z + kit.TZ; if (x > -63 && x < -39 && z > 796 && z < 868) { kit.laneFronts.push({ kind:q.kind, x, y:q.y, z, turn:q.turn, sx:q.sx, sy:q.sy, sz:q.sz }); if (market && ['awning', 'sign', 'crates'].includes(q.kind)) q.sx = q.sy = q.sz = 1e-4; } }
   // 從空中看時布簷略為放大，巷道才看得見色點
   const cloth = { value:1 };
   const chart = measure(kit.town, plan);
@@ -68,13 +72,16 @@ export async function build(kit) {
       return { from, name:kind + i };
     });
   }
+  // the same shopfront with an empty sill, for market shops that do not sell food (market.js lays out their goods)
+  const bare = market ? new Set(plan.parts.filter(p => p.kind === 'shop' && MARKET.some(m => m.sill && Math.hypot(m.front - p.x - kit.TX, m.z - p.z - kit.TZ) < .3))) : new Set();
+  if (bare.size) { shapes.bare0 = FINE.shop(true); shapes.bare1 = PLAIN.shop[0][1](); const far = PLAIN.shop[0][0]; swap.bare0 = far * 2; swap.bare1 = far * 2 + 1; levels.bare = [{ from:0, name:'bare0' }, { from:far, name:'bare1' }]; }
   const pooled = pool(shapes, swap), shared = { eye, cloth, lamp:kit.lamp, shapes:shapeTable(pooled.texels), leaves:leafMaterial().map, stone }, data = partTable(plan.parts, KINDS);
   const blank = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(CHUNK * 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(CHUNK * 3), 3)); g.instanceCount = 0; return g; };
   const skin = partSkin(data, shared), shade = partDepth(data, shared), ROOM = 220000;
   const solid = batch('parts', blank(), skin, ROOM), dark = batch('parts-cast', blank(), skin, ROOM, shade);
   const leafy = partSkin(data, shared, true), crown = batch('tree', PARTS.tree(), leafy, plan.counts.tree), canopy = batch('tree-cast', PARTS.tree(), leafy, plan.counts.tree, partDepth(data, shared, true));
   for (const kind in levels) for (const l of levels[kind]) { l.batch = l.tree ? crown : solid; l.start = l.tree ? 0 : pooled.chunks[l.name].from; l.count = l.tree ? 1 : pooled.chunks[l.name].count; }
-  for (const o of plan.owners) for (const s of o.spans) { s.reach = KINDS[s.kind]; s.levels = levels[s.kind]; s.flush = FLUSH.has(s.kind); s.hung = HUNG.has(s.kind); s.swap = SWAP.has(s.kind); s.cast = CAST.has(s.kind); }
+  for (const o of plan.owners) for (const s of o.spans) { s.reach = KINDS[s.kind]; s.levels = levels[bare.has(plan.parts[s.from]) ? 'bare' : s.kind]; s.flush = FLUSH.has(s.kind); s.hung = HUNG.has(s.kind); s.swap = SWAP.has(s.kind); s.cast = CAST.has(s.kind); }
   // 每個零件的位置和朝向：[x, y, z, 法線 x, y, z]。瓦片的法線垂直於斜面。
   const lay = new Float32Array(plan.parts.length * 6);
   plan.parts.forEach((p, i) => { const k = p.lit < 0 ? -p.lit : 0, n = k ? 1 / Math.hypot(1, k) : 1; lay.set([p.x, p.y, p.z, Math.sin(p.turn) * (k || 1) * n, k ? n : 0, Math.cos(p.turn) * (k || 1) * n], i * 6); });

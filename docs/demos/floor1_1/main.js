@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AREAS, buildWorld } from './world.js?v=10';
 import { createKit } from './kit.js?v=5';
 import { createLight } from './light.js?v=5';
-import { createFilm } from './film.js?v=7';
+import { createFilm } from './film.js?v=8';
 import { createRun } from './play/travel-run.js?v=8';
 import { createTravel } from './play/travel.js?v=1';
 import { createWalk } from './walk.js?v=9';
@@ -41,6 +41,7 @@ const spots = {
   '西北門外（步行）':[TX - 372, 1.7, TZ - 408, 318, 1], '霍倫卡村（步行）':[P.horunka[0] - 14, 1.7, P.horunka[1] + 72, 0, 1],
   '山谷（步行）':[88, 1.7, -160, 0, 5], '梅達伊（步行）':[436, 1.7, 112, 12, 2], '湖畔（步行）':[596, 1.7, 118, 128, 0], '拱橋（步行）':[480, 3.7, 438, 95, 0], '雲瀑台（步行）':[864, 5.8, 1212, 100, -6], '遺跡群（步行）':[866, 1.7, -140, 66, 4],
   '托爾巴納（步行）':[392, 1.7, -556, 100, 4], '迷宮塔前（步行）':[458, 1.7, -874, 350, 12], '北之洞窟（步行）':[-690, 1.7, -196, 0, 3], '雷傑爾（步行）':[-920, 1.7, 740, 225, 2],
+  '樣本街道（步行）':[-51, 1.7, 800, 180, 4],
   '城鎮俯瞰':[TX - 560, 330, TZ - 620, 138, -26], '整層俯瞰':[0, 1500, 2350, 0, -38],
   '霍倫卡':[P.horunka[0] + 60, 32, P.horunka[1] + 170, 340, -10], '山谷':[plan.horst.gap - 10, 8, plan.horst.z + 260, 0, 3],
   '梅達伊與遺跡':[P.medai[0] - 60, 60, P.medai[1] + 190, 45, -10], '托爾巴納':[P.tolbana[0] - 70, 75, P.tolbana[1] + 215, 14, -17],
@@ -441,6 +442,7 @@ function frame(now) {
   hero.shadow(renderer);
   let q;
   if (timer && queries.length < 5) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
+  globalThis.streetSample?.tick(camera.position);
   [calls, tris] = film.render(scene, camera, ms / 1000);
   if (names.visible && !kit.inside && !led) { if (third) hush(); else for (const s of names.children) s.visible = true; renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
@@ -466,5 +468,9 @@ travel = kit.travel = createTravel(kit, { place,
   look(y, p) { yaw = y; pitch = p; hero.turnTo(y); }, walk() { lens(60); mode(false); $('spot').selectedIndex = -1; },
   free:() => solidView ? '方塊檢視中不能傳送' : journey.mode !== 'free' || combat.falling ? '現在不能傳送' : run.fighting() ? '戰鬥結束後才能傳送' : '' });
 renderer.setAnimationLoop(frame);
+// 商店街。只在網址加上 ?street=1 時出現
+if (query.has('street')) ready.then(async () => {
+  kit.film = film; globalThis.streetSample = await (await import('./market.js?v=1')).buildMarket(kit, light, walk, query.get('signs') === 'iron' ? 'iron' : 'wood');
+  streetSample.show(true); dirty = true; });
 // 測試用
 globalThis.floor1_1 = { travel, run, play, terrain, THREE, scene, areas, near, ready, kit, walk, rooms, hero, follow, combat, eye, place, setQuality, setHour, light, film, camera, setFlying, journey, lens(fov) { journey.stop(); lens(fov); }, aim(heading, tilt) { journey.stop(); yaw = -THREE.MathUtils.degToRad(heading); pitch = THREE.MathUtils.degToRad(tilt); hero.turnTo(yaw); }, go, spots, renderer, world, toggles, get state() { return { flying, calls, tris }; } };

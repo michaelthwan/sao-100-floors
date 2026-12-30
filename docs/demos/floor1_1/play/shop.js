@@ -1,9 +1,11 @@
 // 三間店的買賣。規則用共用商店核心，畫面為一個視窗。由對話選項打開。
 import { createShop } from '../../../shared/shop/shop.js';
+import { TRADE } from '../market-plan.js?v=4';
 import { dressPanel, el, button, row, purse, keepFocus } from './bag-look.js?v=3';
 
 // sells 為出售的物品。buys 為收購的物品和基準價，實付一半
 const SHOPS = {
+  ...TRADE,
   mira:{ title:'米菈麵包店', sells:['black_bread', 'cream', 'milk'], buys:{} },
   dorn:{ title:'多恩雜貨店', sells:['lantern', 'boots', 'black_bread'], buys:{ lantern:80, boots:150, boar_hide:24 } },
   selka:{ title:'賽爾卡藥草店', sells:['potion'], buys:{ herb:36, potion:30 } },
@@ -47,7 +49,7 @@ export function createShops(kit) {
       refresh();
     };
     const list = title => { const h = el('h3', '', title), ul = el('ul', 'goods'); body.append(h, ul); return ul; };
-    const buying = list('買入');
+    const buying = s.sells.length ? list('買入') : null;
     for (const id of s.sells) {
       const one = button('買 1', trade('buy', id, () => 1)), acts = [one], tool = ITEMS[id].kind === 'tool';
       one.setAttribute('aria-label', `買 1 ${UNIT[id] ?? '件'}${ITEMS[id].name}`);
