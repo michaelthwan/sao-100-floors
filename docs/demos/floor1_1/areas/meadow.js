@@ -1,16 +1,16 @@
 // 城外的草、花、蝴蝶。以 4 公尺的塊鋪在鏡頭四周，每幀只交出看得見的塊。
-import { createField, CELL } from './meadow-field.js?v=12';
+import { createField, CELL } from './meadow-field.js?v=30';
 import { groundColour } from './terrain-colour.js?v=6';
 import { bed, BEDS } from './meadow-lands.js?v=4';
 import { along } from '../terrain.js?v=5';
-import { createPlants } from './meadow-plants.js?v=13';
+import { createPlants } from './meadow-plants.js?v=34';
 
 const { hypot, floor, ceil, sqrt, min, max } = Math;
 
 export async function build(kit) {
   const { THREE, TX, TZ, height } = kit, solidsOf = ['hamlets', 'ruins', 'tolbana', 'labyrinth', 'water', 'cliffs', 'rim', 'forest'];
   const field = await createField(kit, groundColour(kit)), plants = createPlants(kit, field), { shared } = plants;
-  const group = new THREE.Group(), REACH = 88;
+  const group = new THREE.Group(), REACH = 160, AHEAD = 22;   // 看得見的最遠距離；再往外預先鋪好的寬度
   // 每層：形狀、材質、塊數上限、最遠距離
   const layer = (geometry, material, most) => {
     const cell = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -18,10 +18,10 @@ export async function build(kit) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
     group.add(mesh);
-    return { mesh, geometry, cell, most, count:0 };
+    return { mesh, geometry, cell, most, count:0, lost:0 };
   };
-  const grass = [layer(plants.bladeShape(plants.BLADES, [0, .36, .72, 1]), plants.blade, 90), layer(plants.bladeShape(330, [0, .5, 1]), plants.blade, 330), layer(plants.bladeShape(90, [0, 1]), plants.blade, 1500)];
-  const flowers = [layer(plants.flowerShape(plants.FLOWERS, 7, true), plants.flower, 220), layer(plants.flowerShape(25, 4, false), plants.flower, 900)];
+  const grass = [layer(plants.bladeShape(plants.BLADES, [0, .36, .72, 1]), plants.blade, 90), layer(plants.bladeShape(330, [0, .5, 1]), plants.blade, 330), layer(plants.bladeShape(90, [0, 1]), plants.blade, 1500), layer(plants.bladeShape(36, [0, 1]), plants.blade, 3000)];
+  const flowers = [layer(plants.flowerShape(52, 7, true), plants.flower, 260), layer(plants.flowerShape(52, 4, false), plants.flower, 1300), layer(plants.flowerShape(28, 4, false), plants.flower, 2600)];
   const ferns = layer(plants.fernShape(7), plants.fern, 160), sheet = plants.sheet(), MOTES = 136;
   group.add(sheet);
   // 0 為蝴蝶，1 為草絮，2 為湖邊的蜻蜓，3 為樹林和水邊夜裡的螢火
@@ -30,8 +30,8 @@ export async function build(kit) {
   motes.cell.needsUpdate = true; motes.geometry.instanceCount = MOTES;
   const layers = [...grass, ...flowers, ferns];
 
-  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 3.2);
-  const put = (l, x, z, seed, born) => { if (l.count < l.most) { const a = l.cell.array, i = l.count++ * 4; a[i] = x; a[i + 1] = z; a[i + 2] = seed; a[i + 3] = born; } };
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 3.2), wide = new THREE.Sphere(new THREE.Vector3(), 19);
+  const put = (l, x, z, seed, born) => { if (l.count < l.most) { const a = l.cell.array, i = l.count++ * 4; a[i] = x; a[i + 1] = z; a[i + 2] = seed; a[i + 3] = born; } else l.lost++; };
   function hide() { for (const l of layers) l.mesh.visible = false; motes.mesh.visible = false; }
   const ease = t => { t = min(1, max(0, t)); return t * t * (3 - 2 * t); };
   const rough = (x, z) => { const i = floor(x), j = floor(z), a = ease(x - i), b = ease(z - j), h = field.hash; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
@@ -58,7 +58,7 @@ export async function build(kit) {
     });
     if (solids.length || extra.length) field.avoid(solids, extra);
     // 樹林區已算好配置，這裡只取用結果
-    if (found.includes('forest')) import('./forest-plan.js?v=6').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
+    if (found.includes('forest')) import('./forest-plan.js?v=7').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
     // 兩村的小路和田
     const { medai, raizel } = kit.terrain.PADS;
     if (found.includes('hamlets') && !areas.hamlets.bare) for (const [file, [u, v]] of [['medai', medai], ['raizel', raizel]]) import(`./hamlets-${file}.js?v=1`).then(({ paint }) => field.avoid([], [(px, pz) => {
@@ -79,41 +79,45 @@ export async function build(kit) {
       }
       return k;
     }])).catch(() => {});
-    if (found.includes('ruins') && !areas.ruins.bare) import('./ruins-plan.js?v=2').then(({ KEEP }) => field.avoid([], [(px, pz) => KEEP.some(([u, v, r]) => hypot(px - u, pz - v) < r) ? .7 : 0])).catch(() => {});
+    if (found.includes('ruins') && !areas.ruins.bare) import('./ruins-plan.js?v=3').then(({ KEEP }) => field.avoid([], [(px, pz) => KEEP.some(([u, v, r]) => hypot(px - u, pz - v) < r) ? .7 : 0])).catch(() => {});
   }
   function update(dt, elapsed, camera) {
     learn(elapsed);
     const { x, y, z } = camera.position;
     // 鎮內不畫。離地太高或離開起伏範圍也不畫
-    const town = hypot(x - TX, z - TZ), away = min(1, max(0, (town - 520) / 25)), reach = 56 + (REACH - 56) * away, lift = y - height(x, z);
+    const town = hypot(x - TX, z - TZ), away = min(1, max(0, (town - 520) / 25)), reach = 56 + (REACH * min(1, sqrt(kit.detail.value)) - 56) * min(1, max(0, (town - 500) / 130)), lift = y - height(x, z);
     // 花田的底色只在城外 700 公尺內顯示
     sheet.visible = town > 545 && BEDS.some(f => hypot(x - f.x, y, z - f.z) < 700 * min(1.5, sqrt(kit.detail.value)));
     if (!camera.isPerspectiveCamera || town < 470 || lift > reach || hypot(x, z) > kit.plan.radius + reach) return hide();
-    shared.mTime.value = elapsed; shared.mEye.value.copy(camera.position);
+    shared.mTime.value = globalThis.mNow = elapsed; shared.mEye.value.copy(camera.position);
     const detail = kit.detail.value, dense = min(1.7, max(.45, sqrt(detail)));
     // 鎮旁沿用鎮的預算，只留稀疏的草
     const thick = min(dense, 1 + away) * (.32 + .68 * away);
     shared.mThick.value = thick; shared.mReach.value = reach; shared.mBloom.value = away;
     shared.mLake.value = 1 - min(1, max(0, (kit.terrain.wetland(x, z) - 14) / 30));
-    field.follow(x, z, reach, elapsed, 2.5);
+    field.follow(x, z, reach + AHEAD, elapsed, 2.5, reach);
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(view);
     for (const l of layers) l.count = 0;
-    const a = floor((x - reach) / CELL), b = ceil((x + reach) / CELL), c = floor((z - reach) / CELL), d = ceil((z + reach) / CELL);
-    for (let j = c; j < d; j++) for (let i = a; i < b; i++) {
-      const born = field.age(i, j);
-      if (born < 0) continue;
+    // 先以 16 公尺的方塊篩選，再看當中的 4 公尺小塊
+    const W = 16, PER = W / CELL;
+    for (let v = floor((z - reach) / W); v <= (z + reach) / W; v++) for (let u = floor((x - reach) / W); u <= (x + reach) / W; u++) {
+     const born = field.age(u * PER, v * PER); if (born < 0) continue;
+     const mx = (u + .5) * W, mz = (v + .5) * W; if ((mx - x) ** 2 + (mz - z) ** 2 > (reach + 12) ** 2) continue;
+     wide.center.set(mx, field.level[field.index(u * PER + 2, v * PER + 2)], mz); if (!frustum.intersectsSphere(wide)) continue;
+     for (let j = v * PER; j < v * PER + PER; j++) for (let i = u * PER; i < u * PER + PER; i++) {
       const k = field.index(i, j), cover = field.cover[k], bloom = field.bloom[k];
       if (cover < .02) continue;
       const px = (i + .5) * CELL, pz = (j + .5) * CELL, py = field.level[k], far = max(0, sqrt((px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2) - 2.9);
       if (far > reach) continue;
       ball.center.set(px, py + .4, pz);
       if (!frustum.intersectsSphere(ball)) continue;
-      const seed = field.hash(i, j), planted = bloom > .8 && far < 46 && BEDS.some((f, n) => bed(n, px, pz) > .6), at = keepAt(far) * thick * (planted ? .46 : field.fern[k] > .1 ? .8 : 1);
-      put(grass[at > .365 ? 0 : at > .10 ? 1 : 2], i * CELL, j * CELL, seed, born);
-      if (bloom > 0 && away > 0 && far < 60) put(flowers[far < 15.2 && thick > .4 ? 0 : 1], i * CELL, j * CELL, seed, born);
+      const seed = field.hash(i, j), planted = bloom > .8 && BEDS.some((f, n) => bed(n, px, pz) > .6), at = keepAt(far) * thick * (planted ? .46 : field.fern[k] > .1 ? .8 : 1);
+      put(grass[at > .365 ? 0 : at > .10 ? 1 : at > .04 ? 2 : 3], i * CELL, j * CELL, seed, born);
+      if (bloom > 0 && away > 0 && far < reach * .97) put(flowers[far < 20 && thick > .4 ? 0 : far < 74 ? 1 : 2], i * CELL, j * CELL, seed, born);
       // 花田多疊兩塊，用另外的種子錯開位置
-      if (planted && away > 0) for (let n = 1; n < (far < 22 ? 3 : 2); n++) put(flowers[1], i * CELL, j * CELL, (seed + n * .271) % 1, born);
+      if (planted && far < 74 && away > 0) for (let n = 1; n < (far < 46 ? 3 : 2); n++) put(flowers[1], i * CELL, j * CELL, (seed + n * .271) % 1 + n, born);
       if (field.fern[k] > .1 && far < 40) put(ferns, i * CELL, j * CELL, seed, born);
+     }
     }
     for (const l of layers) {
       l.mesh.visible = l.count > 0; l.geometry.instanceCount = l.count;
@@ -125,6 +129,6 @@ export async function build(kit) {
   }
   // 與著色器的 keep 相同：這個距離還看得見的葉片比例
   const keepAt = far => Math.pow(min(1, 6 / max(far, .1)), 1.44) * 1.22;
-  const out = { group, world:true, update, layers, field };
+  const out = { shared, reach:() => shared.mReach.value, group, world:true, update, layers, field };
   return out;
 }

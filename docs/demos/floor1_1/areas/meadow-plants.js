@@ -1,6 +1,6 @@
 // 草和花的形狀與材質。一塊 4 公尺見方，每株的位置由塊的種子轉換，看不出重複。
 // position 存放：沿葉的比例、左右、先後次序。次序小的留到遠處才消失，切換精細度時不會跳動。
-import { SPAN, CELL } from './meadow-field.js?v=12';
+import { SPAN, CELL } from './meadow-field.js?v=30';
 import { BED_GLSL, BEDS, bed } from './meadow-lands.js?v=4';
 import { useGround } from './terrain-colour.js?v=6';
 
@@ -63,7 +63,7 @@ export function createPlants(kit, field) {
     attribute vec4 cell,seed; varying vec3 vTint;
     vec2 mTurn(vec2 v,float q){ if(q>=2.) v=v.yx; if(mod(q,2.)>=1.) v.x=-v.x; return v; }
     // 塊內位置：先轉向再平移，超出的一邊補回另一邊
-    vec2 mPlace(vec2 p){ return cell.xy+fract(mTurn(p-.5,floor(cell.z*4.))+.5+fract(cell.z*vec2(13.73,31.37)))*${CELL}.; }
+    vec2 mPlace(vec2 p){ float own=fract(cell.z); return cell.xy+fract(mTurn(p-.5,floor(own*4.))+.5+fract(own*vec2(13.73,31.37)))*${CELL}.; }
     vec4 mGround(vec2 p){ return textureLod(mField,p/${SPAN}.,0.); }
     vec3 mUp(vec2 p,float h){ return normalize(vec3(h-mGround(p+vec2(1.,0.)).r,1.,h-mGround(p+vec2(0.,1.)).r)); }
     // 風浪：寬而彎的波前，向東南推進
@@ -83,10 +83,11 @@ export function createPlants(kit, field) {
     vec4 g=mGround(at); vec4 tone=textureLod(mTone,at/${SPAN}.,0.); vec3 soil=tone.rgb*tone.rgb, up=mUp(at,g.r);
     float t=position.x, far=distance(mEye,vec3(at.x,g.r,at.y));
     float keep=pow(min(1.,6./far),1.44)*1.22*mThick;
-    float live=1.-smoothstep(keep*.8,keep,position.z);
+    // 草由遠而近時，高度不變，只由細變寬，看不出由地面長出。最外圍逐葉減少，沒有整齊的邊
+    float most=keep*(1.-smoothstep(mReach*.50,mReach*.98,far)), show=(1.-smoothstep(most*.78,most+1e-5,position.z))*mGrow();
+    float live=1.;
     live*=smoothstep(seed.w*.8,seed.w*.8+.22,g.g*1.04);
-    live*=1.-smoothstep(mReach*.55,mReach*.97,far+seed.z*14.);
-    live*=mGrow()*smoothstep(.25,.8,distance(mEye,vec3(at.x,g.r+.4,at.y)));
+    live*=smoothstep(.25,.8,distance(mEye,vec3(at.x,g.r+.4,at.y)));
     float tall=mix(.17,.92,g.b)*mix(.62,1.2,lean.z)*(.72+.56*seed.z)*live;
     float gust=mGust(at), wave=sin(mTime*(2.6+seed.z*1.7)+seed.w*6.28+at.x*.7);
     vec2 bend=lie*(.20+.34*seed.w)+vec2(.86,.51)*(.10+.62*gust)+vec2(-.51,.86)*wave*.07;
@@ -95,7 +96,7 @@ export function createPlants(kit, field) {
     vec2 view=normalize(at-mEye.xz+1e-3), across=vec2(-view.y,view.x);
     aside=normalize(aside+across*(dot(aside,across)<0.?-1.:1.)*.9);
     float widen=clamp(pow(max(keep,.02),-.60),1.,7.);
-    float wide=.0185*(.65+.6*seed.w)*(1.+.6*g.b)*widen*(1.-pow(t,1.7))*mix(.72,1.,min(1.,t*4.))*step(.004,live);
+    float wide=.0185*(.65+.6*seed.w)*(1.+.6*g.b)*widen*(1.-pow(t,1.7))*mix(.72,1.,min(1.,t*4.))*step(.004,live*show)*show;
     vec3 gPos=vec3(at.x,g.r-.03,at.y);
     gPos.xz+=bend*tall*t*t*.95+aside*position.y*wide;
     gPos.y+=tall*t*(1.-.36*b2*t)+.03*t;
@@ -114,11 +115,16 @@ export function createPlants(kit, field) {
   const flower = `
     vec2 at=mPlace(seed.xy); vec4 g=mGround(at); vec3 up=mUp(at,g.r);
     vec4 tone=textureLod(mTone,at/${SPAN}.,0.);
-    float far=distance(mEye,vec3(at.x,g.r,at.y)), keep=(far<15.?min(1.2,1.2*pow(7.3/far,1.6)):.38*pow(15./far,.7))*max(.7,min(1.,mThick));
+    float far=distance(mEye,vec3(at.x,g.r,at.y)), over=floor(cell.z);
+    // 密度在 44 公尺內不變，走近時不會多出花。再遠才逐朵減少，每朵在一段長距離內由小變大
+    float keep=.80*pow(min(1.,44./far),1.25)*max(.7,min(1.,mThick)), size0=1.-smoothstep(keep*.45,keep,position.z);
+    size0*=1.-smoothstep(mReach*.55,mReach*.96,far+seed.w*14.);
+    // 花田加疊的塊由近至遠慢慢變小
+    if(over>.5) size0*=1.-smoothstep(over>1.5?20.:34.,over>1.5?44.:72.,far+seed.w*6.);
     // 花：在花帶內按次序出現。路邊和水邊的高草另有穗
     float ear=step(.62,seed.z)*smoothstep(.46,.60,g.b), show=max(g.a,ear*.6*g.g)*mBloom;
-    float live=(1.-smoothstep(keep*.8,keep,position.z))*smoothstep(position.z*.80,position.z*.80+.12,show);
-    live*=1.-smoothstep(mReach*.55,mReach*.92,far+seed.w*12.); live*=mGrow()*smoothstep(.3,.9,far);
+    float live=smoothstep(position.z*.80,position.z*.80+.12,show);
+    float show2=size0*mGrow(); live*=smoothstep(.3,.9,far);
     // 花種成片，邊緣互相混雜
     float kind=sin(at.x*.047+1.9*sin(at.y*.029+.6))+sin(at.y*.053+1.4*sin(at.x*.037))+(seed.w-.5)*.9;
     float s=kind<-.75?0.:kind<.12?1.:kind<.85?2.:3.;
@@ -143,7 +149,7 @@ export function createPlants(kit, field) {
     float tall=(mix(.17,.92,g.b)*.85+.14+.12*seed.w+spire*.22)*live;
     float gust=mGust(at), wave=sin(mTime*(2.1+seed.z)+seed.w*6.28);
     vec2 bend=vec2(cos(seed.w*40.),sin(seed.w*40.))*.16+vec2(.86,.51)*(.06+.40*gust)+vec2(-.51,.86)*wave*.06;
-    float grown=smoothstep(.0,.5,live)*step(.004,live), widen=mix(1.,3.6,smoothstep(6.,46.,far));
+    float grown=smoothstep(.0,.5,live)*step(.004,live)*show2, widen=mix(1.,3.4,smoothstep(12.,120.,far));
     float u=position.x, along=part.x<.5?u:1.-spire*part.z;
     vec3 gPos=vec3(at.x,g.r-.02,at.y);
     gPos.xz+=bend*tall*along*along; gPos.y+=tall*along*(1.-.3*dot(bend,bend)*along)+.02*along;
@@ -162,7 +168,7 @@ export function createPlants(kit, field) {
       }
     }
     float back=pow(max(dot(normalize(gPos-mEye),mSun),0.),3.)*(1.-mLamp); vTint*=1.+.45*back;
-    vTint=mix(vTint,tone.rgb*tone.rgb,.45*smoothstep(mReach*.4,mReach*.85,far)*(1.-max(beds.x,beds.y)));`;
+    vTint=mix(vTint,tone.rgb*tone.rgb,.75*smoothstep(mReach*.45,mReach*.92,far)*(1.-.6*max(beds.x,beds.y)));`;
   // 蝴蝶和草絮，入夜換成螢火。圍繞鏡頭 44 公尺循環
   const mote = `
     #define FAR_WATER ${kit.terrain.FAR_WATER}.

@@ -5,12 +5,14 @@ import { shadowBeds } from './forest-shadow.js?v=1';
 import { forestPlan, TRAILS, GLADES, GIANT, trail } from './forest-plan.js?v=6';
 import { FOREST, REACH, FADE, HOLES, forestShapes } from './forest-shapes.js?v=9';
 import { forestSkin } from './forest-skin.js?v=10';
+import { CARDS, isCard, treeCards } from './tree-cards.js?v=4';
 import { buildFar } from './forest-far.js?v=10';
 import { createAir } from './forest-air.js?v=12';
 
 export { forestPlan, TRAILS, GLADES, GIANT, trail };
 const { hypot, floor, min, max, abs, sin, cos } = Math;
 const SINK = { bush:.2, dry:.1 };   // 灌木底部的葉略埋入土
+const NEAR3 = {};   // with cards only the three detailed levels remain
 const CELL = 64, UNDER = 32, SEE = 176, POOL = 9000;
 
 // 巨木：兩側的牆、樹身頂部和樹上的小樹
@@ -65,7 +67,7 @@ export async function build(kit) {
   function tend(list, p, m) {
     for (const o of list) {
       if (o.level === undefined) o.a = o.b = o.level = -1;
-      const far = FOREST[o.kind].far, d = hypot(o.x - p.x, o.y - p.y, o.z - p.z) / m;
+      const far = isCard(o.kind) && o.far ? NEAR3[o.kind] ??= FOREST[o.kind].far.slice(0, 3) : FOREST[o.kind].far, d = hypot(o.x - p.x, o.y - p.y, o.z - p.z) / m;
       let l = 0; while (l < far.length && d - .8 / m >= far[l]) l++;
       if (l === far.length) { if (o.level >= 0) hide(o); continue; }
       const blend = l < far.length - 1 && d + .8 / m > far[l] * (1 - FADE);
@@ -73,7 +75,7 @@ export async function build(kit) {
       if (blend && o.b < 0) o.b = take(o, l + 1); else if (!blend && o.b >= 0) { drop(o.b); o.b = -1; }
     }
   }
-  const far = await buildFar(kit, plan, eye, scale), air = createAir(kit), last = new THREE.Vector3(1e6, 0, 0);
+  const far = CARDS ? { mesh:treeCards(kit, plan.items.filter(o => o.far).map(o => ({ kind:o.kind, form:o.form, x:o.x, y:o.y - (o.sink ?? 0), z:o.z, turn:o.turn, wide:o.scale * o.wide, tall:o.scale * o.tall, from:FOREST[o.kind].far[2], tint:[.84 + .24 * o.tone, .98 + .12 * (o.tone * 3 % 1), .84 + .30 * (1 - o.tone)] })), eye, scale, 'forest-cards'), update() {} } : await buildFar(kit, plan, eye, scale), air = createAir(kit), last = new THREE.Vector3(1e6, 0, 0);
   function update(dt, elapsed, camera) {
     const p = camera.position, town = min(1, max(0, (hypot(p.x - kit.TX, p.z - kit.TZ) - 522) / 120));
     // 高畫質時近處範圍最多加大四成，超出的由中距離的樹補上

@@ -1,6 +1,7 @@
 // 一天的光。太陽、月亮、天空、環境光和空氣的顏色都由時刻決定。
 // dress() 為材質補上三樣東西：雲影、窄巷的天光遮蔽、夜燈的光圈。都來自俯視圖，不佔繪製次數。
 import * as THREE from 'three';
+import { paintedClouds } from './clouds.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const { sin, cos, PI, hypot, floor } = Math, SPAN = 1080;
@@ -63,7 +64,7 @@ export function createLight(renderer, scene, kit) {
   const { TX, TZ } = kit, noise = noiseMap();
   const uniforms = {
     uSun:{ value:new THREE.Vector3(0, 1, 0) }, uSunTint:{ value:new THREE.Color() }, uZenith:{ value:new THREE.Color() }, uHorizon:{ value:new THREE.Color() },
-    uClock:{ value:0 }, uNoise:{ value:noise }, uNight:{ value:0 }, uMoon:{ value:0 },
+    uClock:{ value:0 }, uNoise:{ value:noise }, uNight:{ value:0 }, uMoon:{ value:0 }, uPaint:{ value:new URLSearchParams(location.search).get('sky') === 'old' ? 0 : 1 },
   };
   const film = { air:{ value:1 }, exposure:{ value:1 } };
   scene.background = null; scene.fog = null;
@@ -71,7 +72,7 @@ export function createLight(renderer, scene, kit) {
     side:THREE.BackSide, depthWrite:false, depthTest:false, fog:false, uniforms,
     vertexShader:'varying vec3 way;void main(){way=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`${airGLSL}
-      uniform float uClock,uNight,uMoon; uniform sampler2D uNoise; varying vec3 way;
+      uniform float uClock,uNight,uMoon,uPaint; uniform sampler2D uNoise; varying vec3 way;
       float hash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
       vec3 stars(vec3 d,float cells,float share){
         vec3 cell=floor(d*cells); if(hash(cell)<1.-share) return vec3(0.);
@@ -81,7 +82,7 @@ export function createLight(renderer, scene, kit) {
       }
       void main(){
         vec3 d=normalize(way); float up=max(d.y,0.);
-        vec3 c=airColour(d); float near=max(dot(d,uSun),0.);
+        vec3 c=airColour(d); c=mix(c,mix(c,uZenith*vec3(.72,.92,1.16),.6*smoothstep(.10,.62,up)),uPaint*(1.-uNight)*smoothstep(.12,.4,uSun.y)); float near=max(dot(d,uSun),0.);
         c+=(stars(d,62.,.17)+stars(d,118.,.07)*.6)*uNight*smoothstep(.02,.25,up);
         // 太陽或月亮
         c+=mix(mix(uSunTint*vec3(1.5,.85,.4),vec3(9.,8.1,6.5),smoothstep(.12,.5,uSun.y))*smoothstep(.99955,.99985,near),vec3(.80,.90,1.)*1.6*smoothstep(.99940,.99955,near),uMoon)*step(0.,d.y);
@@ -89,7 +90,7 @@ export function createLight(renderer, scene, kit) {
         vec2 p=d.xz/(up+.13)*.10+vec2(uClock*.00045,0.), toSun=normalize(uSun.xz+1e-4)*.022;
         float body=texture2D(uNoise,p).r*.68+texture2D(uNoise,p*3.7+.3).g*.22+texture2D(uNoise,p*9.1).b*.10;
         float ahead=texture2D(uNoise,p+toSun).r*.68+texture2D(uNoise,(p+toSun)*3.7+.3).g*.22+texture2D(uNoise,p*9.1).b*.10;
-        float cover=smoothstep(.50,.66,body)*smoothstep(.015,.16,up), lit=clamp(.5+(body-ahead)*5.,0.,1.);
+        float cover=smoothstep(.50,.66,body)*smoothstep(.015,.16,up)*(1.-uPaint), lit=clamp(.5+(body-ahead)*5.,0.,1.);
         vec3 dark=mix(uZenith,uHorizon,.55)*.92+uSunTint*.03, bright=uSunTint*.30+uHorizon*.42;
         vec3 cloud=mix(dark,bright,lit*(.55+.45*smoothstep(.85,.5,body)))+uSunTint*pow(near,10.)*.35*(1.-cover*.6);
         c=mix(c,cloud,cover*mix(.9,.55,uNight));
@@ -110,7 +111,8 @@ export function createLight(renderer, scene, kit) {
       }` }));
   dome.renderOrder = -100; dome.frustumCulled = false;
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight();
-  scene.add(dome, hemi, sun, sun.target);
+  const clouds = paintedClouds(uniforms, airGLSL);
+  scene.add(dome, clouds, hemi, sun, sun.target);
   let skyDone; const sky = new Promise(done => { skyDone = done; });
   new RGBELoader().load(new URL('../floor-001/textures/pbr/aincrad_sky_1k.hdr?v=1', import.meta.url).href, map => {
     const maker = new THREE.PMREMGenerator(renderer);
@@ -153,7 +155,7 @@ export function createLight(renderer, scene, kit) {
     const camera = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 200), shot = new THREE.WebGLRenderTarget(2048, 2048);
     shot.depthTexture = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType);
     camera.position.set(TX, 150, TZ); camera.up.set(0, 0, -1); camera.lookAt(TX, 0, TZ); camera.updateMatrixWorld();
-    const skip = [dome], shadow = renderer.shadowMap.needsUpdate;
+    const skip = [dome, clouds], shadow = renderer.shadowMap.needsUpdate;
     for (const a in areas) if (a !== 'life') areas[a].update?.(0, 0, camera);
     scene.traverse(o => { if (o.isSprite || o.isPoints) skip.push(o); });
     const seen = skip.map(o => o.visible);
@@ -251,7 +253,7 @@ export function createLight(renderer, scene, kit) {
     setHour(h, now = false) { target = (h % 24 + 24) % 24; if (now) { kit.hour.value = target; apply(); } },
     // 回傳陽光方向是否改變，改變時要重畫陰影
     update(dt, elapsed, camera, drift = 0) {
-      dome.position.copy(camera.position);
+      dome.position.copy(camera.position); clouds.position.copy(camera.position); clouds.visible = uniforms.uPaint.value > 0;
       camera.updateMatrixWorld(); world.value.copy(camera.matrixWorld);
       uniforms.uClock.value = elapsed;
       if (drift) target = (target + drift * dt) % 24;

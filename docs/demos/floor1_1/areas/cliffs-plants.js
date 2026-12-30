@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { shapeSet } from './woods-shapes.js?v=4';
+import { CARDS, treeCards } from './tree-cards.js?v=4';
 import { smooth, noise, LAYERS } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, hypot, max, min } = Math;
@@ -56,9 +57,13 @@ export function build(kit, P, solids) {
   // 天然拱上垂下的藤
   { const cx = P.main(-309); for (let i = 0; i < 11; i++) { const u = spread(-.62, .62), s = i % 2 ? 1 : -1; put('vine', cx + u * 26, 27 + 6.5 * (1 - u * u) + 2.6, -309 + s * 5.7, spread(.7, 1), s > 0 ? 0 : PI, spread(.8, 1.7)); } }
 
+  const NEAR = 92, eye = { value:new THREE.Vector3(1e6, 0, 0) }, detail = { value:1 }, turnOf = new THREE.Euler();
   const shapes = shapeSet(), KIND = {
     spruce:[[1, 34], [2, 90], [3, 190], [4, 430], [5, 1e9]], broad:[[1, 34], [2, 90], [3, 190], [4, 430], [5, 1e9]], bush:[[0, 12], [1, 55], [2, 230]], fern:[[0, 14], [1, 50]],
-  }, geos = new Map();
+  };
+  // trees further away are cards made from the same models
+  if (CARDS) KIND.spruce = KIND.broad = [[1, 34], [2, NEAR]];
+  const geos = new Map();
   for (const [kind, list] of Object.entries(KIND)) for (const form of [0, 1]) for (const [l] of list) { const g = shapes.get(`${kind}/${form}/${l}`).clone(); g.deleteAttribute('span'); geos.set(`${kind}/${form}/${l}`, g); }
   KIND.vine = [[0, 40], [1, 130], [2, 330]]; for (const form of [0, 1]) for (const l of [0, 1, 2]) geos.set(`vine/${form}/${l}`, vine(form, l));
   let nv = 0, ni = 0; for (const g of geos.values()) { nv += g.attributes.position.count; ni += g.index.count; }
@@ -72,10 +77,11 @@ export function build(kit, P, solids) {
   m.customProgramCacheKey = () => 'cliffs-plants';
   const mesh = new THREE.BatchedMesh(items.length, nv, ni, m), ids = new Map([...geos].map(([k, g]) => [k, mesh.addGeometry(g)]));
   mesh.name = 'cliffs-plants'; mesh.castShadow = mesh.receiveShadow = true; mesh.sortObjects = false; mesh.frustumCulled = false;
-  items.forEach((o, i) => { const list = KIND[o.kind]; o.far = list.map(l => l[1] * (o.kind === 'spruce' || o.kind === 'broad' ? 1 : max(.7, o.k))); o.ids = list.map(([l]) => ids.get(`${o.kind}/${o.form}/${l}`)); o.id = mesh.addInstance(o.ids.at(-1)); o.level = -1; o.tree = list.length === 5; o.odd = i % 2; mesh.setMatrixAt(o.id, o.m); mesh.setColorAt(o.id, o.tint); mesh.setVisibleAt(o.id, false); });
+  items.forEach((o, i) => { const list = KIND[o.kind]; o.far = list.map(l => l[1] * (o.kind === 'spruce' || o.kind === 'broad' ? 1 : max(.7, o.k))); o.ids = list.map(([l]) => ids.get(`${o.kind}/${o.form}/${l}`)); o.id = mesh.addInstance(o.ids.at(-1)); o.level = -1; o.tree = !CARDS && list.length === 5; o.odd = i % 2; mesh.setMatrixAt(o.id, o.m); mesh.setColorAt(o.id, o.tint); mesh.setVisibleAt(o.id, false); });
+  const far = CARDS ? treeCards(kit, items.filter(o => o.kind === 'spruce' || o.kind === 'broad').map(o => ({ kind:o.kind, form:o.form, x:o.x, y:o.y, z:o.z, turn:turnOf.setFromRotationMatrix(o.m, 'YXZ').y, wide:o.k, tall:o.k, from:NEAR, tint:o.tint.toArray() })), eye, detail, 'cliffs-cards') : null;
   const seen = new THREE.Vector3(1e9, 0, 0); let scale = 0, wasTown = null;
-  return { parts:[mesh], count:items.length, update(elapsed, camera, k, town) {
-    const p = camera.position; clock.value = elapsed; mesh.visible = !kit.inside;
+  return { parts:far ? [mesh, far] : [mesh], count:items.length, update(elapsed, camera, k, town) {
+    const p = camera.position; clock.value = elapsed; mesh.visible = !kit.inside; if (far) { far.visible = mesh.visible; eye.value.copy(p); detail.value = k; }
     if (k === scale && town === wasTown && p.distanceToSquared(seen) < 6) return;
     scale = k; wasTown = town; seen.copy(p);
     for (const o of items) {

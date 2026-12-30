@@ -1,7 +1,7 @@
 // 開發用演練場。只保留本次戰鬥的資料，不開遊戲存檔。human_reviewed: false
 import * as T from 'three';
 import { createKit } from '../kit.js?v=5';
-import { createLight } from '../light.js?v=4';
+import { createLight } from '../light.js?v=5';
 import { createFilm } from '../film.js?v=7';
 import { createTerrain } from '../terrain.js?v=5';
 import { createHero } from './hero.js?v=25';

@@ -23,7 +23,7 @@ export async function build(kit) {
   const ids = shapes.map(l => l.map(g => rock.addGeometry(g)));
   for (const s of stones) { s.ids = ids[s.form]; s.id = rock.addInstance(s.ids[1]); s.level = 2; s.r = 0; s.far = [s.size < .45 ? 7 : 40 + 22 * s.size, 45 + 200 * s.size]; rock.setMatrixAt(s.id, s.matrix); rock.setVisibleAt(s.id, false); }
   group.add(rock);
-  for (const name of ['cave', 'water', 'props', 'plants']) try { const made = await (await import(`./cliffs-${name}.js?v=4`)).build(kit, P, solids); group.add(...made.parts); parts.push(made); } catch (e) { console.warn('[cliffs]', name, e.message); }
+  for (const name of ['cave', 'water', 'props', 'plants']) try { const made = await (await import(`./cliffs-${name}.js?v=5`)).build(kit, P, solids); group.add(...made.parts); parts.push(made); } catch (e) { console.warn('[cliffs]', name, e.message); }
 
   const seen = new THREE.Vector3(1e9, 0, 0), all = [...chunks, ...stones]; let scale = 0;
   function update(dt, elapsed, camera) {

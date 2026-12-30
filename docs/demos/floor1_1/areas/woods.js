@@ -1,5 +1,6 @@
 // 城外的樹林：樹、灌木、蕨、石和倒木合成一個 BatchedMesh，只需一次繪製。
 // 每件按距離換級。交界處兩級同時存在，著色器以網點漸變，不會突然跳動。
+import { isCard, treeCards } from './tree-cards.js?v=4';
 import * as THREE from 'three';
 import { shadowBeds } from './forest-shadow.js?v=1';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
@@ -95,15 +96,18 @@ export async function build(kit) {
   batch.name = 'woods-plants'; batch.frustumCulled = false; batch.castShadow = batch.receiveShadow = true; batch.customDepthMaterial = depth;
   shadowBeds(batch, ids, eye, scale, FADE);
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(0, 0, 1), tint = new THREE.Color();
+  const cards = [];
   items.forEach((o, i) => {
     const { far } = KINDS[o.kind], thin = far.length === 6 && o.kind !== 'lone' && o.kind !== 'elder' && i % 2;
     o.levels = far.map((_, l) => ids.get(`${o.kind}/${o.form}/${l}` + (l === 5 && thin ? '-' : '')));
     o.far = thin ? [...far.slice(0, 5), THIN] : far;
     turn.setFromAxisAngle(up, o.turn); if (o.tilt) turn.multiply(roll.setFromAxisAngle(axis, o.tilt));
+    const card = isCard(o.kind); if (card) { o.levels = o.levels.slice(0, 3); o.far = o.far.slice(0, 3); }
     // 樹木高矮和粗細略有不同
     const tall = far.length === 6 ? .92 + .2 * (o.tone * 7 % 1) : 1;
     o.matrix = matrix.compose(at.set(o.x, o.y - (o.sink ?? 0), o.z), turn, size.set(o.scale, o.scale * tall, o.scale)).clone();
     o.tint = o.kind === 'rock' || o.kind === 'cap' || o.kind === 'log' || o.kind === 'stump' ? tint.setScalar(.9 + .2 * o.tone).clone() : tint.setRGB(.84 + .24 * o.tone, .98 + .12 * (o.tone * 3 % 1), .84 + .30 * (1 - o.tone)).clone();
+    if (card) cards.push({ kind:o.kind, form:o.form, x:o.x, y:o.y - (o.sink ?? 0), z:o.z, turn:o.turn, wide:o.scale, tall:o.scale * tall, from:o.far[2], tint:o.tint.toArray() });
     o.id = batch.addInstance(o.levels[0]); o.level = -1;
     batch.setMatrixAt(o.id, o.matrix); batch.setColorAt(o.id, o.tint); batch.setVisibleAt(o.id, false);
   });
@@ -135,6 +139,6 @@ export async function build(kit) {
     }
     for (let i = used; i < before; i++) batch.setVisibleAt(spare[i], false);
   }
-  const group = new THREE.Group().add(batch, ...air.parts);
+  const group = new THREE.Group().add(batch, ...air.parts, ...cards.length ? [treeCards(kit, cards, eye, scale, 'woods-cards')] : []);
   return { group, world:true, solids:plan.solids, update, spareUsed:() => used, items, trail, trails:TRAILS, glades:GLADES };
 }

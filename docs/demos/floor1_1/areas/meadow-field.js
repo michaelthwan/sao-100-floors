@@ -1,10 +1,10 @@
-// 草地的地面資料。以鏡頭為中心的 192 公尺方格，每公尺一點，分塊填入並循環使用。
+// 草地的地面資料。以鏡頭為中心的 384 公尺方格，每公尺一點，分塊填入並循環使用。
 // field：高度、疏密、高矮、花。tone：地面顏色（開方儲存）。
 import { createLands } from './meadow-lands.js?v=4';
 import { CAST, NEPENTS, HERBS } from '../play/cast.js?v=4';
 
 const { min, max, floor, hypot, imul } = Math;
-export const SPAN = 192, TILE = 16, CELL = 4;
+export const SPAN = 384, TILE = 16, CELL = 4;
 const N = SPAN / TILE, PER = TILE / CELL, C = SPAN / CELL;
 export const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mod = (a, n) => ((a % n) + n) % n;
@@ -30,6 +30,19 @@ export async function createField(kit, groundColour) {
     return t;
   };
   const field = map(data, THREE.HalfFloatType), tone = map(paint, THREE.UnsignedByteType);
+  // 只上傳剛填好的一塊。不用 copyTextureToTexture：它每次向顯示卡查詢狀態，會令畫面停頓
+  const bits = [[data, new Uint16Array(TILE * TILE * 4), field], [paint, new Uint8Array(TILE * TILE * 4), tone]], { renderer } = kit, gl = renderer.getContext();
+  function send(tx, tz) {
+    const sx = mod(tx, N) * TILE, sz = mod(tz, N) * TILE;
+    for (const [whole, part, to] of bits) {
+      for (let j = 0; j < TILE; j++) { const k = ((sz + j) * SPAN + sx) * 4; part.set(whole.subarray(k, k + TILE * 4), j * TILE * 4); }
+      if (!renderer.properties.get(to).__webglTexture) { renderer.initTexture(to); continue; }
+      renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(to).__webglTexture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, sx, sz, TILE, TILE, gl.RGBA, to === field ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, part);
+      renderer.state.unbindTexture();
+    }
+  }
   const keyX = new Int32Array(N * N).fill(1e9), keyZ = new Int32Array(N * N).fill(1e9), born = new Float32Array(N * N);
   const lands = createLands(kit, noise), step2 = 2, L = TILE / step2 + 3, grid = new Float32Array(L * L), wild = { cover:0, tall:0, flower:0, dry:0, wood:0 };
   // 每格最密的草和花，以及平均高度，供鏡頭裁切
@@ -134,25 +147,27 @@ export async function createField(kit, groundColour) {
   function avoid(solids, extra) { lands.avoid(solids, extra); keyX.fill(1e9); }
 
   // 由近至遠補上缺少的方塊，每幀只用少許時間
-  function follow(x, z, reach, now, budget) {
-    const start = performance.now();
-    let changed = false, last = 1e9;
+  // 先補行進方向的前方。離開視線範圍的草已預先鋪好，不會在眼前長出
+  let wasX = 0, wasZ = 0, goX = 0, goZ = 0;
+  function follow(x, z, reach, now, budget, seen = reach) {
+    const start = performance.now(), dx = x - wasX, dz = z - wasZ, went = hypot(dx, dz);
+    wasX = x; wasZ = z; if (went > .02 && went < 40) { goX += (dx / went - goX) * .2; goZ += (dz / went - goZ) * .2; } else { goX *= .9; goZ *= .9; }
+    let last = 1e9;
     do {
       const a = floor((x - reach) / TILE), b = floor((x + reach) / TILE), c = floor((z - reach) / TILE), d = floor((z + reach) / TILE);
-      let best = 1e9, bx = 0, bz = 0, slot = -1;
+      let best = 1e9, bx = 0, bz = 0, slot = -1, true_ = 0;
       for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
         const s = mod(j, N) * N + mod(i, N);
         if (keyX[s] === i && keyZ[s] === j) continue;
-        const e = hypot((i + .5) * TILE - x, (j + .5) * TILE - z);
-        if (e < best) { best = e; bx = i; bz = j; slot = s; }
+        const ex = (i + .5) * TILE - x, ez = (j + .5) * TILE - z, e0 = hypot(ex, ez), e = e0 - .45 * (ex * goX + ez * goZ);
+        if (e < best) { best = e; true_ = e0; bx = i; bz = j; slot = s; }
       }
       if (slot < 0) break;
-      fill(bx, bz, slot, now); changed = true; last = best;
-      // 遠處的方塊每幀只補一兩塊
-      if (best > 50 && performance.now() - start > budget * .4) break;
+      fill(bx, bz, slot, now); send(bx, bz); last = true_;
+      // 還在視線範圍外的方塊，每幀只補一塊
+      if (true_ > seen + 11) break;
       // 只有剛到達新地點時，近處才會缺塊，這時多用一點時間
     } while (performance.now() - start < (last < 40 ? budget * 3 : budget));
-    if (changed) field.needsUpdate = tone.needsUpdate = true;
   }
   // 格子所屬方塊的填入時間。未填為 -1
   function age(cx, cz) {
@@ -160,5 +175,5 @@ export async function createField(kit, groundColour) {
     return keyX[s] === i && keyZ[s] === j ? born[s] : -1;
   }
   const index = (cx, cz) => mod(cz, C) * C + mod(cx, C);
-  return { field, tone, cover, bloom, level, fern, avoid, useWoods, wetland:lands.shore, fill, follow, age, index, hash };
+  return { field, tone, cover, bloom, level, fern, avoid, useWoods, wetland:lands.shore, fill, send, follow, age, index, hash };
 }

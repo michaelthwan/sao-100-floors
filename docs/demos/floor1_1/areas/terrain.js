@@ -11,9 +11,9 @@ function groundMaterial(kit, ground) {
   // 只在護城河外岸和城門前的石路淡出，露出下面塗色的平地。仍排在不透明的物件前面繪製
   const m = new THREE.MeshLambertMaterial({ blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, ground.uniforms, { landDay:kit.daylight });
+    Object.assign(s.uniforms, ground.uniforms, { landDay:kit.daylight, landField:{ value:1 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stone; varying vec4 landIn; varying float landHill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nlandIn=vec4(position,stone); landHill=normal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 landIn; varying float landHill; uniform vec3 landDay;\n${ground.glsl}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 landIn; varying float landHill; uniform vec3 landDay; uniform float landField;\n${ground.glsl}
       // 卵石：每格一顆，傳回邊緣到中心的高度和該顆的深淺
       vec2 landHash(vec2 c){ vec3 q=fract(c.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
       float landGlow=0.;
@@ -41,6 +41,10 @@ function groundMaterial(kit, ground) {
         // 近看的草葉和砂粒。遠處由 mipmap 變成平均色
         float blade=texture2D(gr_Noise,landAt/vec2(3.1,5.3)).r+texture2D(gr_Noise,landAt.yx/vec2(2.3,6.1)+.4).g, grit=texture2D(gr_Noise,landAt/2.4).b;
         land.rgb*=mix(.82+.36*grit,.76+.24*blade,land.a);
+        // 草葉畫不到的遠處：一片片草浪的深淺和草尖的亮色，接上近處的草
+        float lawnFar=smoothstep(60.,170.,length(vViewPosition))*smoothstep(.35,.9,land.a)*landField;
+        if(lawnFar>0.){ float m1=texture2D(gr_Noise,landAt/vec2(210.,120.)).g, m2=texture2D(gr_Noise,landAt/vec2(76.,300.)+.3).r, m3=texture2D(gr_Noise,landAt/vec2(900.,520.)+.6).b;
+          float crest=smoothstep(.40,.66,m1*.5+m2*.3+m3*.2); land.rgb*=mix(vec3(1.),mix(vec3(.80,.86,.84),vec3(1.24,1.18,.94),crest),lawnFar); }
         // 岩石：直接取世界高度畫岩層和裂隙。露岩頂部有苔草
         float landStone=smoothstep(.4,.6,landIn.w), landRock=max(gr_Rock,landStone);
         if(landRock>.01){

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AREAS, buildWorld } from './world.js?v=10';
 import { createKit } from './kit.js?v=5';
-import { createLight } from './light.js?v=4';
+import { createLight } from './light.js?v=5';
 import { createFilm } from './film.js?v=7';
 import { createRun } from './play/travel-run.js?v=8';
 import { createTravel } from './play/travel.js?v=1';
@@ -250,7 +250,7 @@ kit.compile = compile;
 const late = [];
 kit.wait = promise => { late.push(Promise.race([promise, new Promise(go => setTimeout(go, 12000))])); return promise; };   // 最多等 12 秒，背景執行緒出錯也不會卡住
 // 先取齊各區程式碼，再同時開始編譯和建造。編譯會佔滿處理器，與下載同時進行時，本機的簡單伺服器會拒絕連線，整區便會缺失
-const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=60`)])), fetched = Promise.allSettled(code.values());
+const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=61`)])), fetched = Promise.allSettled(code.values());
 fetched.then(() => {
   if (['houses', 'fine', 'garden'].some(a => chosen.includes(a))) { const { lit, plain } = rehearse(kit); kit.warm(lit).catch(() => {}); kit.compile(plain).catch(() => {}); }
 });
