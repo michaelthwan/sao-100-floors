@@ -7,7 +7,7 @@
 // 適用整層：草原、北面林地、雷傑爾沙地、遺跡乾土、湖河岸、山岩。路、岸、沙、岩上的長草程度趨近 0。
 // 顏色是未受光的底色（albedo），直接當作 diffuseColor。
 import * as THREE from 'three';
-import { TRAILS, forestPlan } from './forest-plan.js?v=6';
+import { TRAILS, forestPlan } from './forest-plan.js?v=7';
 
 const { floor, hypot, sqrt, min, max, exp, imul } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };

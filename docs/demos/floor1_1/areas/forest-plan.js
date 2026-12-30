@@ -3,7 +3,9 @@
 import { floorBeds } from './forest-floor.js?v=1';
 import { along } from '../terrain.js?v=5';
 import { KEEP as SHORE, TRAILS as SHORE_WAYS } from './water-plan.js?v=2';
-import { KEEP as RUINS } from './ruins-plan.js?v=2';
+import { KEEP } from './ruins-plan.js?v=3';
+import { TOWER_KEEP } from './towers-plan.js?v=1';
+const RUINS = KEEP.filter(k => !TOWER_KEEP.includes(k));
 import { ROCK_TOP } from './woods-rocks.js?v=2';
 
 const { hypot, sin, cos, floor, max, min, abs, PI, atan2 } = Math, TAU = PI * 2;
@@ -191,5 +193,7 @@ function plan(kit) {
     return list;
   }
   const nearTree = (x, z, r = 3) => near(x, z, r, (o, d) => d < r);
+  // clear the feet of the watchtowers last, so that every other plant keeps its place
+  for (const list of [trees, items, props, solids, ...grid.values()]) for (let i = list.length; i--;) if (TOWER_KEEP.some(k => hypot(list[i].x - k[0], list[i].z - k[1]) < k[2])) list.splice(i, 1);
   return { trees, items, props, solids, under, near, nearTree, trail, dense, old, free, glades:GLADES };
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { shapeSet } from './woods-shapes.js?v=4';
 import { CARDS, treeCards } from './tree-cards.js?v=4';
+import { TOWER_KEEP } from './towers-plan.js?v=1';
 import { smooth, noise, LAYERS } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, hypot, max, min } = Math;
@@ -31,6 +32,7 @@ export function build(kit, P, solids) {
     const pine = noise(x / 90, 3) > .3 || random() < .5, k = spread(.62, 1.08) * (d < 14 ? .82 : 1);
     put(pine ? 'spruce' : 'broad', x, P.top(x, z) - .45, z, k); solids.push({ kind:'drum', x, z, r:.3 * k, y0:P.top(x, z) - 1, y1:P.top(x, z) + 6 });
   }
+  for (const list of [items, solids]) for (let i = list.length; i--;) if (TOWER_KEEP.some(k => hypot(list[i].x - k[0], list[i].z - k[1]) < k[2]) && (list === items || Math.abs(list[i].y1 - list[i].y0 - 7) < .01 && list[i].r < .4)) list.splice(i, 1);
   for (const o of P.loops) for (let s = 0; s < o.total; s += 2.6 + 3.4 * random()) {
     const c = P.column(o, s); if (c.fall > .3) continue;
     const at = (k, f, more) => P.spot(c, k, f, more), thick = noise(s / 21 + o.id * 5, 2.7);

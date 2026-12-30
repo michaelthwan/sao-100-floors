@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { useGround } from './terrain-colour.js?v=6';
 import { trailMaterial } from './terrain-detail.js?v=4';
-import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=6';
+import { TRAILS, GLADES, GIANT } from './forest-plan.js?v=7';
 import { HOLES } from './forest-shapes.js?v=9';
 
 const { hypot, sin, cos, PI, min, max, abs, sqrt } = Math;

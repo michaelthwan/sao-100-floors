@@ -2,7 +2,7 @@
 // 近處和遠處各為一個 BatchedMesh，各一次繪製。灌木和蕨在鏡頭走近時才按格算出。
 import * as THREE from 'three';
 import { shadowBeds } from './forest-shadow.js?v=1';
-import { forestPlan, TRAILS, GLADES, GIANT, trail } from './forest-plan.js?v=6';
+import { forestPlan, TRAILS, GLADES, GIANT, trail } from './forest-plan.js?v=7';
 import { FOREST, REACH, FADE, HOLES, forestShapes } from './forest-shapes.js?v=9';
 import { forestSkin } from './forest-skin.js?v=10';
 import { CARDS, isCard, treeCards } from './tree-cards.js?v=4';

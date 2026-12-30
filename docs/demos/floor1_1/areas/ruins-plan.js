@@ -1,6 +1,7 @@
 // 遺跡群、兩處小發現點和各路擺設的位置。世界座標，單位公尺。
 // 遺跡以中軸排列：u 由東路向東，v 向南。中軸由殘門經列柱、下沉庭院通往圓頂神殿。
 import { faceX, faceZ, route, toRoad } from './wayside-spots.js?v=1';
+import { TOWER_KEEP } from './towers-plan.js?v=1';
 import { markKeep, markPlan } from './road-marks.js?v=1';
 
 // 長路地標的位置要在讀到道路後才算得出，所以先等 layout.json
@@ -19,7 +20,7 @@ export const aquaX = k => AQUA.road + (k - .5) * AQUA.pitch;   // 第 k 拱左�
 // 其他區可讀 KEEP 避開樹木和高草：[世界 x, 世界 z, 半徑]
 export const KEEP = [
   [...site(TEMPLE, 0), 26], [...site(61, 0), 26], [...site(30, 0), 14], [...site(63, -31), 15], [...site(62, 33), 17],
-  ...Array.from({ length:11 }, (_, i) => [aquaX(i - 4), AQUA.z, 7]), [948, -278, 13], [CIRCLE.x, CIRCLE.z, 14], [WATCH.x, WATCH.z, 11], ...markKeep(LANDMARKS),
+  ...Array.from({ length:11 }, (_, i) => [aquaX(i - 4), AQUA.z, 7]), [948, -278, 13], [CIRCLE.x, CIRCLE.z, 14], [WATCH.x, WATCH.z, 11], ...markKeep(LANDMARKS), ...TOWER_KEEP,
 ];
 
 const far = m => `${Math.max(10, Math.round(m / 10) * 10)} 公尺`;

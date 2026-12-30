@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { builder, makeMaterial } from './wayside-kit.js?v=2';
 import * as way from './wayside-shapes.js?v=2';
-import { AQUA, CIRCLE, COURT, KEEP, LANDMARKS, SITE, TEMPLE, WATCH, aquaX, faceX, furniture, site } from './ruins-plan.js?v=2';
+import { AQUA, CIRCLE, COURT, KEEP, LANDMARKS, SITE, TEMPLE, WATCH, aquaX, faceX, furniture, site } from './ruins-plan.js?v=3';
 import * as shape from './ruins-shapes.js?v=3';
 import * as mark from './road-shapes.js?v=1';
+import { buildTowers } from './towers.js?v=1';
 import { pools, runes, shaft, signs as buildSigns } from './ruins-glow.js?v=1';
 
 export { KEEP };
@@ -203,12 +204,13 @@ export async function build(kit) {
   for (const t of items) { const { ids } = kinds[t.kind]; t.id = mesh.addInstance(ids.find(i => i >= 0)); t.level = -1; mesh.setMatrixAt(t.id, t.m); mesh.setVisibleAt(t.id, false); t.shown = false; }
   const words = buildSigns(kit, letters, way.SIGN_FACE), rune = marks.finish(clock), pool = pools(kit, fires, clock), S = (r, y, a) => { const [x, z] = big(r * cos(a), r * sin(a)); return new THREE.Vector3(x, hall.y + y * Z, z); };
   const beam = shaft(kit, S(8, 16, PI - .85), S(1, 1.1, .4), 3.4, 3.1);
-  group.add(mesh, rune, pool, beam, ...words.map(w => w.mesh));
+  const watch = buildTowers(kit); solids.push(...watch.solids);
+  group.add(watch.group, mesh, rune, pool, beam, ...words.map(w => w.mesh));
 
   const turning = new THREE.Matrix4(), seen = new THREE.Vector3(1e9, 0, 0), order = fires.map((f, i) => ({ f, d:i })), heart = [935, -240]; let scale = 0;
   function update(dt, elapsed, camera) {
     const p = camera.position, k = kit.detail.value * (kit.phone ? .7 : 1), town = hypot(p.x - kit.TX, p.z - kit.TZ) < 520;
-    clock.value = elapsed; uniforms.wayClock.value = elapsed; uniforms.wayFlicker.value = .94 + .05 * sin(elapsed * 9.1) + .03 * sin(elapsed * 14.7 + 1.3);
+    watch.update(elapsed); clock.value = elapsed; uniforms.wayClock.value = elapsed; uniforms.wayFlicker.value = .94 + .05 * sin(elapsed * 9.1) + .03 * sin(elapsed * 14.7 + 1.3);
     pool.visible = !town && kit.lamp.value > .01 && p.y < 160;
     for (const w of spinning) if (w.t.shown && w.t.level < 2) mesh.setMatrixAt(w.t.id, turning.makeRotationZ(-elapsed * w.k).premultiply(w.m));
     if (k === scale && p.distanceToSquared(seen) < 1) return;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useGround } from './terrain-colour.js?v=6';
 import { TRAILS as SHORE } from './water-plan.js?v=2';
-import { TRAILS as WOODS } from './forest-plan.js?v=6';
+import { TRAILS as WOODS } from './forest-plan.js?v=7';
 import { along } from '../terrain.js?v=5';
 
 const { floor, hypot, sin, cos, PI, min, max, imul, abs } = Math, TILE = 8, REACH = 30, TRIES = 74;

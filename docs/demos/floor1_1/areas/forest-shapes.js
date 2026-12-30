@@ -5,7 +5,7 @@ import { shadowShapes } from './forest-shadow.js?v=1';
 import { bedShapes } from './forest-beds.js?v=1';
 import { KINDS } from './woods-shapes.js?v=4';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GIANT } from './forest-plan.js?v=6';
+import { GIANT } from './forest-plan.js?v=7';
 
 const { sin, cos, PI, min, max, sqrt, abs, hypot } = Math, TAU = PI * 2, GOLD = 2.39996;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), C = h => new THREE.Color(h);
