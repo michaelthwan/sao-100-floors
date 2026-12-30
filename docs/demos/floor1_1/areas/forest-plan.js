@@ -1,8 +1,10 @@
 // 橢圓草原以外的樹林位置。只有計算，不含模型。座標為世界座標，單位公尺。
 // 其他區可用 forestPlan(kit)：trees 為每棵樹 { x, z, y, r（樹幹半徑）, kind }；nearTree(x, z, 半徑) 查附近有沒有樹；trail(x, z) 為到林中小徑的距離。
+import { floorBeds } from './forest-floor.js?v=1';
 import { along } from '../terrain.js?v=5';
 import { KEEP as SHORE, TRAILS as SHORE_WAYS } from './water-plan.js?v=2';
 import { KEEP as RUINS } from './ruins-plan.js?v=2';
+import { ROCK_TOP } from './woods-rocks.js?v=2';
 
 const { hypot, sin, cos, floor, max, min, abs, PI, atan2 } = Math, TAU = PI * 2;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -161,10 +163,11 @@ function plan(kit) {
       const o = lay('log', x, z, s), dx = cos(o.turn), dz = -sin(o.turn), a = height(x - dx * 2.6 * s, z - dz * 2.6 * s), b = height(x + dx * 2.6 * s, z + dz * 2.6 * s);
       o.tilt = atan2(b - a, 5.2 * s); o.y = (a + b) / 2; solids.push({ kind:'box', x, z, w:6 * s, d:.66 * s, turn:o.turn, y0:o.y - .6, y1:o.y + .62 * s }); caps(x, z, 1.05 * s, 2);
     } else if (roll < .55) { if (!spot(x, z, 8.5, .9)) continue; const o = lay('stump', x, z, s * 1.15); solids.push({ kind:'drum', x, z, r:.5 * s, y0:o.y - 1, y1:o.y + .62 * s }); caps(x, z, 1.0 * s, 2); }
-    else { const big = spread(.9, 2.2); if (!spot(x, z, 8, big)) continue; const o = lay('rock', x, z, big, { sink:.24 * big }); solids.push({ kind:'drum', x, z, r:big * .86, y0:o.y - 1, y1:o.y + big * .48 }); }
+    else { const big = spread(.9, 2.2); if (!spot(x, z, 8, big)) continue; const o = lay('rock', x, z, big, { sink:.24 * big }); solids.push({ kind:'drum', x, z, r:big * .86, y0:o.y - 1, y1:o.y + big * (ROCK_TOP[o.form] - .24) }); }
     count++;
   }
   // ---- 灌木和蕨，按格即時算出，不必預先存放
+  const beds = floorBeds(kit, props, GLADES, GIANT, trail, free, near, dense, noise);
   function under(ix, iz, size) {
     const list = [], rnd = randomizer(ix * 7919 + iz * 104729 + 13), x0 = ix * size, z0 = iz * size, wood = !(z0 > -391);
     if (!wood && !near(x0 + size / 2, z0 + size / 2, size, o => o.kind !== 'dry')) return list;
@@ -181,8 +184,10 @@ function plan(kit) {
       if (m > 34 || !free(x, z, kind === 'bush' ? 7 : 6, 3) || trail(x, z) < (kind === 'bush' ? 2.4 : 1.5) || glade(x, z) < (kind === 'bush' ? -2 : -5) && roll > .06) continue;
       if (near(x, z, 3, (o, q) => q < (o.r ?? .5) + .35)) continue;
       const deep = wood ? old(x, z) : 0;
-      list.push({ kind, form, x, z, y:height(x, z), scale:kind === 'fern' ? scale * (1.05 + .5 * deep) : scale, turn, tone, wide:1, tall:1, far:false });
+      const cool = wood && kind === 'fern' && form === 1 && noise(x / 16, z / 16 + 8) > .43;
+      list.push({ kind, form:cool ? 2 : form, x, z, y:height(x, z), scale:kind === 'fern' ? scale * (1.05 + .5 * deep) : scale, turn, tone, wide:1, tall:1, far:false });
     }
+    if (wood) beds(ix, iz, size, list);
     return list;
   }
   const nearTree = (x, z, r = 3) => near(x, z, r, (o, d) => d < r);

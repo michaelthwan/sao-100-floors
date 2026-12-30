@@ -1,7 +1,7 @@
 // 崖上的植物：頂部和層面的松樹、崖口和碎石坡的灌木、垂下的藤。一次繪製，樹形沿用西北樹林。
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
-import { shapeSet } from './woods-shapes.js?v=1';
+import { shapeSet } from './woods-shapes.js?v=4';
 import { smooth, noise, LAYERS } from './cliffs-plan.js?v=5';
 
 const { sin, cos, PI, hypot, max, min } = Math;

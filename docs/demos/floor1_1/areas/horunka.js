@@ -10,8 +10,8 @@ import { sails, yard } from './horunka-yard.js?v=4';
 import { approach } from './horunka-verge.js?v=1';
 import { crowns } from './horunka-crown.js?v=1';
 import { IX, IZ, home } from './horunka-home.js?v=2';
-import { villagers } from './villagers.js?v=9';
-import { useGround } from './terrain-colour.js?v=4';
+import { villagers } from './villagers.js?v=11';
+import { useGround } from './terrain-colour.js?v=6';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const DOOR = [0, 1.35];   // 村屋正門：在東牆的位置、寬

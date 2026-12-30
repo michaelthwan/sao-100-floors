@@ -1,4 +1,4 @@
-// 玩家的腳：走路時貼地的腳釘在原處，站定時離得太遠才踏一小步，再求出膝蓋的位置。身體座標以腳底為原點，+Z 為前方。
+// 玩家的腳：走路時照片段擺動並貼合地面，出招時着地的腳釘在原處，站定時離得太遠才踏一小步，再求出膝蓋的位置。身體座標以腳底為原點，+Z 為前方。
 // 只改骨盆高度和兩腿六根骨。骨頭名稱：ThighL、CalfL、FootL、ToeL，右邊為 R。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
 
@@ -11,7 +11,7 @@ const REACH = .64, HOP = .16;   // 出招時着地的腳離髖關節多遠（水
 export function createLegs(hero, pose, { floorAt, outX, outZ, inX, inZ }) {
   const { hips, get } = pose; let drop = 0, THIGH = .387, CALF = .403, SOLE = .026, LEG = .788;   // 腿長和腳尖骨離地的高度，bind() 由模型量出
   const q = [0, 1, 2, 3, 4].map(() => new THREE.Quaternion()), v = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3()), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
-  const legs = [['L', .5], ['R', 0]].map(([s, mid]) => ({ s, mid, down:false, x:0, y:0, z:0, yaw:0, t:0, fx:0, fy:0, fz:0, fyaw:0, step:1, toe:new THREE.Vector3(), turn:new THREE.Quaternion(), hip:new THREE.Vector3(), knee:new THREE.Vector3(), ankle:new THREE.Vector3(), pin:0, slip:0, ox:0, oz:0, rise:0, led:null, on:false, hop:false, up:0, ease:0, fromX:0, fromZ:0, at:0, to:1, overX:0, overZ:0 }));
+  const legs = ['L', 'R'].map(s => ({ s, down:false, x:0, y:0, z:0, yaw:0, t:0, fx:0, fy:0, fz:0, fyaw:0, step:1, toe:new THREE.Vector3(), turn:new THREE.Quaternion(), hip:new THREE.Vector3(), knee:new THREE.Vector3(), ankle:new THREE.Vector3(), pin:0, slip:0, ox:0, oz:0, rise:0, led:null, on:false, hop:false, up:0, ease:0, fromX:0, fromZ:0, at:0, to:1, overX:0, overZ:0, splay:.3 }));
 
   // 出招和閃避時的腳。片段記下每隻腳何時着地：着地的腳釘在世界的原處，身體走多走少、轉身、被擋住也不會滑；
   // 離地時由原處跟上片段，並預先改落點，令身體走完餘下的路時姿勢剛好和片段相同
@@ -70,8 +70,10 @@ export function createLegs(hero, pose, { floorAt, outX, outZ, inX, inZ }) {
     const d = v[4].copy(to).sub(l.hip); let far = d.length(); if (far > LEG) { d.multiplyScalar(LEG / far); far = LEG; }
     d.normalize();
     const along = (THIGH * THIGH - CALF * CALF + far * far) / (2 * far), high = sqrt(max(0, THIGH * THIGH - along * along));
-    // 膝蓋朝原姿勢的方向彎，幾乎伸直時朝身體前方
-    const pole = v[5].copy(l.knee).sub(l.hip); pole.z += .06; pole.addScaledVector(d, -pole.dot(d)).normalize();
+    // 膝蓋是鉸鏈：永遠向骨盆的前方彎，只容許跟原姿勢稍微向內或向外。腳的目標離原姿勢很遠時也不會反折
+    const hinge = v[5].crossVectors(d, v[3].copy(RIGHT).applyQuaternion(pel)).normalize(), wide = v[2].crossVectors(hinge, d), was = v[3].copy(l.knee).sub(l.hip), line = v[7].copy(l.ankle).sub(l.hip).normalize();
+    was.addScaledVector(line, -was.dot(line)); const bend = was.length(); was.applyQuaternion(q[3].setFromUnitVectors(line, d));
+    const out = bend > .001 ? clamp(was.dot(wide) / bend, -l.splay, l.splay) * min(1, bend / .06) : 0, pole = hinge.multiplyScalar(sqrt(1 - out * out)).addScaledVector(wide, out);
     const knee = v[6].copy(l.hip).addScaledVector(d, along).addScaledVector(pole, high);
     get(P.ti, q[1]).premultiply(pel);
     q[3].setFromUnitVectors(v[2].copy(P.calf.position).applyQuaternion(q[1]).normalize(), v[3].copy(knee).sub(l.hip).normalize()); q[1].premultiply(q[3]);
@@ -81,8 +83,8 @@ export function createLegs(hero, pose, { floorAt, outX, outZ, inX, inZ }) {
     P.thigh.quaternion.copy(q[4].copy(pel).invert().multiply(q[1])); P.calf.quaternion.copy(q[4].copy(q[1]).invert().multiply(q[2])); P.foot.quaternion.copy(q[4].copy(q[2]).invert().multiply(l.turn));
   }
   const reach = l => { const ank = v[1].copy(l.toe).sub(v[2].copy(l.bones.toe.position).applyQuaternion(l.turn)), flat = hypot(ank.x - l.hip.x, ank.z - l.hip.z); return l.hip.y - ank.y - sqrt(max(.04, LEG * LEG - flat * flat)); };
-  function walk(dt, { moving, phase, grounded, vault }, half, far, free) {
-    const stride = moving > .35 && free < .01, reachOut = far * half, { lie } = pose;
+  function walk(dt, { moving, grounded, vault, scale }, free) {
+    const stride = moving > .35 && free < .01, { lie } = pose;
     let need = 0; block(dt);
     for (const l of legs) {
       read(l); l.ry = 0; const px = l.x, pz = l.z, low = !l.fresh && l.y - floorAt(px, pz) - SOLE < .04;
@@ -94,30 +96,17 @@ export function createLegs(hero, pose, { floorAt, outX, outZ, inX, inZ }) {
       }
       const ax = l.toe.x, ay = l.toe.y, az = l.toe.z;   // 片段原本的位置
       if (free > .5 && grounded && pose.lead) {
-        led(l, pose.lead, outX(ax, az), outZ(ax, az), dt); const g = floorAt(l.x, l.z); l.y = max(g * (1 - lie) + hero.y * lie + ay, g + SOLE * .8) + l.up; l.yaw = l.fyaw = hero.yaw; l.down = true; l.fresh = false; l.step = 1;
+        l.splay = .85; led(l, pose.lead, outX(ax, az), outZ(ax, az), dt); const g = floorAt(l.x, l.z); l.y = max(g * (1 - lie) + hero.y * lie + ay, g + SOLE * .8) + l.up; l.yaw = l.fyaw = hero.yaw; l.down = true; l.fresh = false; l.step = 1;
         l.toe.set(inX(l.x, l.z), l.y - hero.y, inZ(l.x, l.z)); need = max(need, reach(l)); continue;
       }
-      l.led = null; l.hop = false; l.up = 0;
-      if (free > .5 || !grounded) { l.down = false; l.step = 1; l.fresh = true; const g = grounded ? floorAt(outX(ax, az), outZ(ax, az)) - hero.y : 0; l.toe.y = ay + g; l.x = outX(ax, az); l.z = outZ(ax, az); l.y = hero.y + l.toe.y; l.yaw = hero.yaw; l.fx = l.x; l.fy = l.y; l.fz = l.z; l.pin = 0; continue; }
+      l.led = null; l.hop = false; l.up = 0; l.splay = .3;
+      if (free > .5 || !grounded) { l.splay = free > .5 ? .95 : .3; l.down = false; l.step = 1; l.fresh = true; const g = grounded ? floorAt(outX(ax, az), outZ(ax, az)) - hero.y : 0; l.toe.y = ay + g; l.x = outX(ax, az); l.z = outZ(ax, az); l.y = hero.y + l.toe.y; l.yaw = hero.yaw; l.fx = l.x; l.fy = l.y; l.fz = l.z; l.pin = 0; continue; }
       if (!stride) l.ease = .14;
       if (stride) {
-        const wasX = l.x, wasZ = l.z; l.step = 1;   // 起步前未踏完的一步作廢
-        // 以左右腳各自的相位計：0.5 為貼地的中點
-        const p = (phase - l.mid + .5 + 1) % 1, off = p - .5, on = abs(off) < half;
-        if (on) {
-          if (!l.down) { l.down = true; l.fresh = false; l.y = floorAt(l.x, l.z) + SOLE; l.yaw = hero.yaw; l.pin++; }
-        } else {
-          if (l.down || l.fresh) { l.down = false; l.fresh = false; l.fx = l.x; l.fy = l.y; l.fz = l.z; }
-          // 離地後由原處跟上片段，再伸向下一個落點
-          const swing = ((off > 0 ? off - half : off + 1 - half) / (1 - 2 * half)), a = smooth(swing / .5), b = smooth((swing - .45) / .55);
-          let x = outX(ax, az), z = outZ(ax, az), y = floorAt(x, z) + ay;
-          x = mix(l.fx, x, a); z = mix(l.fz, z, a); y = mix(l.fy, y, a);
-          const nx = outX(ax * .8, reachOut), nz = outZ(ax * .8, reachOut), ny = floorAt(nx, nz) + SOLE;
-          l.x = mix(x, nx, b); l.z = mix(z, nz, b); l.y = max(mix(y, ny + max(0, ay - SOLE) * (1 - b), b), mix(l.fy, ny, swing) + sin(swing * PI) * .05);
-          l.yaw += wrap(hero.yaw - l.yaw) * toward(14, dt);
-          // 剛起步時相位可能在半途：用 0.14 秒追上，腳不會跳過去
-          if (l.ease > 0) { const k = min(1, dt / l.ease); l.ease -= dt; l.x = mix(wasX, l.x, k); l.z = mix(wasZ, l.z, k); }
-        }
+        // 走和跑：照片段擺動，只縮放步幅和貼合地面。剛起步時用 0.14 秒追上，腳不會跳過去
+        const x = outX(ax, az * scale), z = outZ(ax, az * scale), y = floorAt(x, z) + max(SOLE * .9, ay), k = l.ease > 0 ? min(1, dt / l.ease) : 1, low = ay < SOLE + .03; l.ease = max(0, l.ease - dt);
+        if (low && !l.down) l.pin++; l.down = low; l.fresh = false; l.step = 1;
+        l.x = mix(l.x, x, k); l.z = mix(l.z, z, k); l.y = mix(l.y, y, k); l.yaw += wrap(hero.yaw - l.yaw) * toward(18, dt);
       } else {
         // 站定：腳釘在原地，離得太遠或身體轉開時才踏一小步，每次一隻腳
         const wx = outX(ax, az), wz = outZ(ax, az), other = legs[l === legs[0] ? 1 : 0];

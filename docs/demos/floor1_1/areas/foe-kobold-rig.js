@@ -17,6 +17,7 @@ function place(rest, at, d, e) { const y = unit(d), k = dot(e, y), z = unit([e[0
 const down = t => ({ p:[-.22 + .16 * smooth(.3, 1.9, t), 1.02 + .44 * cos(t), .06 + .47 * sin(t)], d:[.05 + .14 * smooth(.5, 2, t), cos(t + .42), sin(t + .42)], e:[0, -sin(t + .42), cos(t + .42)] });
 const across = (t, h = .92, tilt = .2) => ({ p:[-.06 + .50 * sin(t), h - .05 * sin(t), .10 + .48 * cos(t)], d:[sin(t + .25), tilt, cos(t + .25)], e:[cos(t + .25), 0, -sin(t + .25)] });
 const poke = z => ({ p:[-.20, .90, z], d:[.10, .06 + .40 * max(0, z), 1], e:[0, -1, 0] });
+const tuck = { p:[-.42, .92, -.04], d:[-.18, .72, .66], e:[0, -.5, .85] };
 // 每招：預警時的蓄勢、出招時的軌跡（u 為 0 至 1）、上身的扭轉和前傾
 const ACTS = {
   chop:{ wind:k => down(mix(.75, -.85, k)), go:u => down(mix(-.85, 2.05, u)), twist:[-.42, .38], pitch:[-.24, .40], crouch:[.02, .14] },
@@ -29,6 +30,10 @@ const ACTS = {
   fell:{ wind:k => down(mix(.6, -.95, k)), go:u => down(mix(-.95, 2.0, u)), twist:[-.2, .24], pitch:[-.26, .48], crouch:[.0, .20] },
   whirl:{ wind:k => across(mix(-.6, .7, k), .80, 0), go:() => across(.7, .86, 0), twist:[.3, .3], pitch:[.20, .14], crouch:[.22, .18], whirl:1 },
   quake:{ wind:k => down(mix(.75, -1.15, k)), go:u => down(mix(-1.15, 2.2, smooth(.3, .95, u))), twist:[-.22, .24], pitch:[-.30, .56], crouch:[.26, .24], jump:.42 },
+  // 盾擊、舉盾衝撞、跳開
+  bash:{ wind:() => tuck, go:() => tuck, left:[[.38, 1.00, .06], [.08, 1.06, .66]], twist:[.62, -.52], pitch:[-.06, .30], crouch:[.12, .12] },
+  rush:{ wind:() => tuck, go:() => tuck, left:[[.20, .98, .40], [.10, 1.00, .54]], twist:[-.16, -.22], pitch:[.26, .44], crouch:[.24, .16] },
+  hop:{ wind:() => tuck, go:() => tuck, left:[[.24, .96, .38], [.24, .96, .38]], twist:[0, 0], pitch:[.24, .10], crouch:[.24, .06], jump:.34 },
   slam:{ wind:k => down(mix(.75, -1.0, k)), go:u => down(mix(-1.0, 2.12, u)), twist:[-.3, .32], pitch:[-.32, .52], crouch:[-.02, .22] },
 };
 
@@ -41,7 +46,7 @@ export function koboldBody(a, { both = false, lord = false } = {}) {
   function step(dt) {
     // 領主最後一條血時丟掉斧和盾，雙手拔出長刀
     const blade = lord && a.phase === 2; if (lord) both = blade;
-    const f = a.foe, s = f?.state ?? 'idle', L = f?.look, t = f?.t ?? 0, fight = s !== 'idle' && s !== 'back' && s !== 'dead', A = ACTS[f?.move] ?? ACTS.chop, W = f?.span;
+    const f = a.foe, s = f?.state ?? 'idle', L = f?.look, t = f?.t ?? 0, fight = s !== 'idle' && s !== 'back' && s !== 'dead', W = f?.span, A = ACTS[W?.pose ?? f?.move] ?? ACTS.chop;
     if (s !== was) { if (was === 'dead') first = true; if (s === 'charge') a.cue?.('kick', a.x, a.y, a.z, .5); was = s; }
     clock += dt; const speed = hypot(a.speed, a.lat ?? 0), run = smooth(2.6, 5, speed), move = smooth(.05, 1.1, speed), phase = a.clock * 2 * PI, stride = sin(phase), sn = sin(a.yaw), cs = cos(a.yaw), delta = a.yaw - oldYaw; oldYaw = a.yaw;
     turnRate += (clamp(atan2(sin(delta), cos(delta)) / dt, -6, 6) - turnRate) * (1 - exp(-dt * 10));
@@ -57,11 +62,11 @@ export function koboldBody(a, { both = false, lord = false } = {}) {
       g = both ? { p:[-.28, .74, .10 + .02 * breathe], d:[.52, .50, .69], e:[0, -.6, .7] } : { p:[-.36, .92 + .02 * breathe, .24], d:[.12, .82, .52], e:[0, -.5, .85] }; if (!both) l = [.20, .96 + .02 * breathe, .38];
     }
     if (s === 'notice') { const k = sin(PI * clamp(t / .5)); y += .10 * k; pitch = -.12; head = -.38; jaw = .5; ears = -.3; g = both ? { p:[-.34, 1.0, .18], d:[.1, 1, .1], e:[0, 0, 1] } : { p:[-.42, 1.28, .12], d:[-.3, .95, .1], e:[0, 0, 1] }; stiff = 18; }
-    else if (s === 'warn' && W) { const k = smooth(0, .62, t / W.warn), shake = .012 * sin(t * 46) * smooth(.45, 1, t / W.warn); g = A.wind(k); g.p[0] += shake; twist = A.twist[0] * k; pitch = mix(pitch, A.pitch[0], k); y = -.03 - A.crouch[0] * k; z = -.07 * k; glow = smooth(.12, .5, t / W.warn); jaw = .5 * k; head = -.16 - .1 * k; look = -A.twist[0] * k * .8; ears = .9; hand = 22; stiff = 19; if (!both) l = [.30, .94, .34 + .08 * k]; }
+    else if (s === 'warn' && W) { const k = smooth(0, .62, t / W.warn), shake = .012 * sin(t * 46) * smooth(.45, 1, t / W.warn); g = A.wind(k); g.p[0] += shake; twist = A.twist[0] * k; pitch = mix(pitch, A.pitch[0], k); y = -.03 - A.crouch[0] * k; z = -.07 * k; glow = smooth(.12, .5, t / W.warn); jaw = .5 * k; head = -.16 - .1 * k; look = -A.twist[0] * k * .8; ears = .9; hand = 22; stiff = 19; if (!both) l = A.left ? mix3([.30, .94, .34], A.left[0], k) : [.30, .94, .34 + .08 * k]; }
     else if (s === 'charge' && W) {
       // 在命中的一刻，兵器剛好掃到正前方
-      const at = W.swing?.at ?? W.charge * .5, u = t < at ? .56 * smooth(0, 1, t / at) ** 1.5 : .56 + .44 * smooth(0, 1, (t - at) / max(.05, (W.charge - at) * .8)), k = smooth(.05, .8, u);
-      g = A.go(u); twist = mix(A.twist[0], A.twist[1], k); pitch = mix(A.pitch[0], A.pitch[1], k); y = -.03 - mix(A.crouch[0], A.crouch[1], k) + (A.jump ? A.jump * sin(PI * clamp(t / (at * 1.1))) : 0); z = .09 * k; glow = 1 - .6 * u; jaw = .75; head = -.12; look = -twist * .7; ears = 1; hand = 60; stiff = 34; if (!both) l = mix3([.30, .94, .42], [.46, .80, -.10], k);
+      const at = W.swing?.at ?? W.charge * .5, u = t < at ? .56 * smooth(0, 1, t / at) ** 1.5 : .56 + .44 * smooth(0, 1, (t - at) / max(.05, (W.follow ?? W.charge - at) * .8)), k = smooth(.05, .8, u);
+      g = A.go(u); twist = mix(A.twist[0], A.twist[1], k); pitch = mix(A.pitch[0], A.pitch[1], k); y = -.03 - mix(A.crouch[0], A.crouch[1], k) + (A.jump ? A.jump * sin(PI * clamp(t / (at * 1.1))) : 0); z = .09 * k; glow = 1 - .6 * u; jaw = .75; head = -.12; look = -twist * .7; ears = 1; hand = 60; stiff = 34; if (!both) l = A.left ? mix3(A.left[0], A.left[1], k) : mix3([.30, .94, .42], [.46, .80, -.10], k);
     } else if (s === 'rest' && W) { const k = 1 - smooth(.25, .85, t / W.rest); if (k > 0) { const e = A.go(1); g = { p:mix3(g.p, e.p, k), d:mix3(g.d, e.d, k), e:mix3(g.e, e.e, k) }; } twist = A.twist[1] * k; pitch = mix(pitch, A.pitch[1], k); y -= A.crouch[1] * k; jaw = .35 + .15 * sin(clock * 7); head = .10 * k; hand = 13; stiff = 12; if (!both) l = mix3(l, [.42, .74, .02], k); }
     else if (s === 'roar') { const k = smooth(0, .25, t) * (1 - smooth(1.35, 1.75, t)); y += .03 * k; pitch = mix(pitch, -.34, k); head = -.55 * k; jaw = .95 * k + .05 * sin(clock * 38) * k; ears = -.4; twist = .05 * sin(clock * 33) * k; glow = .5 * k; tail = .8 * k; if (blade) { const q = smooth(.45, 1.0, t); g = { p:mix3([-.24, 1.30, -.12], [-.44, 1.20, .16], q), d:mix3([-.35, .92, .1], [-.55, .8, .24], q), e:[0, -.4, .9] }; } else { g = { p:[-.52, 1.12, .10], d:[-.55, .80, .2], e:[0, 0, 1] }; l = [.54, 1.10, .10]; } stiff = 14; hand = 16; }
     else if (s === 'stagger') { const k = 1 - smooth(.25, .6, t); pitch = -.30 * k; twist = hit.x * .5 * k; y -= .12 * k; z = -.10 * k; head = -.35 * k; look = hit.x * .5 * k; jaw = .7 * k; ears = .9; g = { p:[-.46, .82, -.02], d:[-.6, .5, .4], e:[0, 0, 1] }; if (!both) l = [.46, .98, .06]; stiff = 17; }

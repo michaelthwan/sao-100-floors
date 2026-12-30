@@ -37,7 +37,7 @@ export const BUFFER = .2;   // 收招剩餘這麼多秒內按鍵會記住。猜�
 export const DODGE_BUFFER = .25;   // 閃避同樣會記住，時間蓋過普通斬的起手和有效（0.22 秒）。猜測
 export const CALM = 6;      // 多久沒有交手才算脫戰，秒。猜測
 
-export { FOES } from './combat-foes.js?v=10';
+export { FOES } from './combat-foes.js?v=13';
 
 // ================ 動作：片段名稱、出招的時間對應、踏前 ================
 // 名稱即 hero-moves.bin 的片段名。walk 可邊走邊做（只動上身），turn 為動作期間仍可轉向，swap 為劍換手的時刻（佔全長），
@@ -48,8 +48,9 @@ export const ACTS = {
   dodge:{ run:1 }, dodge_back:{}, brace:{ loose:.4 }, flinch:{ loose:.78 }, hurt:{ loose:.44 }, fall:{ lie:1, stay:1, once:1 }, sweep:{}, arc:{}, leap:{}, wake:{ lie:1, loose:.9 }, land:{ walk:1 }, drink:{ walk:1, top:1, turn:1 }, give:{ walk:1, top:1, turn:1 }, talk:{ stay:1, walk:1, turn:1 },
 };
 export const OUT = .13;   // 每個動作完結時淡出的秒數
-// 步態：每秒速度、每兩步的距離、腳貼地佔週期的一半、片段相位的偏移（令左腳貼地的中點在 0.5）。換走跑片段時一併重量
-export const GAITS = [{ v:0, clip:'walk', far:1.2, half:.33, shift:-.05 }, { v:1.6, clip:'walk', far:1.5, half:.3, shift:-.05 }, { v:4.6, clip:'run', far:2.75, half:.125, shift:.03 }, { v:8.4, clip:'sprint', far:4.1, half:.085, shift:-.06 }, { v:10.8, clip:'sprint', far:5, half:.07, shift:-.06 }];
+// 步態：每秒速度、每兩步的距離、片段相位的偏移（令左腳貼地的中點在 0.5）。換走跑片段時一併重量
+// scale 為腳前後擺幅的倍數，令着地的腳後退的速度等於前進的速度
+export const GAITS = [{ v:0, clip:'g_walk', far:1.1, shift:-.23, scale:.82 }, { v:1.6, clip:'g_walk', far:1.4, shift:-.23, scale:1.04 }, { v:4.6, clip:'g_run', far:3.1, shift:-.385, scale:.62 }, { v:8.4, clip:'g_sprint', far:4.7, shift:-.38, scale:.84 }, { v:10.8, clip:'g_sprint', far:5.5, shift:-.38, scale:.98 }];
 // 持劍快跑的片段：由每秒 from 至 full 公尺漸入。after 為閃避播完後接上的步態相位
 export const ARMED = { clip:'run_armed', shift:-.35, from:3.2, full:4.8, after:.0625 };
 

@@ -1,11 +1,12 @@
 // 橢圓草原以外的樹林。近處（212 公尺內）逐棵繪製，中距離為簡單樹，遠處為連成一片的樹冠。
 // 近處和遠處各為一個 BatchedMesh，各一次繪製。灌木和蕨在鏡頭走近時才按格算出。
 import * as THREE from 'three';
-import { forestPlan, TRAILS, GLADES, GIANT, trail } from './forest-plan.js?v=4';
-import { FOREST, REACH, FADE, HOLES, forestShapes } from './forest-shapes.js?v=6';
-import { forestSkin } from './forest-skin.js?v=7';
-import { buildFar } from './forest-far.js?v=7';
-import { createAir } from './forest-air.js?v=9';
+import { shadowBeds } from './forest-shadow.js?v=1';
+import { forestPlan, TRAILS, GLADES, GIANT, trail } from './forest-plan.js?v=6';
+import { FOREST, REACH, FADE, HOLES, forestShapes } from './forest-shapes.js?v=9';
+import { forestSkin } from './forest-skin.js?v=10';
+import { buildFar } from './forest-far.js?v=10';
+import { createAir } from './forest-air.js?v=12';
 
 export { forestPlan, TRAILS, GLADES, GIANT, trail };
 const { hypot, floor, min, max, abs, sin, cos } = Math;
@@ -41,6 +42,7 @@ export async function build(kit) {
   const batch = new THREE.BatchedMesh(POOL, vertices, indices, material), ids = new Map();
   for (const [k, g] of shapes) { ids.set(k, batch.addGeometry(g)); g.dispose(); }
   batch.name = 'forest-trees'; batch.frustumCulled = false; batch.castShadow = batch.receiveShadow = true; batch.customDepthMaterial = depth;
+  shadowBeds(batch, ids, eye, scale, FADE);
   for (let i = 0; i < POOL; i++) { batch.addInstance(0); batch.setVisibleAt(i, false); batch.setColorAt(i, new THREE.Color(1, 1, 1)); }
   const spare = Array.from({ length:POOL }, (_, i) => POOL - 1 - i);
 

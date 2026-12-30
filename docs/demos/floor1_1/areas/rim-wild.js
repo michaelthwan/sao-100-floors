@@ -1,7 +1,7 @@
 // 外緣的岩石、雲杉、灌木和草叢。樹形和灌木沿用西北樹林，全部收進一個 BatchedMesh，一次繪製。
 import * as THREE from 'three';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
-import { KINDS } from './woods-shapes.js?v=1';
+import { KINDS } from './woods-shapes.js?v=4';
 
 const { sin, cos, PI, hypot, min, max, abs, sqrt } = Math, TAU = PI * 2, GOLD = 2.39996;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = v => min(1, max(0, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };

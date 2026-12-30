@@ -2,7 +2,7 @@
 // 座標以村中心 (450, 36) 為原點，地面為 0。turn 為 0 時正門向南。
 import * as THREE from 'three';
 import { PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
-import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=10';
+import { DARK, IRON, OAK, PALE, ROCK, circle, fade, flowers, lantern, leaf, ring, yardKit } from './hamlets-parts.js?v=12';
 import { toLine, toRect } from './horunka-plan.js?v=3';
 import { woodpile } from './horunka-house.js?v=2';
 

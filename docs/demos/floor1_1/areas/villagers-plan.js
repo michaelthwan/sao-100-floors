@@ -1,8 +1,8 @@
 // 托爾巴納、梅達伊、雷傑爾、霍倫卡的村民：外觀、每日的去處和招呼。座標以各村中心為原點。
 // stops：[x, z, 望向 x, 望向 z, 停留秒數, 手勢]，第一個是家門前。兩處之間的路見 villagers-routes.js。
 // 改動 stops 後，要重新產生路線。late 的人入夜後仍在外面，day、night 為日夜的招呼。
-import { HOUSES as M } from './hamlets-medai.js?v=10';
-import { HOUSES as R } from './hamlets-raizel.js?v=11';
+import { HOUSES as M } from './hamlets-medai.js?v=12';
+import { HOUSES as R } from './hamlets-raizel.js?v=13';
 import { HOUSES as T, STALLS } from './tolbana-plan.js?v=10';
 import { HOUSES as H } from './horunka-plan.js?v=3';
 import { S } from './street-body.js?v=18';

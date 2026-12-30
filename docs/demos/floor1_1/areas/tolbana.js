@@ -15,7 +15,7 @@ import { crowns } from './horunka-crown.js?v=1';
 import { stepped } from './tolbana-lod.js?v=1';
 import { flame } from './inn-kit.js?v=7';
 import { flock } from './hamlets-beasts.js?v=3';
-import { villagers } from './villagers.js?v=9';
+import { villagers } from './villagers.js?v=11';
 
 const { sin, cos, PI, hypot, max, min, abs } = Math;
 // 雜項分區塊收集，再由 tolbana-lod.js 切成小格。[中心 x, z, 半寬, 半深]

@@ -1,8 +1,8 @@
 // 出招和閃避的動作：選目標、踏前、收招、閃避方向。連斬到第幾刀由規則決定。每個動作都綁定規則中的一次出招（swing）或閃避（roll），
 // 規則那邊一結束，during() 便為 false，身體的動作隨之完結。身體的位移由片段的 go 推出，腳才不會滑。AI 協作，human_reviewed: false。
-import { nearest } from './combat-rules.js?v=22';
-import { travel } from './hero-assets.js?v=6';
-import { MOVES, LINKS, RESTS, SKILLS, CUTS, PLAYS, LUNGE, GLIDE, AIM, PERFECT, LOCK, FOES } from './combat-data.js?v=20';
+import { nearest } from './combat-rules.js?v=25';
+import { travel } from './hero-assets.js?v=7';
+import { MOVES, LINKS, RESTS, SKILLS, CUTS, PLAYS, LUNGE, GLIDE, AIM, PERFECT, LOCK, FOES } from './combat-data.js?v=23';
 
 const { sin, cos, min, max, abs, atan2, hypot, exp, PI } = Math;
 const wrap = a => atan2(sin(a), cos(a)), mix = (a, b, t) => a + (b - a) * min(1, max(0, t));

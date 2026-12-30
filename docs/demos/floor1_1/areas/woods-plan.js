@@ -1,6 +1,8 @@
 // 樹林的位置。只有計算，不含模型。其他區可引用 trail(x, z) 避開林中小徑。座標為世界座標。
 import { NEPENTS, HERBS, CAST, STANDS } from '../play/cast.js?v=4';
+import { woodsFloor } from './woods-floor.js?v=1';
 import { along } from '../terrain.js?v=5';
+import { ROCK_TOP } from './woods-rocks.js?v=2';
 
 const { hypot, sin, cos, floor, max, min, PI } = Math;
 // 林中小徑：由霍倫卡西面入林，繞過每個採集點，最深處是老樹
@@ -84,7 +86,7 @@ export function planWoods(kit, keep = []) {
   const near = [];
   function boulder(x, z, scale, form = floor(random() * 3)) {
     const o = put('rock', form, x, z, scale, scale * .9, { sink:.24 * scale });
-    if (scale > .42) solids.push({ kind:'drum', x, z, r:scale * .86, y0:o.y - 1, y1:o.y + scale * .72 - o.sink });
+    if (scale > .42) solids.push({ kind:'drum', x, z, r:scale * .86, y0:o.y - 1, y1:o.y + scale * ROCK_TOP[form] - o.sink });
     if (scale > 1) near.push(o);
   }
   for (let i = 0; i < 9000 && near.length < 74; i++) {
@@ -128,5 +130,10 @@ export function planWoods(kit, keep = []) {
     if (HERBS.some(h => hypot(x - h[0], z - h[1]) < 1.8) || NEPENTS.some(h => hypot(x - h.at[0], z - h.at[1]) < 3) || crowded(x, z, -.25)) continue;
     put('fern', floor(random() * 2), x, z, spread(.7, 1.3), .25); n++;
   }
-  return { items, solids, trees, deep };
+  // 動物只取碰撞資料。第一次取繪製清單時才補上地被，避免啟動時重算。
+  let planted = false;
+  return { solids, trees, deep, get items() {
+    if (!planted) { woodsFloor(kit, items, deep, free, trail, glade, noise, ELDER); planted = true; }
+    return items;
+  } };
 }

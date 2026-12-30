@@ -4,11 +4,11 @@ import { maker } from './horunka-tools.js?v=2';
 import { smoke } from './horunka-skin.js?v=6';
 import { crowns } from './horunka-crown.js?v=1';
 import { flame } from './inn-kit.js?v=7';
-import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=10';
+import { glow, plate, shadowSkin, skin } from './hamlets-parts.js?v=12';
 import { flock } from './hamlets-beasts.js?v=3';
-import { villagers } from './villagers.js?v=9';
-import * as medai from './hamlets-medai.js?v=10';
-import * as raizel from './hamlets-raizel.js?v=11';
+import { villagers } from './villagers.js?v=11';
+import * as medai from './hamlets-medai.js?v=12';
+import * as raizel from './hamlets-raizel.js?v=13';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

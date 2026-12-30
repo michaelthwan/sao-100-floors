@@ -25,7 +25,7 @@ export async function createSounder(list, parent, ground, kit, random) {
     kind:'boar', levels, animals,
     begin() { for (const l of levels) l.n = 0; },
     draw(a, fine, grow, far = fine ? 0 : 1) {
-      m4.compose(at.set(a.x, a.y, a.z), quat.setFromAxisAngle(up, a.yaw), big.setScalar(grow));
+      m4.compose(at.set(a.x, a.y, a.z), quat.setFromAxisAngle(up, a.yaw + (a.show ?? 0)), big.setScalar(grow));
       const now = a.time ?? 0, gone = now - (a.seenAt ?? -1e9); a.seenAt = now;
       a.near1 = a.near1 ? far < SWAP[1] : far < SWAP[0]; const to = a.near1 ? 1 : 0;
       a.blend = gone > 500 || a.blend === undefined ? to : Math.min(1, Math.max(0, a.blend + (to ? 1 : -1) * gone / FADE)); const k = a.blend;

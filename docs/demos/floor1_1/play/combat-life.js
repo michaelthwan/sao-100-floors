@@ -1,5 +1,5 @@
 // 戰鬥的開始和結束：拔劍、收劍、受傷、倒下、醒來、獎勵、存檔和提示。AI 協作，human_reviewed: false。
-import { QUIET, WEAPONS, MOVES, TECHS, PLAYS, HOLD, SLIDE, AIM } from './combat-data.js?v=20';
+import { QUIET, WEAPONS, MOVES, TECHS, PLAYS, HOLD, SLIDE, AIM } from './combat-data.js?v=23';
 
 const { sin, cos, exp, hypot } = Math;
 // C 為 combat.js 的共用狀態。fall(醒來時執行) 由 journey.js 送玩家回廣場

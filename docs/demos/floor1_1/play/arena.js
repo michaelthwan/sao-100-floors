@@ -4,15 +4,16 @@ import { createKit } from '../kit.js?v=5';
 import { createLight } from '../light.js?v=4';
 import { createFilm } from '../film.js?v=7';
 import { createTerrain } from '../terrain.js?v=5';
-import { createHero } from './hero.js?v=21';
-import { createFollow } from './follow.js?v=21';
-import { createCombat } from './combat.js?v=25';
-import { FOES } from './combat-data.js?v=20';
-import { createSounder } from '../areas/boar-troop.js?v=5';
-import { bindFoes } from '../areas/beasts-fight.js?v=20';
+import { createHero } from './hero.js?v=25';
+import { createFollow } from './follow.js?v=24';
+import { createCombat } from './combat.js?v=28';
+import { FOES } from './combat-data.js?v=23';
+import { createSounder } from '../areas/boar-troop.js?v=6';
+import { bindFoes } from '../areas/beasts-fight.js?v=23';
 import { createShards } from '../areas/beasts-shards.js?v=1';
+import { createMarks } from '../areas/lord-marks.js?v=3';
 import { court } from './arena-ring.js?v=1';
-import { dummies, guides } from './arena-target.js?v=11';
+import { dummies, guides } from './arena-target.js?v=14';
 
 const $=id=>document.getElementById(id), form=$('config'), fields=form.elements, url=new URL(location.href), q=url.searchParams;
 const {min,max,sin,cos,exp,hypot,PI}=Math, canvas=$('view');
@@ -91,6 +92,7 @@ for(const a of foes) {
   a.pad=pad;scene.add(pad);
 }
 const pack=kit.areas.beasts=bindFoes(kit,foes,ground,random);
+const marks=kind==='lord'?foes.map(()=>createMarks(scene)):[];
 light.dress(herd);await Promise.all([hero.loaded,stats,compile(scene)]);if(!hero.ready||!kit.fight)throw Error('角色載入失敗');
 const guide=guides(kit,foes,$('read')),eye=new T.Vector3(),move=new T.Vector3(),pace=new T.Vector3(),keys=new Set();
 let yaw=0,pitch=-.32,paused=false,drag=null;
@@ -98,6 +100,7 @@ function spawn(){
   eye.set(X,1.7,Z);pace.setScalar(0);yaw=0;pitch=-.32;follow.set(4.6);follow.snap();hero.reset();hero.turnTo(0);hero.takePush();
   hero.update(0,{x:X,y:0,z:Z},0,0,{yaw,pitch,grounded:true,show:true,fade:1});
   foes.forEach((a,i)=>{
+    if(kind==='lord')a.phase=1;
     const [x,z]=homes[i];a.yaw=a.aim=Math.atan2(X-x,Z-z);a.foe.wake(x,z,0);a.wait=600;a.burst=false;
   });
   $('wave').textContent='第 '+wave+' / '+waves+' 波';
@@ -124,6 +127,7 @@ function tick(dt){
   shards.update(d);
   if(d) for(const a of foes) {
     const {foe:f,x,z}=a;
+    if(kind==='lord'&&a.phase===1&&f.state!=='dead'&&f.hp<=f.max/4){a.phase=2;f.roar();}   // 與守層房相同：最後一條血換長刀
     f.think(d,who);if(f.state!=='dead')a.step(d,who.x,who.z,true);
     f.after(d,x,z);a.body?.step(d);
     if(f.state==='dead' && f.look.burst>=1 && !a.burst){a.burst=true;shards.burst(a);}
@@ -137,7 +141,7 @@ function draw(){
       troop.draw(a,true,a.size,0);a.pad.position.set(a.x,.023,a.z);a.pad.scale.set(1.3*a.size,1,(a.rooted?1.3:2.5)*a.size);a.pad.rotation.y=a.yaw;
     }
   }
-  troop.end();guide($('ranges').checked);
+  troop.end();marks.forEach((m,i)=>m.show(foes[i].foe.state==='dead'?null:foes[i],0,hero));guide($('ranges').checked);
   light.update(0,clock,camera,0);renderer.shadowMap.needsUpdate=false;renderer.info.reset();hero.shadow(renderer);film.render(scene,camera,0);
   $('taken').textContent=hits;
   $('dps').textContent=start===null?'—':(damage/max(.1,(finish??clock)-start)).toFixed(1);

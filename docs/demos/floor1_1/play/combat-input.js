@@ -1,5 +1,5 @@
 // 戰鬥的輸入：按鍵、出招和閃避的請求，以及太早按下時先記住。能否出招由 combat-rules.js 決定。AI 協作，human_reviewed: false。
-import { HOLD, TECHS } from './combat-data.js?v=20';
+import { HOLD, TECHS } from './combat-data.js?v=23';
 
 const { max } = Math;
 // C 為 combat.js 的共用狀態

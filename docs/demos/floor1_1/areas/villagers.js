@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEVELS, extras } from './folk-cast.js?v=4';
 import { S, P, figure } from './street-body.js?v=18';
 import { WIDE, folkMaterial, shadeMaterial } from './folk-skin.js?v=2';
-import { PEOPLE } from './villagers-plan.js?v=9';
+import { PEOPLE } from './villagers-plan.js?v=11';
 import { ROUTES } from './villagers-routes.js?v=2';
 
 const { sin, cos, PI, hypot, min, max, abs, atan2, round } = Math;

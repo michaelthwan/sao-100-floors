@@ -1,7 +1,7 @@
 // 戰鬥的介面：傷害數字、野豬的名字和血條、玩家的 HP 和體力、斜斬的冷卻，以及觸控按鈕。圖示為原創的簡單 SVG。
 // 平時全部隱藏。數字和血條預先建好，戰鬥時不新增元素。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
-import { MOVES, TECHS, FOES } from './combat-data.js?v=20';
+import { MOVES, TECHS, FOES } from './combat-data.js?v=23';
 
 const FACE = '"Segoe UI","Microsoft JhengHei",system-ui,sans-serif', INK = '0 1px 2px #06121ccc,0 0 7px #06121c99';
 const CSS = `

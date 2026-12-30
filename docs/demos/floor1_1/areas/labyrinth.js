@@ -11,7 +11,7 @@ import { makeMaterial } from './wayside-kit.js?v=2';
 
 import { NAME, layout } from './maze-plan.js?v=2';
 import { maze } from './maze.js?v=4';
-import { guards as garrison } from './maze-guards.js?v=9';
+import { guards as garrison } from './maze-guards.js?v=12';
 
 const { sin, cos, PI, hypot, max, abs } = Math;
 const BLUE = '#3f9cff', AMBER = '#ff9a48';

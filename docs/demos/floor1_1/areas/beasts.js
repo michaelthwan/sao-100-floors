@@ -5,10 +5,10 @@ import { NEPENTS } from '../play/cast.js?v=4';
 import { clamp, smooth } from './beasts-shapes.js?v=3';
 import { createGround, createFlock } from './beasts-mind.js?v=11';
 import { createTroop } from './beasts-troop.js?v=6';
-import { createSounder } from './boar-troop.js?v=5';
-import { bindFoes, ANGRY } from './beasts-fight.js?v=20';
+import { createSounder } from './boar-troop.js?v=6';
+import { bindFoes, ANGRY } from './beasts-fight.js?v=23';
 import { createShards } from './beasts-shards.js?v=1';
-import { FOES } from '../play/combat-data.js?v=20';
+import { FOES } from '../play/combat-data.js?v=23';
 import { nepentGeometry, nepentMotion } from './beasts-nepent.js?v=4';
 import { birdGeometry } from './life-birds.js?v=4';
 
@@ -23,7 +23,7 @@ export async function build(kit) {
   group.add(wild);
   const ground = createGround(kit);
   // 樹和石的位置由樹林區計算，種子固定，兩邊結果相同
-  try { const plan = (await import('./woods-plan.js?v=6')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
+  try { const plan = (await import('./woods-plan.js?v=8')).planWoods(kit); for (const s of plan.solids) ground.block(s.x, s.z, s.kind === 'box' ? s.w / 2 : s.r); } catch (error) { console.warn('[beasts] 沒有樹的位置', error); }
 
   // ---- 野豬和狼。網格見 beasts-troop.js，形狀 beasts-boar.js，材質 beasts-skin.js，走路 beasts-mind.js，戰鬥姿勢 beasts-pose.js
   const m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Vector3(), big = new THREE.Vector3(), hidden = new THREE.Vector3();

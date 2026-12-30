@@ -1,9 +1,11 @@
 // 樹林專用的模型：垂柳、棕櫚、傘形樹、乾灌木和倒下的巨木。其餘沿用 woods-shapes.js。
 // 頂點格式和 woods-shapes.js 相同：uv.x < .012 為樹皮，約 .02 為素色，.045 為實心樹冠，.06 以上為葉片貼圖。
 import * as THREE from 'three';
-import { KINDS } from './woods-shapes.js?v=1';
+import { shadowShapes } from './forest-shadow.js?v=1';
+import { bedShapes } from './forest-beds.js?v=1';
+import { KINDS } from './woods-shapes.js?v=4';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GIANT } from './forest-plan.js?v=4';
+import { GIANT } from './forest-plan.js?v=6';
 
 const { sin, cos, PI, min, max, sqrt, abs, hypot } = Math, TAU = PI * 2, GOLD = 2.39996;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), C = h => new THREE.Color(h);
@@ -216,11 +218,12 @@ function giant(lod) {
 export const REACH = 212, FADE = .06;
 const TREE = [14, 36, 88, REACH], reuse = k => (f, l) => KINDS[k].make(f, l);
 export const FOREST = {
+  ...bedShapes(builder),
   broad:{ forms:3, far:TREE, make:reuse('broad') }, birch:{ forms:2, far:TREE, make:reuse('birch') }, spruce:{ forms:2, far:TREE, make:reuse('spruce') },
   lone:{ forms:2, far:[28, 74, 160, REACH], make:reuse('lone') },
   willow:{ forms:2, far:[20, 56, 125, REACH], make:willow }, palm:{ forms:2, far:[18, 50, 110, REACH], make:palm }, acacia:{ forms:2, far:[18, 52, 115, REACH], make:acacia },
   rock:{ forms:3, far:[16, 60, 200], make:reuse('rock') }, log:{ forms:2, far:[22, 110], make:reuse('log') }, stump:{ forms:2, far:[16, 80], make:reuse('stump') },
-  bush:{ forms:2, far:[13, 46, 105], make:reuse('bush') }, dry:{ forms:2, far:[13, 44, 130], make:dry }, fern:{ forms:2, far:[12, 46], make:reuse('fern') }, cap:{ forms:2, far:[20], make:reuse('cap') },
+  bush:{ forms:2, far:[13, 46, 105], make:reuse('bush') }, dry:{ forms:2, far:[13, 44, 130], make:dry }, fern:{ forms:3, far:[12, 46], make:reuse('fern') }, cap:{ forms:2, far:[20], make:reuse('cap') },
   giant:{ forms:1, far:[60, 420], make:(f, l) => giant(l) },
 };
 export function forestShapes() {
@@ -231,7 +234,7 @@ export function forestShapes() {
     if (kind === 'spruce' && l === 2) { const core = make(f, 3).finish(near, d).scale(.52, .97, .52), c = core.attributes.color; for (let i = 0; i < c.array.length; i++) c.array[i] *= .7; g = mergeGeometries([g, core]); }
     out.set(`${kind}/${f}/${l}`, g);
   });
-  return out;
+  return shadowShapes(out);
 }
 // 遠處用的最簡樹形
 export const farShape = (kind, form, level = 5) => ({ broad:1, birch:1, spruce:1, lone:1 }[kind] ? KINDS[kind].make(form, level) : { willow, palm, acacia }[kind](form, 3)).finish(0, 1);

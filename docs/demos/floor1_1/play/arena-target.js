@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { MOVES } from './combat-data.js?v=20';
+import { MOVES } from './combat-data.js?v=23';
 
 // 固定木樁只接收傷害，不還手、不給獎勵。
 export function dummies(homes, parent) {

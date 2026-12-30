@@ -11,10 +11,10 @@ import { createTerrain } from './terrain.js?v=5';
 import { createPlay } from './play/core.js?v=7';
 import { createUi } from './play/ui.js?v=4';
 import { createJourney } from './play/journey.js?v=6';
-import { createHero } from './play/hero.js?v=21';
-import { createFollow } from './play/follow.js?v=21';
-import { createCombat } from './play/combat.js?v=25';
-import { FALL_VIEW } from './play/combat-data.js?v=20';
+import { createHero } from './play/hero.js?v=25';
+import { createFollow } from './play/follow.js?v=24';
+import { createCombat } from './play/combat.js?v=28';
+import { FALL_VIEW } from './play/combat-data.js?v=23';
 import { rehearse } from './areas/fine-skin.js?v=3';
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -250,7 +250,7 @@ kit.compile = compile;
 const late = [];
 kit.wait = promise => { late.push(Promise.race([promise, new Promise(go => setTimeout(go, 12000))])); return promise; };   // 最多等 12 秒，背景執行緒出錯也不會卡住
 // 先取齊各區程式碼，再同時開始編譯和建造。編譯會佔滿處理器，與下載同時進行時，本機的簡單伺服器會拒絕連線，整區便會缺失
-const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=55`)])), fetched = Promise.allSettled(code.values());
+const code = new Map(chosen.map(name => [name, import(`./areas/${name}.js?v=60`)])), fetched = Promise.allSettled(code.values());
 fetched.then(() => {
   if (['houses', 'fine', 'garden'].some(a => chosen.includes(a))) { const { lit, plain } = rehearse(kit); kit.warm(lit).catch(() => {}); kit.compile(plain).catch(() => {}); }
 });
@@ -373,7 +373,7 @@ function report(now) {
 // 載入期間每秒最多畫十幅，把時間留給建造。玩家已在操作時照常繪畫
 let loading = true; ready.finally(() => { loading = false; });
 const busy = () => !!drag || Object.values(keys).some(Boolean);
-const move = new THREE.Vector3(), going = new THREE.Vector3(), held = (...c) => c.some(k => keys[k]) ? 1 : 0;
+const move = new THREE.Vector3(), wish = new THREE.Vector3(), going = new THREE.Vector3(), held = (...c) => c.some(k => keys[k]) ? 1 : 0;
 let snug = 0;
 // 重擊時視角稍為收窄。鏡頭的 fov 不變，所以和其他視角、改變大小都不衝突
 function squeeze(deg) { const zoom = Math.abs(deg) > .01 ? Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad((camera.fov - deg) / 2)) : 1; if (Math.abs(camera.zoom - zoom) > 1e-5) { camera.zoom = zoom; camera.updateProjectionMatrix(); } }
@@ -392,7 +392,7 @@ function frame(now) {
   if (play.panel || led || dialog.open) move.set(0, 0, 0);
   if (run.active) { yaw = run.guide(dt, move, yaw); camera.rotation.y = yaw; }
   // 戰鬥先算：出招和閃避時不接受走路，頓幀時身體停住
-  const act = combat.update(dt, third && !solidView, move, yaw); if (act.turn && !drag) { yaw += act.turn; camera.rotation.y = yaw; } if (!act.free) { move.set(0, 0, 0); going.multiplyScalar(Math.exp(-22 * dt)); }
+  const act = combat.update(dt, third && !solidView, wish.copy(move).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw), yaw); if (act.turn && !drag) { yaw += act.turn; camera.rotation.y = yaw; } if (!act.free) { move.set(0, 0, 0); going.multiplyScalar(Math.exp(-22 * dt)); }
   const fast = held('ShiftLeft', 'ShiftRight') || !flying && combat.running;
   if (flying) {
     move.applyQuaternion(camera.quaternion);

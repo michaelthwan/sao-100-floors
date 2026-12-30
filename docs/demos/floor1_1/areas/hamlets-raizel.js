@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { maker, PLASTER, STONE, TILE, THATCH, WOOD, METAL, GLAZE, CLOTH, LEAF, SOIL } from './horunka-tools.js?v=2';
 import { route, toRoad } from './wayside-spots.js?v=1';
-import { shadowSkin, DARK, IRON, OAK, PALE, circle, fade, lantern, leaf, ring, rounded, yardKit } from './hamlets-parts.js?v=10';
+import { shadowSkin, DARK, IRON, OAK, PALE, circle, fade, lantern, leaf, ring, rounded, yardKit } from './hamlets-parts.js?v=12';
 import { toLine, toRect } from './horunka-plan.js?v=3';
 
 const { sin, cos, PI, hypot, max, min, abs, atan2 } = Math;

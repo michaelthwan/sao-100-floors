@@ -1,9 +1,9 @@
 // 城外的草、花、蝴蝶。以 4 公尺的塊鋪在鏡頭四周，每幀只交出看得見的塊。
-import { createField, CELL } from './meadow-field.js?v=10';
-import { groundColour } from './terrain-colour.js?v=4';
+import { createField, CELL } from './meadow-field.js?v=12';
+import { groundColour } from './terrain-colour.js?v=6';
 import { bed, BEDS } from './meadow-lands.js?v=4';
 import { along } from '../terrain.js?v=5';
-import { createPlants } from './meadow-plants.js?v=11';
+import { createPlants } from './meadow-plants.js?v=13';
 
 const { hypot, floor, ceil, sqrt, min, max } = Math;
 
@@ -58,7 +58,7 @@ export async function build(kit) {
     });
     if (solids.length || extra.length) field.avoid(solids, extra);
     // 樹林區已算好配置，這裡只取用結果
-    if (found.includes('forest')) import('./forest-plan.js?v=4').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
+    if (found.includes('forest')) import('./forest-plan.js?v=6').then(({ forestPlan }) => { const plan = forestPlan(kit); field.useWoods(plan); out.trail = plan.trail; }).catch(() => {});
     // 兩村的小路和田
     const { medai, raizel } = kit.terrain.PADS;
     if (found.includes('hamlets') && !areas.hamlets.bare) for (const [file, [u, v]] of [['medai', medai], ['raizel', raizel]]) import(`./hamlets-${file}.js?v=1`).then(({ paint }) => field.avoid([], [(px, pz) => {

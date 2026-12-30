@@ -30,7 +30,7 @@ export function creeper(home, ground, kit, random) {
 const P = {
   calm:[[.62, 1.02, .10], [.72, 1.50, .28]], ready:[[.86, 1.38, .02], [.62, 1.86, .74]],
   raise:[[.92, 1.72, -.52], [1.0, 2.55, -.62]], cut:[[.30, 1.62, 1.35], [-.30, .82, 2.62]], past:[[.10, 1.05, 1.30], [-1.25, .42, 1.75]],
-  spread:[[1.25, 1.25, -.35], [1.75, 1.32, -1.25]], cross:[[.95, 1.12, 1.20], [-.75, 1.02, 2.05]], over:[[.35, 1.0, 1.05], [-1.75, .86, .95]],
+  reap:[[1.25, 1.02, .10], [2.25, .98, .30]], spread:[[1.25, 1.25, -.35], [1.75, 1.32, -1.25]], cross:[[.95, 1.12, 1.20], [-.75, 1.02, 2.05]], over:[[.35, 1.0, 1.05], [-1.75, .86, .95]],
   flare:[[.95, 1.65, -.10], [1.30, 2.28, .10]], clutch:[[.85, 1.15, .75], [.18, .75, 1.55]], droop:[[.80, .92, .62], [.95, .12, 1.45]], dead:[[.70, .62, .30], [1.15, .06, .75]],
 };
 export function plantBody(a) {
@@ -43,6 +43,7 @@ export function plantBody(a) {
     else if (busy) {
       const late = s === 'rest' || s === 'charge' && t > .2, go = s !== 'warn';
       if (move === 'lash') { const k = a.arm; reach(k, !go ? 'raise' : late ? 'past' : 'cut', dt, go ? late ? 15 : 25 : 9); reach(1 - k, 'ready', dt, 7); bend = go ? .30 : -.22; tilt = (k ? 1 : -1) * (go ? .12 : -.10); fast = go ? 18 : 7; }
+      else if (move === 'spin') { for (const k of [0, 1]) reach(k, go ? 'reap' : 'spread', dt, go ? 20 : 8); bend = go ? .16 : -.10; lid = -.3; fast = go ? 16 : 6; }
       else if (move === 'shear') { for (const k of [0, 1]) reach(k, !go ? 'spread' : late ? 'over' : 'cross', dt, go ? late ? 14 : 21 : 7.5); bend = go ? .22 : -.16; lid = go ? .2 : -.25; fast = go ? 16 : 6; }
       else if (move === 'bite') { for (const k of [0, 1]) reach(k, go ? 'clutch' : 'flare', dt, go ? 18 : 6); bend = go ? 1.22 : -.55; lid = go ? t > .17 || s === 'rest' ? .85 : -1.0 : -.9 * min(1, t * 2); swell = go ? 0 : .35; fast = go ? 22 : 5.5; }
       else { for (const k of [0, 1]) reach(k, go ? 'clutch' : 'flare', dt, go ? 9 : 5); bend = go ? .55 : -.38; lid = go ? -.9 : .55; swell = go ? -.3 : 1; fast = go ? 20 : 6; }
@@ -115,7 +116,7 @@ export function nepents(homes, parent, ground, kit, random) {
     begin() { count = 0; },
     draw(a, fine, grow) {
       const i = count++, b = a.body, L = a.foe?.look, [p, q] = b.arms;
-      mesh.setMatrixAt(i, m4.compose(at.set(a.x, a.y - .01, a.z), quat.setFromAxisAngle(up, a.yaw), big.setScalar(grow)));
+      mesh.setMatrixAt(i, m4.compose(at.set(a.x, a.y - .01, a.z), quat.setFromAxisAngle(up, a.yaw + (a.show ?? 0)), big.setScalar(grow)));
       mood.setXYZW(i, b.lean[0], b.lean[1], b.lid, floor((a.walk ?? 0) * 100) + (a.gait ?? 0) * .999);
       eA.setXYZW(i, ...p.e, floor((b.swell + 1) * 100) + min(.99, L?.flash ?? 0)); hA.setXYZW(i, ...p.h, L?.burst ?? 0); eB.setXYZW(i, ...q.e, L?.rage ?? 0); hB.setXYZW(i, ...q.h, b.bend);
     },

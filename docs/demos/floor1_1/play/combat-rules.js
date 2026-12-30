@@ -1,7 +1,7 @@
 // 戰鬥規則：出招、命中、閃避、受傷、經驗。不用 Three.js 和 DOM，也沒有全域狀態。
 // 用固定步長計算，結果不受幀率影響。接法見 createFight() 的傳回值。
 import { deriveStats, spend, explainAction, staminaTick, skillTiming } from '../../../shared/stats/stats-core.js';
-import { LEVEL, WEAPONS, MOVES, DODGE, HURT, BUFFER, DODGE_BUFFER, CALM, CHAIN, KNOCK, FOES } from './combat-data.js?v=20';
+import { LEVEL, WEAPONS, MOVES, DODGE, HURT, BUFFER, DODGE_BUFFER, CALM, CHAIN, KNOCK, FOES } from './combat-data.js?v=23';
 
 const { hypot, sin, cos, atan2, PI, abs, min, max, round, floor } = Math;
 const STEP = 1 / 120, EPS = 1e-9;

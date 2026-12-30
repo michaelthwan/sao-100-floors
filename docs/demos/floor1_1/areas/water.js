@@ -1,9 +1,9 @@
 // 城外的五個湖和一條河：水面、蘆葦、睡蓮、岸石、棧橋、小艇、漁屋和木拱橋。世界座標。
 import * as THREE from 'three';
-import { useGround } from './terrain-colour.js?v=4';
+import { useGround } from './terrain-colour.js?v=6';
 import { trailMaterial } from './terrain-detail.js?v=4';
 import { planWater, BRIDGE, TRAILS, JETTIES, HUTS, LEVEL, WALL } from './water-plan.js?v=2';
-import { buildSurface } from './water-surface.js?v=4';
+import { buildSurface } from './water-surface.js?v=6';
 import { createSet, glowMesh } from './water-set.js?v=1';
 import * as shape from './water-shapes.js?v=2';
 

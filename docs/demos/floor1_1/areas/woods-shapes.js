@@ -1,6 +1,10 @@
 // 樹、石、倒木、蕨的模型。單位為公尺，底部在 y = 0。每種有數級精細度，頂點顏色已含樹冠內部的暗部。
 // 頂點屬性 span：[近, 遠, 柔軟度]。著色器按距離在兩級之間漸變，見 woods.js。
 import * as THREE from 'three';
+import { shadowShapes } from './forest-shadow.js?v=1';
+import { rosette } from './woods-rosette.js?v=1';
+import { bedShapes } from './forest-beds.js?v=1';
+import { rockShape } from './woods-rocks.js?v=2';
 
 const { sin, cos, PI, min, max, sqrt, abs, floor, hypot } = Math, TAU = PI * 2, GOLD = 2.39996;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -223,7 +227,7 @@ function bush(form, lod) {
 }
 // 蕨：葉片貼圖彎成拱形
 function fern(form, lod) {
-  const b = builder(), greens = tint(['#2a5a28', '#5c9a38', '#a9cc58']), fronds = lod ? 5 : 9, steps = lod ? 2 : 4, c = new THREE.Color(), way = V(), side = V(), p = V(), n = V();
+  const b = builder(), greens = tint(form === 2 ? ['#153f36', '#377c51', '#8dbf79'] : ['#2a5a28', '#5c9a38', '#a9cc58']), fronds = lod ? 5 : 9, steps = lod ? 2 : 4, c = new THREE.Color(), way = V(), side = V(), p = V(), n = V();
   for (let i = 0; i < fronds; i++) {
     const a = i / fronds * TAU + .3 * sin(i * 5 + form), l = (form ? .92 : .74) * (.86 + .22 * sin(i * 3.1 + form)), high = form ? .52 : .40, w = .20 * (lod ? 1.5 : 1.1), o = b.count;
     way.set(cos(a), 0, sin(a)); side.set(-sin(a), 0, cos(a));
@@ -239,33 +243,29 @@ function fern(form, lod) {
   return b;
 }
 
-// 石：正二十面體切削後變形，朝上的面長苔
+// 石：形狀見 woods-rocks.js，朝上的面長苔。最近一級用原有法線和取樣的顏色，其餘兩級保留一部分稜角
 function rock(form, lod) {
-  const b = builder(), raw = new THREE.IcosahedronGeometry(1, [3, 1, 0][lod]).attributes.position, stone = tint(['#7f7f7c', '#a19d92', '#c0b9a8']), c = new THREE.Color(), p = V();
-  const planes = Array.from({ length:9 }, (_, i) => { const y = 1 - 2 * (i + .5) / 9, a = i * GOLD + form * 1.9, l = sqrt(1 - y * y); return [V(l * cos(a), y, l * sin(a)), .70 + .17 * sin(i * 4.7 + form * 3)]; });
-  const wide = [V(1.12, .80, .94), V(.92, 1.02, 1.05), V(1.25, .64, 1.02)][form];
-  const shape = q => {
-    p.copy(q).normalize();
-    // 多個平面切出稜角
-    let k = 1; for (const [d, far] of planes) { const e = d.dot(p); if (e > .01) k = min(k, far / e); }
-    p.multiplyScalar(k * .94 + .08 + .035 * wave(p.x * 3, p.y * 3 + form, p.z * 3)).multiply(wide); p.y += .34;
-    return p.clone();
-  };
-  // 相同位置共用法線，稜角保留一部分
-  const pts = [], sum = new Map(), key = q => [q.x, q.y, q.z].map(v => Math.round(v * 500)).join();
-  for (let i = 0; i < raw.count; i++) pts.push(shape(V().fromBufferAttribute(raw, i)));
-  const flat = [];
-  for (let i = 0; i < pts.length; i += 3) { const n = V().crossVectors(pts[i + 1].clone().sub(pts[i]), pts[i + 2].clone().sub(pts[i])); for (let k = 0; k < 3; k++) { const h = key(pts[i + k]); sum.set(h, (sum.get(h) ?? V()).add(n)); } flat.push(n.normalize()); }
-  const made = new Map();
-  for (let i = 0; i < pts.length; i++) {
-    const h = key(pts[i]);
-    if (lod === 0 && made.has(h)) { b.index.push(made.get(h)); continue; }
-    const n = sum.get(h).clone().normalize().addScaledVector(lod ? flat[floor(i / 3)] : n0, lod ? .5 : 0).normalize(), q = pts[i], w = wave(q.x * 2.6, q.y * 2.6, q.z * 2.6 + form);
+  const b = builder(), { count, position, index, normal, tone } = rockShape(form, lod), stone = tint(['#7f7f7c', '#a19d92', '#c0b9a8']), c = new THREE.Color();
+  const at = i => V().fromArray(position, i * 3), shade = (q, n, light) => {
+    const w = wave(q.x * 2.6, q.y * 2.6, q.z * 2.6 + form);
     c.copy(stone[1]).lerp(stone[w > 0 ? 2 : 0], min(1, abs(w) * 1.3));
     c.lerp(MOSS, .92 * smooth(.42, .86, n.y + .30 * wave(q.x * 4.1, q.y * 3, q.z * 4.3)));
-    c.multiplyScalar(.52 + .48 * smooth(-.05, .6, q.y));
-    const id = b.point(q, n, c, .02, .97); made.set(h, id); b.index.push(id);
+    return c.multiplyScalar((.52 + .48 * smooth(-.05, .6, q.y)) * light);
+  };
+  if (normal) {
+    for (let i = 0; i < count; i++) {
+      const q = at(i), n = V().fromArray(normal, i * 3), [r, g, l] = tone.subarray(i * 3, i * 3 + 3);
+      shade(q, n, min(1.35, .45 + .55 * (r + g + l) / 270));
+      // 原貼圖偏綠的地方是石縫的苔
+      c.lerp(MOSS, .7 * smooth(.08, .3, (g - l) / g) * (.4 + .6 * smooth(-.2, .5, n.y)));
+      b.point(q, n, c, .025, .97);
+    }
+    b.index.push(...index);
+    return b;
   }
+  const sum = Array.from({ length:count }, () => V()), flat = [];
+  for (let i = 0; i < index.length; i += 3) { const [p, q, r] = [0, 1, 2].map(k => at(index[i + k])), n = q.sub(p).cross(r.sub(p)); for (let k = 0; k < 3; k++) sum[index[i + k]].add(n); flat.push(n.clone().normalize()); }
+  index.forEach((v, i) => { const q = at(v), n = sum[v].clone().normalize().addScaledVector(flat[floor(i / 3)], .8).normalize(); b.index.push(b.point(q, n, shade(q, n, 1), .025, .97)); });
   return b;
 }
 const n0 = V();
@@ -301,6 +301,8 @@ function cap(form) {
 
 // 每種的款數、各級的最遠距離（公尺）和做法。最後一級之外不顯示
 export const KINDS = {
+  ...bedShapes(builder),
+  rosette:{ forms:2, far:[11, 34], make:(f, l) => rosette(builder(), f, l) },
   broad:{ forms:3, far:[17, 46, 105, 215, 420, 1e5], make:(f, l) => broadleaf('broad', f, l) },
   birch:{ forms:2, far:[15, 40, 95, 200, 420, 1e5], make:(f, l) => broadleaf('birch', f, l) },
   spruce:{ forms:2, far:[17, 44, 100, 210, 420, 1e5], make:spruce },
@@ -310,7 +312,7 @@ export const KINDS = {
   log:{ forms:2, far:[22, 110], make:log },
   stump:{ forms:2, far:[16, 80], make:stump },
   bush:{ forms:2, far:[13, 52, 200], make:bush },
-  fern:{ forms:2, far:[13, 48], make:fern },
+  fern:{ forms:3, far:[13, 48], make:fern },
   cap:{ forms:2, far:[17], make:cap },
 };
 // 兩級之間的漸變佔距離的比例
@@ -318,5 +320,5 @@ export const FADE = .06;
 export function shapeSet() {
   const out = new Map();
   for (const [kind, { forms, far, make }] of Object.entries(KINDS)) for (let f = 0; f < forms; f++) far.forEach((d, l) => out.set(`${kind}/${f}/${l}`, make(f, l).finish(l ? far[l - 1] : 0, d)));
-  return out;
+  return shadowShapes(out);
 }

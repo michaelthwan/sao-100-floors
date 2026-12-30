@@ -1,12 +1,14 @@
 // 城外的樹林：樹、灌木、蕨、石和倒木合成一個 BatchedMesh，只需一次繪製。
 // 每件按距離換級。交界處兩級同時存在，著色器以網點漸變，不會突然跳動。
 import * as THREE from 'three';
+import { shadowBeds } from './forest-shadow.js?v=1';
 import { leafMaterial, foliageLight } from '../../floor-001/vegetation/leaves.js';
 import { blow } from '../../floor-001/vegetation/wind.js';
-import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=6';
-import { createAir } from './woods-air.js?v=10';
+import { planWoods, trail, TRAILS, GLADES } from './woods-plan.js?v=8';
+import { createAir } from './woods-air.js?v=12';
 import { veilUniforms, veilHead, veilBody, follow } from './leaf-veil.js?v=1';
-import { KINDS, FADE, shapeSet } from './woods-shapes.js?v=1';
+import { KINDS, FADE, shapeSet } from './woods-shapes.js?v=4';
+import { rockHead, rockBody } from './woods-rocks.js?v=2';
 
 const THIN = 560;   // 此距離外只留一半的樹
 const HALF = 1400;
@@ -37,13 +39,14 @@ function skin(kit, eye, scale) {
           }
           transformed+=windIn(batchingMatrix,push);
         }`);
-    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + veilHead + shader.fragmentShader
+    shader.fragmentShader = 'varying vec3 woodFade; varying vec3 barkAt;\n' + rockHead + veilHead + shader.fragmentShader
       .replace('#include <map_fragment>', `
         float woodDot=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
         if(woodDot<woodFade.y||woodDot>=woodFade.x&&woodFade.x<1.) discard;${veilBody}
         #include <map_fragment>
         // 遠處的葉隙會被縮圖抹去，補回葉量
         if(vMapUv.x>.06) diffuseColor.a*=1.+.9*smoothstep(12.,110.,woodFade.z);`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${rockBody('barkAt')}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         if(vMapUv.x>.028) normal=normalize(vNormal);
         if(vMapUv.x<.012){
@@ -90,6 +93,7 @@ export async function build(kit) {
   for (const g of shapes.values()) { vertices += g.attributes.position.count; indices += g.index.count; }
   const batch = new THREE.BatchedMesh(items.length + HALF, vertices, indices, material), ids = new Map([...shapes].map(([k, g]) => [k, batch.addGeometry(g)]));
   batch.name = 'woods-plants'; batch.frustumCulled = false; batch.castShadow = batch.receiveShadow = true; batch.customDepthMaterial = depth;
+  shadowBeds(batch, ids, eye, scale, FADE);
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(0, 0, 1), tint = new THREE.Color();
   items.forEach((o, i) => {
     const { far } = KINDS[o.kind], thin = far.length === 6 && o.kind !== 'lone' && o.kind !== 'elder' && i % 2;

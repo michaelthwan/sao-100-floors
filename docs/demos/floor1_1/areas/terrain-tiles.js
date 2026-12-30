@@ -1,8 +1,8 @@
 // 草原網格以外的整層地面。64 公尺一塊，放進一個 BatchedMesh，只佔一次繪製。
 // 粗的兩級載入時全部算好；細的兩級按鏡頭位置在背景計算，放進固定數目的格位循環使用。
 import * as THREE from 'three';
-import { forestPlan } from './forest-plan.js?v=4';
-import { useGround } from './terrain-colour.js?v=4';
+import { forestPlan } from './forest-plan.js?v=6';
+import { useGround } from './terrain-colour.js?v=6';
 import { refineGround } from './terrain-detail.js?v=4';
 import { CHUNK, buildPair, findRocks } from './terrain-tile.js?v=1';
 

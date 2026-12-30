@@ -2,13 +2,13 @@
 // 位置由 main.js 交入，這裡不處理按鍵和戰鬥規則。每幀的次序：步態 → 姿勢 → 腳步 → 腿 → 呼吸 → 手指 → 劍。
 // 素材來源見 hero-assets.js。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
-import { loadHero } from './hero-assets.js?v=6';
-import { createPose } from './hero-pose.js?v=18';
-import { createLegs } from './hero-legs.js?v=4';
+import { loadHero } from './hero-assets.js?v=7';
+import { createPose } from './hero-pose.js?v=21';
+import { createLegs } from './hero-legs.js?v=6';
 import { createSword } from './hero-sword.js?v=3';
 import { createLook } from './hero-look.js?v=3';
 import { createShade } from './hero-shade.js?v=2';
-import { ACTS, GAITS } from './combat-data.js?v=20';
+import { ACTS, GAITS } from './combat-data.js?v=23';
 
 const { sin, cos, min, max, exp, atan2, hypot, PI } = Math;
 const wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, toward = (rate, dt) => 1 - exp(-rate * dt);
@@ -42,11 +42,11 @@ export function createHero(kit, scene) {
     if (!group.visible) { legs.fresh(); pose.tick(dt); return; }
     // 步態按速度混合，相位按走過的距離前進
     let g = 1; while (g < GAITS.length - 1 && S.speed > GAITS[g].v) g++;
-    const a = GAITS[g - 1], b = GAITS[g], k = clamp((S.speed - a.v) / (b.v - a.v), 0, 1), stride = mix(a.far, b.far, k), half = mix(a.half, b.half, k);
+    const a = GAITS[g - 1], b = GAITS[g], k = clamp((S.speed - a.v) / (b.v - a.v), 0, 1), stride = mix(a.far, b.far, k); S.scale = mix(a.scale, b.scale, k);
     S.phase = (S.phase + far / stride) % 1;
     S.guard += ((drawn ? 1 : 0) - S.guard) * toward(9, dt);
     const free = pose.compose(S, { a, b, k });
-    legs.walk(dt, S, half, stride, free);
+    legs.walk(dt, S, free);
     pose.write(); legs.solve(); pose.alive(dt, S, wrap(ask.yaw - hero.yaw), ask.pitch);
     sword.fingers(pose); look.blink(body, S.clock);
     group.position.set(hero.x, hero.y, hero.z); group.rotation.y = hero.yaw + PI;

@@ -1,10 +1,10 @@
 // 迷宮塔第一層的守衛。走近封印門時才下載模型。休息室、藏庫和守層房前廳是安全的地方，敵人不會追進去。
 import * as THREE from 'three';
-import { FOES } from '../play/combat-data.js?v=20';
-import { bindFoes, ANGRY } from './beasts-fight.js?v=20';
+import { FOES } from '../play/combat-data.js?v=23';
+import { bindFoes, ANGRY } from './beasts-fight.js?v=23';
 import { createShards } from './beasts-shards.js?v=1';
 import { NAME, ROOMS, floorAt } from './maze-plan.js?v=2';
-import { throne } from './maze-lord.js?v=7';
+import { throne } from './maze-lord.js?v=10';
 
 // [種類, x, z, 走動半徑, 面向]，以塔心為原點
 const POSTS = [['trooper', -4, 41, 2.6, 0], ['trooper', 5, 37, 2.6, 0], ['trooper', 49.5, -45.5, 2.4, 0], ['trooper', 43, -50, 2.4, .6], ['sentinel', 39, -55, 1.6, 1]];
@@ -34,7 +34,7 @@ export function guards(kit, parent, solids, [CX, CZ]) {
 
   async function load() {
     try {
-      const { kobolds } = await import('./foe-kobold.js?v=4'), random = kit.randomizer(5401);
+      const { kobolds } = await import('./foe-kobold.js?v=5'), random = kit.randomizer(5401);
       troops = await Promise.all(['trooper', 'sentinel'].map(kind => kobolds(kind, POSTS.filter(p => p[0] === kind).map(([, x, z, r, yaw]) => [x + CX, z + CZ, r, true, yaw]), group, ground, inner, random)));
       await kit.warm?.(group)?.catch?.(() => {});
       const all = troops.flatMap(t => t.animals); all.forEach(a => { a.others = all; }); pack = bindFoes(inner, all, ground, chance); foes.push(...all);
