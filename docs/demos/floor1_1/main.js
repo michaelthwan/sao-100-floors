@@ -13,7 +13,7 @@ import { createUi } from './play/ui.js?v=4';
 import { createJourney } from './play/journey.js?v=6';
 import { createHero } from './play/hero.js?v=25';
 import { createFollow } from './play/follow.js?v=24';
-import { createCombat } from './play/combat.js?v=28';
+import { createCombat } from './play/combat.js?v=29';
 import { FALL_VIEW } from './play/combat-data.js?v=23';
 import { rehearse } from './areas/fine-skin.js?v=3';
 

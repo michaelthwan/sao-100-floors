@@ -26,6 +26,12 @@ AI 協作，`human_reviewed: false`。遊戲入口是 `index.html`，以本機�
 - 新增道路時把節點加進 `roads`。新增有城牆的地點時，在 `TOLBANA` 旁加上範圍，路線才會改走城門。
 - 薄欄和矮牆也要在 `solids` 登記，否則人會穿過。
 
+## 畫面
+
+- 雲在 `clouds.js`，遠樹卡片在 `areas/tree-cards.js`，西路四座石塔的位置在 `areas/towers-plan.js`。
+- 商店街只在網址加上 `?street=1` 時出現。八間店的招牌、貨品、碰撞和買賣都讀 `market-plan.js`。收購價為暫定。
+- 刀光和命中在 `play/slash-fx.js`，塵土和閃避在 `play/combat-fx.js`。兩者只讀戰鬥規則，不改傷害和時間。
+
 ## 測試
 
 `node --test tests/*.test.mjs`。戰鬥場是 `play/arena.html`，可換怪物、看攻擊範圍。怪物的數值和來源見 [CREATURES.md](CREATURES.md)。
