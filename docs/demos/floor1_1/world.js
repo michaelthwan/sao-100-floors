@@ -2,15 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// 起點之鎮分成八區。每區有自己的方塊替身，正式模型載入後才換走。
-export const AREAS = ['gate', 'houses', 'garden', 'plaza', 'palace', 'street', 'parks', 'life',
-  // 城外
-  'terrain', 'meadow', 'woods', 'wayside', 'horunka', 'beasts',
-  'water', 'forest', 'cliffs', 'rim', 'tolbana', 'labyrinth', 'hamlets', 'ruins',
-  // 遊玩
-  'folk', 'shops', 'quests',
-  // 精細店鋪
-  'fine'];
+import { AREAS } from './areas/registry.js';
 
 const { sin, cos, PI, hypot, sqrt, floor } = Math;
 const rad = THREE.MathUtils.degToRad;

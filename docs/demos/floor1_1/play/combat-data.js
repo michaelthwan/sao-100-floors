@@ -37,7 +37,7 @@ export const BUFFER = .2;   // 收招剩餘這麼多秒內按鍵會記住。猜�
 export const DODGE_BUFFER = .25;   // 閃避同樣會記住，時間蓋過普通斬的起手和有效（0.22 秒）。猜測
 export const CALM = 6;      // 多久沒有交手才算脫戰，秒。猜測
 
-export { FOES } from './combat-foes.js?v=13';
+export { FOES } from './combat-foes.js';
 
 // ================ 動作：片段名稱、出招的時間對應、踏前 ================
 // 名稱即 hero-moves.bin 的片段名。walk 可邊走邊做（只動上身），turn 為動作期間仍可轉向，swap 為劍換手的時刻（佔全長），

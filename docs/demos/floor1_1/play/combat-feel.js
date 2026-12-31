@@ -1,6 +1,6 @@
 // 打擊的手感：頓幀、鏡頭震動、視角收縮和手機震動。數字在 combat-data.js。鏡頭的位置和順着刀路的一推在 follow.js。AI 協作，human_reviewed: false。
 import { createFeel, browserVibrate } from '../../../shared/feel/feel.js';
-import { STOPS, CALMER, SHAKES, SHAKE_LIMITS, PUNCH, KICKS } from './combat-data.js?v=23';
+import { STOPS, CALMER, SHAKES, SHAKE_LIMITS, PUNCH, KICKS } from './combat-data.js';
 
 const { max, min } = Math;
 export function createImpact() {

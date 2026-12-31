@@ -2,7 +2,7 @@
 // 動作有兩種。限時的動作到 long 秒自己完結；跟隨規則的動作必須交出 during()，它一變成 false 動作便完結，
 // 所以動作不會比規則的狀態活得久。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
-import { ACTS, OUT, ARMED } from './combat-data.js?v=23';
+import { ACTS, OUT, ARMED } from './combat-data.js';
 
 const { sin, cos, min, max, abs, exp, atan2, sqrt, floor, hypot } = Math;
 const clamp = (v, a, b) => min(b, max(a, v)), smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;

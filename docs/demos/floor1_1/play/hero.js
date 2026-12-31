@@ -2,13 +2,13 @@
 // 位置由 main.js 交入，這裡不處理按鍵和戰鬥規則。每幀的次序：步態 → 姿勢 → 腳步 → 腿 → 呼吸 → 手指 → 劍。
 // 素材來源見 hero-assets.js。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
-import { loadHero } from './hero-assets.js?v=7';
-import { createPose } from './hero-pose.js?v=21';
-import { createLegs } from './hero-legs.js?v=6';
-import { createSword } from './hero-sword.js?v=3';
-import { createLook } from './hero-look.js?v=3';
-import { createShade } from './hero-shade.js?v=2';
-import { ACTS, GAITS } from './combat-data.js?v=23';
+import { loadHero } from './hero-assets.js';
+import { createPose } from './hero-pose.js';
+import { createLegs } from './hero-legs.js';
+import { createSword } from './hero-sword.js';
+import { createLook } from './hero-look.js';
+import { createShade } from './hero-shade.js';
+import { ACTS, GAITS } from './combat-data.js';
 
 const { sin, cos, min, max, exp, atan2, hypot, PI } = Math;
 const wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, toward = (rate, dt) => 1 - exp(-rate * dt);

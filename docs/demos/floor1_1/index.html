@@ -42,6 +42,9 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<link rel="preload" as="fetch" href="./layout.json?v=1" crossorigin>
+<link rel="preload" as="fetch" href="../floor-001/textures/pbr/aincrad_sky_1k.hdr?v=1" crossorigin>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="第 1 層立體場景"></canvas>
@@ -64,6 +67,6 @@ dialog button { position:absolute; right:10px; top:10px; z-index:1 }
 <output id="cruise" hidden></output>
 <div id="pad"><button data-key="KeyA">左</button><button data-key="KeyW">前</button><button data-key="KeyD">右</button><button data-key="KeyQ">降</button><button data-key="KeyS">後</button><button data-key="KeyE">升</button></div>
 <dialog id="plan" aria-label="第 1 層地圖"><button type="button" autofocus>關閉</button><div id="map"><img src="floor-plan.svg?v=2" alt="第 1 層規劃圖。按石碑記號傳送"><i></i></div></dialog>
-<script type="module" src="main.js?v=88"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>

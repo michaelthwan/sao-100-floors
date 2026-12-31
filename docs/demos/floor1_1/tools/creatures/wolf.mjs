@@ -1,6 +1,6 @@
 // 草原灰狼。node wolf.mjs
 import {save,egg,cone,unit,cross,add,dot,smooth as S,mix,clamp,seeded,noise,slope,nets,simplify,hex,toward as C,basket,lock,loft,curve,horn} from './make.mjs';
-import {B,RAW as J} from '../../areas/foe-wolf-rig.js';
+import {B,RAW as J} from '../../shared/creatures/foe-wolf-rig.js';
 const {hypot,min,max,sin,cos,PI,exp,abs,sqrt}=Math;
 const T=-1, H=B.head, h=[[H,1]], j=[[5,1]], f=B.legs[0], b=B.legs[2], bone=(m,i,r,t,k=.04)=>cone(m,J[i],r,J[i+1],t,k);
 const parts=[

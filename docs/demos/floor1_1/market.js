@@ -1,17 +1,18 @@
-// Shopping street on the sample lane. Every sign belongs to a shop that trades. Two looks: 'iron' (wrought-iron arm, free-hanging object) and 'wood' (thick oak board, object fixed on it).
+// Shopping street with wooden signs. Every sign belongs to a shop that trades.
 // Photographed CC0 materials and props from Poly Haven (market/CREDITS.md). Shapes of arms, boards, stalls and four emblems are cut in code. No text, no generated pictures. human_reviewed: false
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MARKET, LANE } from './market-plan.js?v=4';
+import { visibleRange } from './visible-range.js';
+import { MARKET, LANE } from './market-plan.js';
 const { sin, cos, PI, min, max, abs, hypot, floor, round } = Math, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export async function buildMarket(kit, light, walk, style = 'wood') {
-  const get = u => fetch(u), [front, list, raw] = await Promise.all([get('./street-fronts.json').then(r => r.json()), get('./market/props.json').then(r => r.json()), get('./market/props.bin').then(r => r.arrayBuffer()).then(b => new Float32Array(b))]);
+export async function buildMarket(kit, light) {
+  const get = u => fetch(u), [front, list, raw] = await Promise.all([get('./street-fronts.json').then(r => r.json()), get('./market/props.json').then(r => r.json()), get('./market/props.bin?v=2').then(r => r.arrayBuffer())]);
   const rnd = kit.randomizer(7719), R = (a, b) => a + (b - a) * rnd(), X = LANE.x, ground = (x, z) => kit.height(x, z), tint = new THREE.Color();
   const wall = (s, z, y, span = .4) => { const g = s < 0 ? front.left : front.right, i = floor((z - front.z0) / front.step), j = floor(y / .25), k = floor(span / front.step); let a = 99; for (let u = i - k; u <= i + k; u++) { const v = g[u]?.[j]; if (v === undefined || v === null) return null; a = min(a, v); } return a < 9.4 ? a : null; };
 
   // ---- materials
-  const loader = new THREE.TextureLoader(), files = [], map = (name, colour) => { const t = loader.load(`./market/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (name.startsWith('props')) t.flipY = false; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const loader = new THREE.TextureLoader(), files = [], map = (name, colour) => { let t; files.push(new Promise(resolve => { t = loader.load(`./market/${name}.webp`, resolve, undefined, resolve); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (name.startsWith('props')) t.flipY = false; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const cloth = (name, o = {}) => ({ map:map(name + '_diff', true), normalMap:map(name + '_nor'), roughnessMap:map(name + '_rough'), vertexColors:true, ...o });
   const wind = { value:0 };
   const make = {
@@ -48,27 +49,45 @@ export async function buildMarket(kit, light, walk, style = 'wood') {
   const base = new THREE.Matrix4(), own = new THREE.Matrix4(), stack = [new THREE.Matrix4()];
   const within = (m, run) => { stack.push(stack.at(-1).clone().multiply(m)); run(); stack.pop(); };
   const at = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? V(s, s, s) : V(...s));
-  let leafed = false;   // on wood signs all gilding is leaf
+  let blockId = 0, leafed = false;   // on wood signs all gilding is leaf
   function put(kind, g, m, color = '#fff', scale = 1, { shade, uv } = {}) { if (leafed && kind === 'gilt') kind = 'leaf'; const gain = { oak:3.4, plank:1.25, iron:1.5, gilt:1.25 }[kind] ?? 1;
-    if (!uv && kind !== 'prop') g = skin(g, scale); else if (g.index) g = g.toNonIndexed();
+    if (!uv && kind !== 'prop') g = skin(g, scale); else if (kind === 'prop' && !g.index) g.setIndex(Array.from({ length:g.attributes.position.count }, (_, i) => i));
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count, c = new Float32Array(n * 3), k = gain * (1 + R(-.07, .07)); tint.set(color); for (let i = 0; i < n; i++) { const d = k * (shade ? shade(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)) : 1); c.set([tint.r * d, tint.g * d, tint.b * d], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.applyMatrix4(own.multiplyMatrices(stack.at(-1), m ?? base.identity())); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
-    if (own.determinant() < 0) for (const a of Object.values(g.attributes)) for (let i = 0; i < n; i += 3) for (let e = 0; e < a.itemSize; e++) { const t = a.array[(i + 1) * a.itemSize + e]; a.array[(i + 1) * a.itemSize + e] = a.array[(i + 2) * a.itemSize + e]; a.array[(i + 2) * a.itemSize + e] = t; }
-    g.morphAttributes = {}; bins[kind].push(g);
+    if (own.determinant() < 0) for (const a of g.index ? [g.index] : Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let e = 0; e < a.itemSize; e++) { const t = a.array[(i + 1) * a.itemSize + e]; a.array[(i + 1) * a.itemSize + e] = a.array[(i + 2) * a.itemSize + e]; a.array[(i + 2) * a.itemSize + e] = t; }
+    g.morphAttributes = {}; g.userData.block = blockId; bins[kind].push(g);
   }
   // timber with softened edges
   function timber(kind, m, w, h, d, color, b = .012) { const s = new THREE.Shape(), a = w / 2 - b, e = h / 2 - b; s.moveTo(-a, -e); s.lineTo(a, -e); s.lineTo(a, e); s.lineTo(-a, e); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth:max(.004, d - 2 * b), bevelEnabled:true, bevelSize:b, bevelThickness:b, bevelSegments:1, curveSegments:1 }); g.translate(0, 0, -max(.004, d - 2 * b) / 2); put(kind, g, m, color, .9); }
-  const cache = {};
-  function prop(id, m, { color = '#fff', only, kind = 'prop' } = {}) { for (const p of list) if (p.id === id && (!only || p.name.includes(only))) { const n = p.count, k = p.start * 8, g = new THREE.BufferGeometry(), a = cache[p.start] ??= [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 2)].map((t, e) => { const w = [3, 3, 2][e], o = [0, 3, 6][e]; for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) t[i * w + j] = raw[k + i * 8 + o + j]; return t; });
-    g.setAttribute('position', new THREE.BufferAttribute(a[0].slice(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(a[1].slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(a[2].slice(), 2)); put(p.glass ? 'glow' : kind, g, m, p.glass ? '#ffcf94' : color, .5, { uv:kind === 'prop' && !p.glass }); } }
+  // props.bin: vertex count (u32), unique position/normal/UV tuples (8 floats), then triangle indices (u16).
+  // Each part owns a contiguous span of vertices. props.json still addresses triangle corners.
+  const count = new DataView(raw).getUint32(0, true), vertices = new Float32Array(raw, 4, count * 8), indices = new Uint16Array(raw, 4 + count * 32);
+  function geometry(p) {
+    const index = indices.slice(p.start, p.start + p.count), g = new THREE.BufferGeometry();
+    let lo = count, hi = 0;
+    for (const i of index) { lo = min(lo, i); hi = max(hi, i); }
+    for (let i = 0; i < index.length; i++) index[i] -= lo;
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    for (const [name, width, offset] of [['position', 3, 0], ['normal', 3, 3], ['uv', 2, 6]]) {
+      const a = new Float32Array((hi - lo + 1) * width);
+      for (let i = lo; i <= hi; i++) for (let j = 0; j < width; j++) a[(i - lo) * width + j] = vertices[i * 8 + offset + j];
+      g.setAttribute(name, new THREE.BufferAttribute(a, width));
+    }
+    return g;
+  }
+  function prop(id, m, { color = '#fff', only, kind = 'prop' } = {}) {
+    for (const p of list) if (p.id === id && (!only || p.name.includes(only))) {
+      p.mesh ??= geometry(p);
+      put(p.glass ? 'glow' : kind, p.mesh.clone(), m, p.glass ? '#ffcf94' : color, .5);
+    }
+  }
   // bar of forged iron along a line, square section with a taper
   function bar(kind, pts, r, color = '#2b2826', { taper = 0, sides = 6, flat = 1, closed = false } = {}) {
     const curve = new THREE.CatmullRomCurve3(pts, closed, 'centripetal'), n = max(2, round(curve.getLength() / .035)), g = new THREE.TubeGeometry(curve, min(n, 64), r, sides, closed), p = g.attributes.position, q = V();
     const steps = g.parameters.tubularSegments; for (let i = 0; i <= steps; i++) { const t = i / steps, k = 1 - taper * t; curve.getPointAt(min(1, t), q); for (let j = 0; j <= sides; j++) { const e = i * (sides + 1) + j; p.setXYZ(e, q.x + (p.getX(e) - q.x) * k, q.y + (p.getY(e) - q.y) * k, q.z + (p.getZ(e) - q.z) * k * flat); } }
     put(kind, g, null, color, .35);
   }
-  const volute = (cx, cy, r, from, turns, dir, end = .25) => Array.from({ length:round(turns * 14) + 1 }, (_, i, a) => { const t = i / round(turns * 14), q = r * (1 - (1 - end) * t), g = from + dir * TAU * turns * t; return V(cx + cos(g) * q, cy + sin(g) * q, 0); });
   const ball = (kind, x, y, z, r, color, k = 1) => put(kind, new THREE.SphereGeometry(r, 10, 7), at(x, y, z, 0, 0, 0, [1, k, 1]), color, .4);
   const lathe = (kind, prof, m, color, sides = 20) => put(kind, new THREE.LatheGeometry(prof.map(v => new THREE.Vector2(...v)), sides), m, color, .4);
 
@@ -98,22 +117,11 @@ export async function buildMarket(kit, light, walk, style = 'wood') {
     armour() { for (const s of [-1, 1]) prop('antique_estoc', at(s * .30, -.70, -.045, 0, 0, s * .60, .62)); const face = k => { const s = new THREE.Shape(); s.moveTo(-.19 * k, .17 * k); s.quadraticCurveTo(0, .225 * k, .19 * k, .17 * k); s.bezierCurveTo(.2 * k, -.04 * k, .13 * k, -.19 * k, 0, -.29 * k); s.bezierCurveTo(-.13 * k, -.19 * k, -.2 * k, -.04 * k, -.19 * k, .17 * k); return s; }, slab = (s, d) => { const g = new THREE.ExtrudeGeometry(s, { depth:d, bevelEnabled:true, bevelSize:.008, bevelThickness:.008, bevelSegments:2 }); g.translate(0, 0, -d / 2); return g; };
       put('gilt', slab(face(1.08), .03), at(0, -.36, 0), '#ffffff', .5); put('iron', slab(face(.92), .05), at(0, -.36, 0), '#b9c2ca', .5); for (const [w, h, y] of [[.04, .40, -.40], [.30, .04, -.30]]) put('gilt', new THREE.BoxGeometry(w, h, .078), at(0, y, 0), '#ffffff', .5); for (const z of [-1, 1]) put('gilt', new THREE.SphereGeometry(.045, 14, 8), at(0, -.30, z * .035), '#ffffff', .5); bar('iron', [V(0, 0, 0), V(0, -.12, 0)], .012); },
   };
-  const link = (x, y) => { bar('iron', Array.from({ length:12 }, (_, i) => V(x + cos(i / 12 * TAU) * .018, y - .03 + sin(i / 12 * TAU) * .032, 0)), .006, IRON, { closed:true, sides:4 }); bar('iron', Array.from({ length:12 }, (_, i) => V(x, y - .08 + sin(i / 12 * TAU) * .032, cos(i / 12 * TAU) * .018)), .006, IRON, { closed:true, sides:4 }); };
   // local frame of a sign: x = 0 at the wall, x grows towards the lane, faces look along the lane
-  function ironSign(id, reach) {
-    const L = reach, W = [V(.02, -.62, 0), V(.02, .34, 0)];
-    timber('iron', at(.012, -.12, 0), .024, 1.02, .07, IRON, .006); for (const y of [.30, -.54]) ball('iron', .03, y, 0, .024, '#3a3532');
-    bar('iron', [V(.02, .16, 0), V(L * .5, .16, 0), V(L + .10, .16, 0)], .017); ball('gilt', L + .13, .16, 0, .034, GOLD, 1.25); bar('iron', [V(L + .15, .16, 0), V(L + .23, .175, 0), V(L + .27, .20, 0)], .012, IRON, { taper:.85 });
-    // big S below the bar, C on top, small leaves
-    const S = [...volute(.17, -.40, .115, PI * 1.05, 1.1, -1).reverse(), V(.42, -.30, 0), V(L * .52, -.02, 0), ...volute(L * .52 + .14, .025, .10, PI * .95, 1.05, -1)]; bar('iron', S, .013);
-    bar('iron', [...volute(.20, .30, .085, -PI / 2, 1.15, 1).reverse(), V(.36, .215, 0), V(L * .52, .30, 0), V(L * .74, .215, 0), ...volute(L * .86, .285, .068, -PI / 2, 1.1, 1)], .011);
-    for (const [x, y, a] of [[L * .52, .30, .2], [.44, -.27, -.7]]) for (const s of [-1, 1]) { const f = new THREE.Shape(); f.moveTo(0, 0); f.quadraticCurveTo(.045, .035, .02, .12); f.quadraticCurveTo(-.03, .06, 0, 0); put('gilt', new THREE.ExtrudeGeometry(f, { depth:.006, bevelEnabled:true, bevelSize:.004, bevelThickness:.004, bevelSegments:1 }), at(x, y, 0, 0, 0, a + s * .55), GOLD, .3); }
-    const x = L * .74; link(x, .15); within(at(x, .04, 0), () => emblem[id]());
-  }
   // plain muted grounds, deep under gold and pewter, pale under dark iron, so the emblem reads from across the street
   const GROUND = { bread:'#8a2f22', smith:'#ddd2b8', grocer:'#3f6136', boots:'#27506a', potion:'#1f5f55', goods:'#dccb9c', armour:'#7c2926', tavern:'#28456e' };
-  function woodSign(id, reach) {
-    const L = reach, x = L * .60, w = .80, h = .86;
+  function woodSign(id) {
+    const L = 1.36, x = L * .60, w = .80, h = .86;
     timber('oak', at(L / 2, .22, 0), L + .06, .10, .10, '#7a6552', .016); timber('oak', at(.05, -.04, 0), .10, .78, .11, '#7a6552', .016); const len = .56; timber('oak', at(.27, -.03, 0, 0, 0, .88), len, .075, .075, '#6d5a49', .012);
     for (const s of [-1, 1]) { bar('iron', [V(x + s * .28, .20, 0), V(x + s * .28, .06, 0)], .010); timber('iron', at(x + s * .28, .22, 0), .035, .125, .118, IRON, .004); }
     // three planks with an arched head, two iron straps
@@ -184,10 +192,11 @@ export async function buildMarket(kit, light, walk, style = 'wood') {
   }
 
   for (const shop of MARKET) {
+    blockId++;
     const { s, z, w, id, front:fx } = shop, turn = s < 0 ? 0 : PI, near = fx !== undefined ? s * (fx - X) : wall(s, z, 1.5, w / 2 - .3) ?? wall(s, z, 1.5, .3) ?? 5.6, cx = fx ?? X + s * max(3.6, min(near, 6.1) - 1.06), g = max(ground(cx - s * .8, z), ground(cx - s * .8, z + w / 2)) + .01; let sides, tw, x0 = 0, top = .92;
     within(at(cx, g, z, turn), () => { if (fx === undefined) { sides = stall(id, w, shop.dye); tw = w; } else ({ sides, tw, x0, top } = frontage(id, w, shop.dye, shop.sill)); });
-    const [sz, sy] = shop.sign, y = ground(X, z) + sy, reach = style === 'wood' ? 1.36 : 1.28, size = style === 'wood' ? 1.28 : 1, face = wall(s, sz, sy, .1) ?? wall(s, sz, sy - .5, .1) ?? near;
-    within(at(X + s * (face - .01), y + (size - 1) * .6, sz, turn, 0, 0, size), () => (style === 'wood' ? woodSign : ironSign)(id, reach));
+    const [sz, sy] = shop.sign, y = ground(X, z) + sy, size = 1.28, face = wall(s, sz, sy, .1) ?? wall(s, sz, sy - .5, .1) ?? near;
+    within(at(X + s * (face - .01), y + (size - 1) * .6, sz, turn, 0, 0, size), () => woodSign(id));
     shop.at = [cx, z]; shop.look = [X + s * (face - .8), y - .35, sz];
     const C = cos(turn), S = sin(turn), world = (u, v) => [cx + u * C + v * S, z - u * S + v * C], block = (u, v, a, b, h) => { const [x, q] = world(u, v); solids.push({ kind:'box', x, z:q, w:a, d:b, turn, y0:g - .3, y1:g + h, of:id }); };
     if (fx === undefined) { block(0, 0, .95, w, 1.02); for (const e of [-1, 1]) { block(.86, e * (w / 2 - .05), .10, .10, 1.95); block(-.94, e * (w / 2 - .05), .10, .10, 2.4); } } else block(x0, 0, .64, tw, 1.0);
@@ -196,13 +205,13 @@ export async function buildMarket(kit, light, walk, style = 'wood') {
     const [lx, lz] = world(x0 + .7, 0); lamps.push([lx, lz, 5.4, .62, 1.9]); const [mx, mz] = world(1.2, sz - z); lamps.push([mx, mz, 3.4, .55, sy]); stats.shops++;
   }
   // ropes with a few lanterns, only where houses stand on both sides
-  for (const z of [809.0, 843.2, 857.4]) { const y = 5.9, a = wall(-1, z, y, .2) ?? wall(-1, z, 4.6, .3), b = wall(1, z, y, .2) ?? wall(1, z, 4.6, .3); if (!a || !b) continue; const g = ground(X, z), A = X - a, B = X + b, f = t => g + y - 1.0 * 4 * t * (1 - t) * .55; const pts = Array.from({ length:15 }, (_, i) => V(A + (B - A) * i / 14, f(i / 14), z)); bar('iron', pts, .011, '#5a4c3c', { sides:4 }); for (const t of [.2, .4, .6, .8]) { const x = A + (B - A) * t; prop('wooden_lantern_01', at(x, f(t) - .33, z, R(0, 6), 0, 0, .62)); } lamps.push([X, z, 6.5, .34, 4.6]); }
+  for (const z of [809.0, 843.2, 857.4]) { blockId++; const y = 5.9, a = wall(-1, z, y, .2) ?? wall(-1, z, 4.6, .3), b = wall(1, z, y, .2) ?? wall(1, z, 4.6, .3); if (!a || !b) continue; const g = ground(X, z), A = X - a, B = X + b, f = t => g + y - 1.0 * 4 * t * (1 - t) * .55; const pts = Array.from({ length:15 }, (_, i) => V(A + (B - A) * i / 14, f(i / 14), z)); bar('iron', pts, .011, '#5a4c3c', { sides:4 }); for (const t of [.2, .4, .6, .8]) { const x = A + (B - A) * t; prop('wooden_lantern_01', at(x, f(t) - .33, z, R(0, 6), 0, 0, .62)); } lamps.push([X, z, 6.5, .34, 4.6]); }
 
   const group = new THREE.Group(); group.name = 'market';
-  for (const [k, l] of Object.entries(bins)) { if (!l.length) continue; const mesh = new THREE.Mesh(mergeGeometries(l), make[k]); mesh.name = 'market-' + k; mesh.castShadow = k !== 'glow'; mesh.receiveShadow = true; mesh.geometry.computeBoundingSphere(); group.add(mesh); stats[k] = mesh.geometry.attributes.position.count / 3; stats.triangles += stats[k]; }
+  for (const [k, l] of Object.entries(bins)) { if (!l.length) continue; const mesh = new THREE.Mesh(mergeGeometries(l), make[k]); mesh.name = 'market-' + k; mesh.castShadow = k !== 'glow'; mesh.receiveShadow = true; mesh.geometry.computeBoundingSphere(); visibleRange(mesh, l); group.add(mesh); stats[k] = (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3; stats.triangles += stats[k]; }
   const before = kit.lamps.length; for (const [x, z, radius, power, y] of lamps) kit.addLamp(x - kit.TX, z - kit.TZ, { y, radius, power, color:'#ffb066' }); const own2 = kit.lamps.splice(before);
-  light.dress(group); kit.scene.add(group); walk.add('market', solids.map(s => ({ ...s, x:s.x - kit.TX, z:s.z - kit.TZ })));
-  for (const t of targets) kit.play.target(t); stats.solids = solids.length; let haze = 0;
+  await Promise.all([kit.warm(group), ...files]);
+  stats.solids = solids.length; let haze = 0;
   return { group, stats, solids, targets, plan:MARKET, tick(p) { wind.value = performance.now() / 1000 % 3600; const d = hypot(p.x - X, p.z - max(795, min(870, p.z))); group.visible = haze > 0 && d < 420; kit.film.grade.uniforms.nearHaze.value = .6 * haze * (1 - THREE.MathUtils.smoothstep(d, 20, 90)); },
     show(on) { group.visible = on; for (const l of own2) { const i = kit.lamps.indexOf(l); if (on && i < 0) kit.lamps.push(l); if (!on && i >= 0) kit.lamps.splice(i, 1); } light.paintLamps(); haze = on ? 1 : 0; kit.renderer.shadowMap.needsUpdate = true; } };
 }

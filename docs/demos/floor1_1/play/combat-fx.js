@@ -1,7 +1,7 @@
 // 戰鬥的畫面效果：腳邊和野豬的塵土、看準的閃避。刀光和命中在 slash-fx.js。全部由程式計算，沒有貼圖。
 // 塵土為一個網格，不用時隱藏。AI 協作，human_reviewed: false。
 import * as THREE from 'three';
-import { createSlashFx } from './slash-fx.js?v=1';
+import { createSlashFx } from '../techniques/sword.js';
 
 const { min, max, sin, cos, random } = Math;
 const STAR = 0, MARK = 1, SPARK = 2, SHARD = 3, DUST = 4, LEAF = 5, RING = 6;

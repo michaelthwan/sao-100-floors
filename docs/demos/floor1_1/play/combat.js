@@ -2,16 +2,16 @@
 //   combat-rules.js 規則　combat-data.js 數字　combat-input.js 按鍵和記住的招式　combat-action.js 出招和閃避
 //   combat-life.js 拔劍、收劍、倒下、獎勵　combat-feel.js 頓幀和震動　combat-fx.js 刀光　combat-hud.js 介面　combat-sound.js 音效
 // 只讀 kit.hero 的腳底和朝向，不讀鏡頭位置。AI 協作，human_reviewed: false。
-import { createFight } from './combat-rules.js?v=25';
-import { createSounds } from './combat-sound.js?v=2';
-import { createBodies } from './bodies.js?v=23';
-import { createImpact } from './combat-feel.js?v=20';
-import { createFx } from './combat-fx.js?v=5';
-import { createHud } from './combat-hud.js?v=20';
-import { createInput } from './combat-input.js?v=20';
-import { createAction } from './combat-action.js?v=24';
-import { PERFECT, TECHS } from './combat-data.js?v=23';
-import { createLife } from './combat-life.js?v=23';
+import { createFight } from './combat-rules.js';
+import { createSounds } from './combat-sound.js';
+import { createBodies } from './bodies.js';
+import { createImpact } from './combat-feel.js';
+import { createFx } from './combat-fx.js';
+import { createHud } from './combat-hud.js';
+import { createInput } from './combat-input.js';
+import { createAction } from './combat-action.js';
+import { PERFECT, TECHS } from './combat-data.js';
+import { createLife } from './combat-life.js';
 
 export function createCombat({ kit, play, ui, stats, fall }) {
   const { hero, terrain } = kit, touch = matchMedia('(pointer:coarse)').matches, dialog = document.getElementById('plan');

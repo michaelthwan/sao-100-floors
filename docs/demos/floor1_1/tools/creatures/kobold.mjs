@@ -1,6 +1,6 @@
 // 遺跡狗頭人：斧兵和哨兵。node kobold.mjs [trooper|sentinel|lord]
 import {save,egg,cone,unit,cross,add,dot,smooth as S,mix,clamp,seeded,noise,slope,nets,simplify,hex,toward as C,basket,lock,loft,curve,horn} from './make.mjs';
-import {J} from '../../areas/foe-kobold-rig.js';
+import {J} from '../../shared/creatures/foe-kobold-rig.js';
 const {hypot,min,max,sin,cos,PI,exp,abs,sqrt}=Math, TAU=PI*2;
 const kind=process.argv[2]||'trooper', boss=kind==='sentinel', lord=kind==='lord';
 const ring=(n,fn)=>Array.from({length:n},(_,i)=>fn(i*TAU/n)), matte=[0,0,0,0], gloss=[0,0,1,0], fur=[0,0,0,1], semi=[0,0,.5,0];

@@ -1,7 +1,7 @@
 // 第三人稱鏡頭。只算鏡頭位置，方向仍由 main.js 的 yaw、pitch 決定。
 // 先由頭部移到右肩後，再向後伸臂。牆、天花、地面擋住時縮臂：硬限制即時生效，牆角接近時由旁邊的探線提早慢慢縮短，所以不會跳。
 import * as THREE from 'three';
-import { BATTLE_VIEW as B } from './combat-data.js?v=23';
+import { BATTLE_VIEW as B } from './combat-data.js';
 
 const { sin, cos, min, max, abs, exp, atan2, hypot, PI } = Math;
 const KEY = 'floor1_1-zoom', NEAREST = 1.1, FARTHEST = 7, USUAL = 3.4, EYE = 1.7, SIZE = .32, TIGHT = .19, SIDE = .46, SPREAD = [.09, .2, .34, .5];

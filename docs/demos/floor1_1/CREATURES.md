@@ -10,12 +10,12 @@ human_reviewed: false
 
 | 名稱 | 代號 | 造型 | 行為 | 相近的舊登記 |
 | --- | --- | --- | --- | --- |
-| 狂暴野豬 | `boar` | `tools/boar-sculpt.mjs` | `areas/beasts-fight.js` | `monster_frenzied_boar`（未沿用網格） |
-| 灰狼 | `wolf` | `tools/creatures/wolf.mjs` → `areas/foe-wolf.bin` | `areas/foe-wolf-mind.js` | `monster_wasteland_dire_wolf`（未沿用網格） |
-| 狗頭人斧兵 | `trooper` | `tools/creatures/kobold.mjs trooper` → `areas/foe-trooper.bin` | `areas/foe-kobold-mind.js` | 待核對 |
-| 狗頭人哨兵 | `sentinel` | `tools/creatures/kobold.mjs sentinel` → `areas/foe-sentinel.bin` | `areas/foe-kobold-mind.js` | `minion_kobold_sentinel`（未沿用網格） |
-| 狗頭人領主 | `lord` | `tools/creatures/kobold.mjs lord` → `areas/foe-lord.bin` | `areas/foe-kobold-mind.js`、`areas/maze-lord.js` | 待核對 |
-| 小食人花 | `nepent` | `areas/beasts-nepent.js`、`areas/foe-nepent.js` | `areas/foe-nepent-mind.js` | 清冊沒有 |
+| 狂暴野豬 | `boar` | `tools/boar-sculpt.mjs` | `shared/creatures/beasts-fight.js` | `monster_frenzied_boar`（未沿用網格） |
+| 灰狼 | `wolf` | `tools/creatures/wolf.mjs` → `shared/creatures/foe-wolf.bin` | `shared/creatures/foe-wolf-mind.js` | `monster_wasteland_dire_wolf`（未沿用網格） |
+| 狗頭人斧兵 | `trooper` | `tools/creatures/kobold.mjs trooper` → `shared/creatures/foe-trooper.bin` | `shared/creatures/foe-kobold-mind.js` | 待核對 |
+| 狗頭人哨兵 | `sentinel` | `tools/creatures/kobold.mjs sentinel` → `shared/creatures/foe-sentinel.bin` | `shared/creatures/foe-kobold-mind.js` | `minion_kobold_sentinel`（未沿用網格） |
+| 狗頭人領主 | `lord` | `tools/creatures/kobold.mjs lord` → `shared/creatures/foe-lord.bin` | `shared/creatures/foe-kobold-mind.js`、`areas/labyrinth/maze-lord.js` | 待核對 |
+| 小食人花 | `nepent` | `shared/creatures/beasts-nepent.js`、`shared/creatures/foe-nepent.js` | `shared/creatures/foe-nepent-mind.js` | 清冊沒有 |
 
 - 重建　在 `tools/creatures/` 執行 `node wolf.mjs`、`node kobold.mjs trooper`、`node kobold.mjs sentinel`、`node kobold.mjs lord`。輸出與現有檔案逐位元組相同。
 - 尺度　單位為公尺，Y 向上，模型朝 +Z。

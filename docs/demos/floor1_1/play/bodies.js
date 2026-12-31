@@ -1,6 +1,6 @@
 // 玩家和野豬的身體互不穿過。野豬先讓開，讓不開才推玩家；玩家的位移一律交給 walk.step，所以不會被推進牆裡。
 // 不用 Three.js 和 DOM。AI 協作，human_reviewed: false。
-import { nearest } from './combat-rules.js?v=25';
+import { nearest } from './combat-rules.js';
 
 const { hypot, sin, cos, min, max, ceil } = Math;
 const THICK = .28, ME = .3;          // 野豬身體的半徑（乘體型）和玩家的半徑，公尺
