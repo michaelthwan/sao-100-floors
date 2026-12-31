@@ -4,16 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { createTerrain, VILLAGE } from '../terrain.js?v=5';
+import { createTerrain, VILLAGE } from '../terrain.js';
 import { createFight } from '../play/combat-rules.js';
 import { FOES } from '../play/combat-data.js';
 const FULL = FOES.boar.hp;   // 2026-12-24 由 120 試行改為 168，測試跟隨數值表
 
 // 行動檔只借用形體檔的兩個小函式，不需要真的 Three.js
 register('data:text/javascript,' + encodeURIComponent(`export const resolve=(s,c,n)=>s==='three'?{url:'data:text/javascript,export const Vector3=class{};export const Color=class{};',shortCircuit:true}:n(s,c);`));
-const { createGround, createAnimal } = await import('../areas/beasts-mind.js?v=5');
-const { createFoe, ANGRY } = await import('../areas/beasts-fight.js?v=3');
-const { planWoods } = await import('../areas/woods-plan.js?v=3');
+const { createGround, createAnimal } = await import('../shared/creatures/beasts-mind.js');
+const { createFoe, ANGRY } = await import('../shared/creatures/beasts-fight.js');
+const { planWoods } = await import('../shared/plants/woods-plan.js');
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url))), plan = read('../layout.json'), stats = read('../../../shared/stats/stats-rules.json');
 const terrain = createTerrain(plan), [TX, TZ] = plan.town.at, { hypot, sin, cos, atan2, PI, abs } = Math, wrap = a => a - PI * 2 * Math.floor((a + PI) / (PI * 2));
 const randomizer = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

@@ -1,7 +1,7 @@
 // 狂暴野豬的造型。用距離場雕塑，再精簡成近、遠兩級網格，寫成 boar.bin。執行：node tools/boar-sculpt.mjs
 // 單位公尺，前方為 +Z。每個頂點帶四根骨的權重，骨架見 boar-rig.js 的 REST。AI 協作，human_reviewed: false。
 import { writeFileSync } from 'node:fs';
-import { REST, B } from '../areas/boar-rig.js';
+import { REST, B } from '../shared/creatures/boar-rig.js';
 import { simplify } from './boar-simplify.mjs';
 const { hypot, min, max, abs, sin, cos, PI, sqrt, exp, floor } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -184,4 +184,4 @@ for (const o of files) { const n = o.pos.length / 3, four = (a, k, scale) => { c
   const col = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) col[i * 4 + j] = Math.round(sqrt(clamp(o.col[i * 3 + j])) * 255);
   head.levels.push({ n, m:o.index.length, pos:put(Int16Array.from(o.pos, v => Math.round(v * 20000))), nor:put(four(o.nor, 3, 127)), col:put(col), bone:put(Uint8Array.from(o.bone)), wei:put(w), info:put(Uint8Array.from(o.info, v => Math.round(clamp(v) * 255))), index:put(Uint16Array.from(o.index)) }); }
 let json = JSON.stringify(head); while ((json.length + 4) % 4) json += ' '; const start = Buffer.alloc(4); start.writeUInt32LE(json.length);
-writeFileSync(new URL('../areas/boar.bin', import.meta.url), Buffer.concat([start, Buffer.from(json), ...chunks])); console.log('boar.bin', ((size + json.length + 4) / 1024).toFixed(0) + ' KB', ((performance.now() - t0) / 1000).toFixed(1) + ' 秒');
+writeFileSync(new URL('../shared/creatures/boar.bin', import.meta.url), Buffer.concat([start, Buffer.from(json), ...chunks])); console.log('boar.bin', ((size + json.length + 4) / 1024).toFixed(0) + ' KB', ((performance.now() - t0) / 1000).toFixed(1) + ' 秒');

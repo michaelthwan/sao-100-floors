@@ -1,6 +1,6 @@
 // 城內外趕路。每次導航只追蹤當時的目標，不替玩家接任務或出手。
 // AI 協作，human_reviewed: false。
-import { roads, steer, detour } from './travel-road.js?v=5';
+import { roads, steer, detour } from './travel-road.js';
 
 const { atan2, sin, cos, hypot, exp, min, max, abs } = Math;
 const distance = (p, q) => hypot(p.x - q.x, p.z - q.z);

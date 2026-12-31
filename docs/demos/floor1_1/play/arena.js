@@ -1,19 +1,19 @@
 // 開發用演練場。只保留本次戰鬥的資料，不開遊戲存檔。human_reviewed: false
 import * as T from 'three';
-import { createKit } from '../kit.js?v=5';
-import { createLight } from '../light.js?v=5';
-import { createFilm } from '../film.js?v=8';
-import { createTerrain } from '../terrain.js?v=5';
-import { createHero } from './hero.js?v=25';
-import { createFollow } from './follow.js?v=24';
-import { createCombat } from './combat.js?v=29';
-import { FOES } from './combat-data.js?v=23';
-import { createSounder } from '../areas/boar-troop.js?v=6';
-import { bindFoes } from '../areas/beasts-fight.js?v=23';
-import { createShards } from '../areas/beasts-shards.js?v=1';
-import { createMarks } from '../areas/lord-marks.js?v=3';
-import { court } from './arena-ring.js?v=1';
-import { dummies, guides } from './arena-target.js?v=14';
+import { createKit } from '../kit.js';
+import { createLight } from '../light.js';
+import { createFilm } from '../techniques/post.js';
+import { createTerrain } from '../terrain.js';
+import { createHero } from './hero.js';
+import { createFollow } from './follow.js';
+import { createCombat } from './combat.js';
+import { FOES } from './combat-data.js';
+import { createSounder } from '../shared/creatures/boar-troop.js';
+import { bindFoes } from '../shared/creatures/beasts-fight.js';
+import { createShards } from '../shared/creatures/beasts-shards.js';
+import { createMarks } from '../shared/creatures/lord-marks.js';
+import { court } from './arena-ring.js';
+import { dummies, guides } from './arena-target.js';
 
 const $=id=>document.getElementById(id), form=$('config'), fields=form.elements, url=new URL(location.href), q=url.searchParams;
 const {min,max,sin,cos,exp,hypot,PI}=Math, canvas=$('view');

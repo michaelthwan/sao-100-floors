@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export const resolve=(s,c,n)=>s==='three'?{url:'data:text/javascript,export class Vector3{};export class Color{};',shortCircuit:true}:n(s,c);`));
 const { FOES } = await import('../play/combat-data.js');
-const { creeper, plantBody } = await import('../areas/foe-nepent.js');
-const { VINE } = await import('../areas/foe-nepent-mind.js');
+const { creeper, plantBody } = await import('../shared/creatures/foe-nepent.js');
+const { VINE } = await import('../shared/creatures/foe-nepent-mind.js');
 const { hypot, sin, cos, atan2, abs, PI } = Math, randomizer = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const ground = { free:(x, z) => abs(x) < 16 && abs(z) < 16 }, kit = { height:() => 0 };
 function bed(n, seed = 5) {

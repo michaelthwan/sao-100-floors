@@ -1,6 +1,6 @@
 // 傳送石碑：走近便記下，之後在地圖上按一下就能傳送過去。記錄在 play.data('waymarks')，值為編號的陣列。
 // 地圖上的記號由這裡加；石碑的模型見 travel-stones.js。AI 協作，human_reviewed: false。
-import { STONES, buildStones } from './travel-stones.js?v=1';
+import { STONES, buildStones } from './travel-stones.js';
 
 const NEAR = 13, FADE = 420;
 const CSS = `

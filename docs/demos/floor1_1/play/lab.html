@@ -18,18 +18,18 @@ body { margin:0; background:#889; font:14px/1.5 "Microsoft JhengHei",system-ui,s
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createKit } from '../kit.js?v=5';
-import { createLight } from '../light.js?v=5';
-import { createFilm } from '../film.js?v=8';
-import { createTerrain } from '../terrain.js?v=5';
-import { createHero } from './hero.js?v=25';
-import { createFollow } from './follow.js?v=24';
-import { createCombat } from './combat.js?v=29';
-import { ITEMS } from './items.js?v=7';
-import { ACTS } from './combat-data.js?v=23';
-import { createGround } from '../areas/beasts-mind.js?v=11';
-import { createSounder } from '../areas/boar-troop.js?v=6';
-import { createFoe } from '../areas/beasts-fight.js?v=23';
+import { createKit } from '../kit.js';
+import { createLight } from '../light.js';
+import { createFilm } from '../techniques/post.js';
+import { createTerrain } from '../terrain.js';
+import { createHero } from './hero.js';
+import { createFollow } from './follow.js';
+import { createCombat } from './combat.js';
+import { ITEMS } from './items.js';
+import { ACTS } from './combat-data.js';
+import { createGround } from '../shared/creatures/beasts-mind.js';
+import { createSounder } from '../shared/creatures/boar-troop.js';
+import { createFoe } from '../shared/creatures/beasts-fight.js';
 
 const $ = id => document.getElementById(id), canvas = $('view'), STEP = 1 / 60, X = -568, Z = 408;   // 站在西北草原的座標，地面改為平地
 const plan = await (await fetch('../layout.json?v=1')).json(), stats = fetch('../../../shared/stats/stats-rules.json').then(r => r.json());

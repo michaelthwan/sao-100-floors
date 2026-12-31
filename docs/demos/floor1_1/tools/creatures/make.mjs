@@ -68,7 +68,7 @@ for (const o of files) { const n = o.pos.length / 3, four = (a, k, scale) => { c
   const col = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) col[i * 4 + j] = Math.round(sqrt(clamp(o.col[i * 3 + j])) * 255);
   head.levels.push({ n, m:o.index.length, pos:put(Int16Array.from(o.pos, v => Math.round(v * 10000))), nor:put(four(o.nor, 3, 127)), col:put(col), bone:put(Uint8Array.from(o.bone)), wei:put(w), info:put(Uint8Array.from(o.info, v => Math.round(clamp(v) * 255))), index:put(Uint16Array.from(o.index)) }); }
 let json = JSON.stringify(head); while ((json.length + 4) % 4) json += ' '; const start = Buffer.alloc(4); start.writeUInt32LE(json.length);
-writeFileSync(new URL('../../areas/foe-'+name+'.bin',import.meta.url),Buffer.concat([start,Buffer.from(json),...chunks]));
+writeFileSync(new URL('../../shared/creatures/foe-'+name+'.bin',import.meta.url),Buffer.concat([start,Buffer.from(json),...chunks]));
 console.log(name,size,files.map(o=>o.index.length/3));
 }
 export {save,egg,cone,unit,cross,add,dot,smooth,mix,clamp,random,seeded,noise,slope,nets,simplify,hex,toward,basket,lock,loft,curve,horn};

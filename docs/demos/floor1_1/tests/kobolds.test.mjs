@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { FOES } from '../play/combat-data.js';
 register('data:text/javascript,' + encodeURIComponent(`export const resolve=(s,c,n)=>s==='three'?{url:'data:text/javascript,export class Vector3{};export class Color{};',shortCircuit:true}:n(s,c);`));
-const { createAnimal } = await import('../areas/beasts-mind.js?v=5');
-const { TROOPER, SENTINEL, LORD } = await import('../areas/foe-kobold-mind.js');
-const { koboldBody, FEET, BONES } = await import('../areas/foe-kobold-rig.js');
+const { createAnimal } = await import('../shared/creatures/beasts-mind.js');
+const { TROOPER, SENTINEL, LORD } = await import('../shared/creatures/foe-kobold-mind.js');
+const { koboldBody, FEET, BONES } = await import('../shared/creatures/foe-kobold-rig.js');
 const { hypot, sin, cos, atan2, abs, PI } = Math, randomizer = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const ground = { free:(x, z) => abs(x) < 13 && abs(z) < 13 }, kit = { height:() => 0 };
 function band(kinds, seed = 5) {
@@ -61,7 +61,7 @@ test('領主吼叫時不受傷，連續受創才失衡', () => {
 });
 
 test('橫掃逐向命中，閃避預判和兵器尖端一致，跨背後仍只扣一次', async () => {
-  const { createMind } = await import('../areas/foe-mind.js'), { put } = await import('../areas/foe-rig.js');
+  const { createMind } = await import('../shared/creatures/foe-mind.js'), { put } = await import('../shared/creatures/foe-rig.js');
   // 定點測試：指定招式，鎖定朝向，省略踏步。用實際骨架核對命中方向。
   for (const [kind, moves, move, length] of [['trooper', TROOPER, 'sweep', .5], ['trooper', TROOPER, 'spin', .5], ['sentinel', SENTINEL, 'sweep', 1.02], ['sentinel', SENTINEL, 'spin', 1.02], ['lord', LORD, 'spin', .74],
     ['lord', LORD, 'sweep', .74], ...['draw', 'cross', 'whirl'].map(m => ['lord', LORD, m, 1.5])]) {

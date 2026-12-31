@@ -2,8 +2,8 @@
 // Photographed CC0 materials and props from Poly Haven (market/CREDITS.md). Shapes of arms, boards, stalls and four emblems are cut in code. No text, no generated pictures. human_reviewed: false
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { visibleRange } from './visible-range.js?v=1';
-import { MARKET, LANE } from './market-plan.js?v=4';
+import { visibleRange } from './visible-range.js';
+import { MARKET, LANE } from './market-plan.js';
 const { sin, cos, PI, min, max, abs, hypot, floor, round } = Math, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export async function buildMarket(kit, light) {

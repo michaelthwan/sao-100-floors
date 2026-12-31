@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masonry, roundHead } from '../floor-001/architecture.js';
-import { ashlar, cutStone, limewash, shingle, faceted, turned, spireShape, stoneCutter } from '../floor-001/fabric.js?v=2';
+import { ashlar, cutStone, limewash, shingle, faceted, turned, spireShape, stoneCutter } from '../floor-001/fabric.js';
 
 export function randomizer(seed) {
   return () => {
@@ -64,7 +64,13 @@ export function createKit(base) {
     earth:once('earth', std('#9b8465', .97)),
   };
   let shadowAsked = false;
-  return {
+  return Object.seal({
+    // 槽位均先宣告，擁有者與生命週期見 KIT.md。
+    sun:undefined, aim:undefined, play:undefined, ui:undefined, areas:undefined,
+    walk:undefined, rooms:undefined, hero:undefined, follow:undefined, combat:undefined,
+    lantern:undefined, warm:undefined, compile:undefined, wait:undefined, pause:undefined,
+    film:undefined, travel:undefined, fight:undefined, slow:undefined, hold:undefined,
+    laneFronts:undefined, trade:undefined, pace:undefined, treeShot:undefined, training:undefined,
     THREE, ...base, town, places, mats, randomizer, mergeGeometries,
     masonry, roundHead, ashlar, cutStone, limewash, shingle, faceted, turned, spireShape, stoneCutter,
     // 廣場中心的世界座標，和主要尺寸
@@ -90,5 +96,5 @@ export function createKit(base) {
     // 所在室內的名稱，室外為 null
     inside:null,
     phone:matchMedia('(pointer:coarse)').matches,
-  };
+  });
 }
